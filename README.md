@@ -1,93 +1,140 @@
-# jemula
+# Jemula
 
+A discrete-event simulator for IEEE 802.11, used in the Wireless Networking
+and Mobile Computing course at ETH Zurich. It models the medium, the PHY and
+the MAC in enough detail to follow a real exchange frame by frame: backoff and
+NAV, RTS/CTS, EDCA access categories, rate selection, and the collisions that
+come out of them.
 
+Two modules in one Gradle build. **`jemula`** is the simulation kernel: event
+queue, clock, statistics, plotting, and it knows nothing about wireless.
+**`jemula802`** is the 802.11 engine on top of it: medium, PHY, MAC, the
+station and traffic models, and the scenarios.
 
-## Getting started
+## Getting it
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.ethz.ch/wireless/jemula.git
-git branch -M main
-git push -uf origin main
+```bash
+git clone https://gitlab.ethz.ch/wireless/jemula.git
 ```
 
-## Integrate with your tools
+That is the whole thing: both modules, the scenarios, the tests, the
+Dockerfile. From there, two ways to run it. They are alternatives, not steps.
 
-- [ ] [Set up project integrations](https://gitlab.ethz.ch/wireless/jemula/-/settings/integrations)
+| | you need | notes |
+| --- | --- | --- |
+| **with a JDK** | Java 17 or newer on your `PATH` | the only way to get the live timeline window |
+| **with Docker** | Docker Desktop, nothing else | Java, Gradle and Python are inside the image |
 
-## Collaborate with your team
+The first build needs the network, to fetch Gradle and the four libraries.
+After that it works offline.
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+### From the course notebooks
 
-## Test and Deploy
+`01 Jemula/` has two setup notebooks, matching the two options above. Open one
+of them and run all cells; each clones this repository for you.
 
-Use the built-in continuous integration in GitLab.
+- **`Jemula802_Setup.ipynb`** compiles with `javac`. Needs a JDK.
+- **`Jemula802_Setup_Docker.ipynb`** builds the container image instead and
+  opens JupyterLab in your browser. Needs Docker Desktop.
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+Both leave results where `Jemula802_Results.ipynb` expects them. The Docker
+notebook mounts your project folder into the container, so scenarios are read
+from your disk and results are written back to it.
 
-***
+### When it does not work
 
-# Editing this README
+**`javac is not recognised`**, or `command not found`. You have a Java
+*runtime* rather than a JDK, or the JDK is not on your `PATH`. Only a JDK has
+the compiler, and the setup notebook compiles the simulator. Install one,
+restart the terminal and the notebook, and check with `javac -version`.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+**`Cannot connect to the Docker daemon`.** Docker Desktop is installed but not
+running. Start it, wait for the whale to stop animating, run the cell again.
+This is the most common Docker problem by a wide margin.
 
-## Suggestions for a good README
+**`Permission denied` on `./gradlew`**, on macOS or Linux. The file lost its
+executable bit: `chmod +x gradlew`.
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+**A cell that never finishes.** If the scenario sets `showGui="true"`, look for
+the timeline window and close it: the run is waiting on you, not hung.
+Otherwise the scenario may simply be a long one, since some run for several
+minutes.
 
-## Name
-Choose a self-explaining name for your project.
+**A path-too-long error on Windows.** Windows refuses paths over 260
+characters. Clone somewhere shorter, like `C:\jemula`, rather than deep inside
+Downloads.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## Running a scenario
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```bash
+./gradlew :engine:run --args="scenarios/examples/Jemula802GettingStarted.xml"
+./gradlew :engine:renderPreview   # PNGs of the packet timeline, no display needed
+./gradlew test                    # the test suite
+```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Results land in `jemula802/results_<Path2Results>/`, taking `Path2Results`
+from the scenario's `<JE802StatEval>` element and resolving it relative to the
+`jemula802/` module directory, not your shell's working directory. Each run
+writes `.csv` (the data), `.m` (the same data as a MATLAB/Octave matrix) and,
+for scenarios with mobility, `.kml` and `.kmz` for Google Earth.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+A run overwrites the previous results in that folder, so give two settings you
+want to compare two different `Path2Results` values.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+> **The GUI scenarios.** Some scenarios, including `HelloWorld_TwoStations.xml`,
+> set `showGui="true"` and open a Swing timeline window. Because AWT runs a
+> non-daemon thread, the command **will not exit on its own** after printing
+> "All done": close the window. Those scenarios cannot run in the headless
+> Docker image at all. Use `renderPreview` if you only want to see what the
+> timeline looks like; it writes PNGs and opens nothing.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+## Running it in Docker
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+No JDK, Gradle or Python on your machine. The image carries Java 18, Gradle
+8.7 and Python 3.10, and the simulator is already built inside it.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+```bash
+./run-docker.sh          # macOS / Linux
+.\run-docker.ps1         # Windows
+```
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+That builds the image if needed, starts it, and opens
+<http://localhost:8888/lab?token=jemula>. Stop it with `--stop` / `-Stop`.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+The token is not a secret: it guards against something on your own machine
+wandering in, which works because the scripts publish the port to `127.0.0.1`
+only. Bind it to `0.0.0.0` on a shared network and the token is all that
+stands between a stranger and a root shell in the container.
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+The container is Linux inside, whatever your host is. It has no display, so
+`showGui="true"` produces no window; the simulation still runs and writes the
+same results. It writes `.kml`/`.kmz` but does not bundle Google Earth Pro,
+which is a proprietary desktop app: open the file at <https://earth.google.com>
+instead.
 
-## License
-For open source projects, say how it is licensed.
+## Writing your own scenario
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Scenarios live in `jemula802/scenarios/`; the course ones are under
+`scenarios/ETH_Course/`. Copy one that is close to what you want rather than
+starting from an empty file, or generate one with a different station count:
+
+```bash
+cd jemula802/resources
+python generate_scenario.py --stations 8
+```
+
+Every scenario is validated against
+`scenarios/Jemula802XmlScenarioFileConstraints.dtd` on each run, and a
+violation aborts with the offending line and column rather than running on
+with a configuration you did not intend.
+
+## Layout
+
+- `jemula/` is the DES kernel.
+- `jemula802/` is the 802.11 engine: scenarios under `scenarios/`, helper
+  scripts under `resources/`.
+
+The two modules were separate repositories on Bitbucket
+(`bitbucket.org/lfield/jemula` and `.../jemula802`). They are one repository
+here, which is what makes a single `git clone` enough and what lets one Gradle
+build compile both.

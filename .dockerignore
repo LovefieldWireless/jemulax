@@ -1,0 +1,23 @@
+# Keep the build context small and deterministic. Without this the daemon
+# receives the whole 606 MB working tree, most of which the image must not
+# contain anyway.
+
+# A manually downloaded Gradle 8.7 plus its zip (271 MB). The wrapper fetches
+# its own distribution from services.gradle.org - nothing in the build refers
+# to this directory.
+_project/tools/
+
+# Results of previous local runs (140 MB). Every scenario rewrites its own
+# directory, and the accepted copies live in the golden-master baseline.
+jemula802/results_*/
+
+# Regenerated inside the image by the build step.
+**/build/
+.gradle/
+**/bin/
+
+# Upstream history: useful in the source bundle, pointless in a container.
+**/.git/
+
+**/__pycache__/
+*.zip

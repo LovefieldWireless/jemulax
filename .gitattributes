@@ -1,0 +1,26 @@
+# Line endings, pinned where they are load-bearing.
+#
+# Git for Windows ships with core.autocrlf=true, so a clone there rewrites LF
+# to CRLF on checkout. For most files that is harmless. For a shell script it
+# is not: the interpreter line becomes "#!/bin/sh\r", Linux looks for a
+# program named "sh\r", finds none, and the script dies with exit 127. That
+# is exactly how the Docker build failed when it was run against a fresh
+# Windows clone of this repository - `./gradlew --version` could not start,
+# in an image where Java and Gradle were both present and fine.
+#
+# The working tree it was developed in never showed this, because those files
+# were never checked out through a Windows git. Only a clone reproduces it.
+gradlew     text eol=lf
+*.sh        text eol=lf
+
+# The other half of the same rule: a batch file needs CRLF to be reliable.
+*.bat       text eol=crlf
+
+# Binaries git must not touch. Left to content detection these are usually
+# fine, but .kmz and .dae are ours to get wrong and a single rewritten byte
+# makes an archive unreadable.
+*.jar       binary
+*.kmz       binary
+*.dae       binary
+*.png       binary
+*.jpg       binary

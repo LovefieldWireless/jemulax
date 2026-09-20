@@ -1,0 +1,26 @@
+# Gradle and Java build output
+build/
+.gradle/
+bin/
+dist/
+
+# Results of local simulation runs. Every scenario rewrites its own directory.
+results_*/
+
+# The modernization effort's own material: guide, plan, notes, harness and
+# baseline. Not part of upstream Jemula and not shipped.
+_project/
+
+# The maintainer's setup notes, and the draft of the student-facing wiki page.
+# Neither belongs in the code repository: the first is private, the second is
+# published by pasting it into the GitLab wiki, which is its own repository.
+SETUP.md
+WIKI.md
+
+# Python and editor leftovers
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Release archives
+*.zip
