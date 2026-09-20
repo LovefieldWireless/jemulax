@@ -8,7 +8,7 @@ import layer2_80211Mac.JE802_11MacAlgorithm;
 
 /**
  * The algorithm skeleton for course assignment 7, driving the
- * {@code MobComp_assignment07} scenario.
+ * {@code WNMC_Moving_Stations} scenario.
  *
  * <p>Sets its own sampling period, so the sampling interval a student
  * measures with is itself under their control - which is part of the
@@ -24,7 +24,7 @@ public class WNMC_PID extends JE802_11MacAlgorithm {
 	public WNMC_PID(String name, JE802_11Mac mac) {
 		super(name, mac);
 		this.theBackoffEntityAC01 = this.mac.getBackoffEntity(1);
-		message("This is station " + this.dot11MACAddress.toString() +". MobComp algorithm: '" + this.algorithmName + "'.", 100);
+		message("This is station " + this.dot11MACAddress.toString() +". WNMC algorithm: '" + this.algorithmName + "'.", 100);
 	}
 	
 	@SuppressWarnings("unused")

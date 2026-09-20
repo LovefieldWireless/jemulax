@@ -18,7 +18,7 @@ public class WNMC_MYALG extends JE802_11MacAlgorithm {
 	public WNMC_MYALG(String name, JE802_11Mac mac) {
 		super(name, mac);
 		this.theBackoffEntityAC01 = this.mac.getBackoffEntity(1);
-		message("This is station " + this.dot11MACAddress.toString() +". MobComp algorithm: '" + this.algorithmName + "'.", 100);
+		message("This is station " + this.dot11MACAddress.toString() +". WNMC algorithm: '" + this.algorithmName + "'.", 100);
 		// TODO: you can add further initialization here as needed
 	}
 
