@@ -72,11 +72,11 @@ Downloads.
 ./gradlew test                    # the test suite
 ```
 
-Results land in `jemula802/results_<Path2Results>/`, taking `Path2Results`
-from the scenario's `<JE802StatEval>` element and resolving it relative to the
-`jemula802/` module directory, not your shell's working directory. Each run
-writes `.csv` (the data), `.m` (the same data as a MATLAB/Octave matrix) and,
-for scenarios with mobility, `.kml` and `.kmz` for Google Earth.
+Results land under `jemula802/Results/`, in the folder named by the scenario's
+`Path2Results` attribute, resolved relative to the `jemula802/` module
+directory rather than your shell's working directory. Each run writes `.csv`
+(the data), `.m` (the same data as a MATLAB/Octave matrix) and, for scenarios
+with mobility, `.kml` and `.kmz` for Google Earth.
 
 A run overwrites the previous results in that folder, so give two settings you
 want to compare two different `Path2Results` values.

@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
  * that does not exist.
  *
  * <p>Testing the wording of an error string looks like over-testing until
- * you notice which error this is. {@code MobComp_assignment08.xml} ships
+ * you notice which error this is. {@code WNMC_Resource_Sharing.xml} ships
  * pointing at {@code MYALG} deliberately - writing that class is the
  * assignment - so this message is, for a good fraction of the course's
  * students, the very first output Jemula ever shows them. It is the one

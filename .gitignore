@@ -4,7 +4,10 @@ build/
 bin/
 dist/
 
-# Results of local simulation runs. Every scenario rewrites its own directory.
+# Results of local simulation runs. Every scenario rewrites its own directory
+# under Results/; results_*/ is the older layout, kept so an existing checkout
+# does not suddenly start offering stale output as new files.
+Results/
 results_*/
 
 # The modernization effort's own material: guide, plan, notes, harness and

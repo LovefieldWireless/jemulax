@@ -107,7 +107,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	 * {@link JE802_11TransmitQueue#removeExpired}. <b>It was parsed and read
 	 * by nothing until 2026-09-16</b>, so frames waited indefinitely;
 	 * instrumenting the queue put the worst wait at 1260 ms in
-	 * {@code MobComp_assignment07}, and that scenario's longest reported delay
+	 * {@code WNMC_Moving_Stations}, and that scenario's longest reported delay
 	 * fell from 1134.9 ms to 990.1 ms once the limit was applied.
 	 *
 	 * <p>What it costs is worth knowing before reading the results: 16,601
@@ -1143,7 +1143,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	 *
 	 * <p>The attribute was parsed from every scenario and read by nothing
 	 * until 2026-09-16, so frames waited indefinitely. Instrumenting the
-	 * queue put the worst wait at 1260 ms in {@code MobComp_assignment07}
+	 * queue put the worst wait at 1260 ms in {@code WNMC_Moving_Stations}
 	 * against the 1000 ms every scenario declares - so this is not a dormant
 	 * knob, and that scenario's delay tail contained frames a conforming
 	 * station would have thrown away.

@@ -15,13 +15,13 @@ import layer2_80211Mac.JE802_11MacAlgorithm;
  * exercise, since too coarse a period hides the behaviour being studied and
  * too fine a one costs simulation time.
  */
-public class MobComp_Assignment07 extends JE802_11MacAlgorithm {
+public class WNMC_PID extends JE802_11MacAlgorithm {
 	
 	private JE802_11BackoffEntity theBackoffEntityAC01;
 	
 	private double theSamplingTime_sec;
 	
-	public MobComp_Assignment07(String name, JE802_11Mac mac) {
+	public WNMC_PID(String name, JE802_11Mac mac) {
 		super(name, mac);
 		this.theBackoffEntityAC01 = this.mac.getBackoffEntity(1);
 		message("This is station " + this.dot11MACAddress.toString() +". MobComp algorithm: '" + this.algorithmName + "'.", 100);

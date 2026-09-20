@@ -20,7 +20,7 @@ random realisation at all. What you measure is:
 with no way to separate them from a single run.
 
 How large is the second term? Measured on 2026-09-15 with six seeds per arm.
-For ``MobComp_assignment04`` the same scenario spanned **3.63%** of total
+For ``WNMC_WiFi_Multistation`` the same scenario spanned **3.63%** of total
 throughput across seeds, while the CWmin change the assignment asks about
 averaged **+0.45%** with a standard deviation of **1.51%** - and came out
 *negative* for two of the six seeds. The shipped ``seed="1"`` happens to give
@@ -29,7 +29,7 @@ support any conclusion about CWmin; roughly 44 seeds would be needed just to
 establish that the effect is non-zero.
 
 This is not a property of the simulator in general, which is the useful part.
-The packet-size comparison in ``MobComp_assignment03`` (1000 byte vs 120 byte)
+The packet-size comparison in ``WNMC_MAC_Saturation`` (1000 byte vs 120 byte)
 has a seed spread of **0.02%** against an effect of **-80%** - completely
 sound from a single run. It is specifically a comparison whose parameter
 changes how many random numbers get drawn that cannot be trusted from one run.
@@ -40,13 +40,13 @@ Usage
 -----
 Spread of one scenario across seeds 1-5::
 
-    python sweep_seeds.py ../scenarios/ETH_Course/MobComp_assignment04.xml --seeds 5
+    python sweep_seeds.py ../scenarios/ETH_Course/WNMC_WiFi_Multistation.xml --seeds 5
 
 Compare two scenarios properly - the thing you actually want::
 
     python sweep_seeds.py \\
-        ../scenarios/ETH_Course/MobComp_assignment04.xml \\
-        ../scenarios/ETH_Course/MobComp_assignment04_modified_dot11EDCACWmin.xml \\
+        ../scenarios/ETH_Course/WNMC_WiFi_Multistation.xml \\
+        ../scenarios/ETH_Course/WNMC_WiFi_Multistation_CWMin.xml \\
         --seeds 5
 
 Reading the output

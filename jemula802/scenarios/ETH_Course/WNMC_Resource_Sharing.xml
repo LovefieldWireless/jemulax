@@ -3,7 +3,7 @@
 	<JE802Control showGui="false" EmulationDuration_ms="60100">
 		<JE802StatEval seed="11" EvalThrpPerAC="false"
 			EvalDelayPerAC="false" EvalOfferPerAC="false" EvaluationStarttime_ms="2000"
-			EvaluationInterval_ms="1000" Path2Results="Results/MYALG_YOURALG/"
+			EvaluationInterval_ms="1000" Path2Results="Results/Resource_Sharing/ALG1_ALG2"
 			EvalTotalOffer="true" EvalTotalThrp="true" EvalTotalDelay="false"
 			HistogramMax_ms="1000" HistogramNumOfBins="200" />
 			<!--JE802StatEval defines the parameters needed for statistical analysis 
