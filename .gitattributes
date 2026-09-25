@@ -1,0 +1,27 @@
+# Line endings are load-bearing here, not a style preference.
+#
+# Without this file, Git on Windows checks shell scripts out with CRLF. The
+# kernel then reads the shebang of `gradlew` as "#!/bin/sh\r", fails to find
+# that interpreter, and reports the deeply unhelpful "./gradlew: not found" -
+# so `docker build` dies at the first Gradle step for anyone who cloned on
+# Windows, while working fine for everyone else.
+#
+# Normalise everything to LF in the repository, and hand out LF for anything
+# a Linux shell has to execute. Windows batch files are the one thing that
+# genuinely needs CRLF.
+* text=auto eol=lf
+
+*.sh      text eol=lf
+gradlew   text eol=lf
+*.bat     text eol=crlf
+*.cmd     text eol=crlf
+
+# Never touch these: "normalising" a binary corrupts it.
+*.jar     binary
+*.png     binary
+*.jpg     binary
+*.gif     binary
+*.kmz     binary
+*.zip     binary
+*.pdf     binary
+*.ttf     binary
