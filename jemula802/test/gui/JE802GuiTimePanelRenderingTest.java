@@ -9,6 +9,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
 import javax.swing.JScrollBar;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -177,6 +178,20 @@ class JE802GuiTimePanelRenderingTest {
       }
     }
     assertTrue(sawChip, "the station chip should be drawn in the gutter reserved for it");
+  }
+
+  @Test
+  void the_panel_is_tall_enough_to_scroll_the_last_lane_into_view() throws Exception {
+    for (int station = 1; station <= 5; station++) {
+      panel.addFrame(new JETime(1.0), new JETime(0.5), 6, station, "data", "54 Mb/s", "DA:2", 6);
+    }
+    SwingUtilities.invokeAndWait(() -> { });   // the size update is posted to the EDT
+    JE802GuiContext context = panel.getGuiContext();
+    int laneSpacing = context.thePixel_per_Station + context.thePixel_between_Stations;
+    int lastLaneBottom = 5 * laneSpacing + context.thePixel_per_Station;
+    assertTrue(panel.getPreferredSize().height >= lastLaneBottom,
+        "preferred height " + panel.getPreferredSize().height + " cuts off the last lane, which ends at "
+            + lastLaneBottom);
   }
 
   @Test

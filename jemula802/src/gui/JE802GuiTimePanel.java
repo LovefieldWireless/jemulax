@@ -854,7 +854,10 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 			if (position==null) {
 				position = this.verticalPositionMap.size()+1;
 				this.verticalPositionMap.put(stationNumber, position);
-				int height = (position * (this.guiContext.thePixel_between_Stations + this.guiContext.thePixel_per_Station));
+				// Lane n is drawn from n lane spacings down to about one station's
+				// height below that, so the panel needs a spacing more than n
+				// lanes, or the last lane cannot be scrolled fully into view.
+				int height = ((position + 1) * (this.guiContext.thePixel_between_Stations + this.guiContext.thePixel_per_Station));
 				SwingUtilities.invokeLater(() -> {
 					this.setPreferredSize(new Dimension(0, height));
 					this.revalidate();
