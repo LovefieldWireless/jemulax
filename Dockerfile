@@ -71,8 +71,9 @@ EXPOSE 8080 8888
 
 # Default: the web console. One command, one URL, and everything else -
 # choosing a scenario, changing its settings, running it, reading the
-# timeline - happens in the browser:
-#   docker run -p 8080:8080 jemula-dev
+# timeline - happens in the browser. 127.0.0.1 keeps it to this machine;
+# -p 8080:8080 would publish it to the network, with no password:
+#   docker run -p 127.0.0.1:8080:8080 jemula-dev
 #
 # Give it a scenario instead to run exactly that one and serve its timeline,
 # which is the scriptable form and the one to use in CI:

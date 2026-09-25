@@ -26,10 +26,12 @@ Each run writes `.csv` (data), `.m` (the same data as a MATLAB/Octave
 matrix) and, for scenarios with mobility, `.kml` for Google Earth.
 
 > **The browser console, natively and in Docker.** `./gradlew :engine:console`
-> here, or `docker run -p 8080:8080 jemula-dev` (below), serve the same page
+> here, or `docker run -p 127.0.0.1:8080:8080 jemula-dev` (below), serve the same page
 > at <http://localhost:8080/>: pick a scenario, change its settings, run it,
 > and watch its timeline and log. Natively it opens in your browser by
-> itself.
+> itself. Either way only this machine can reach it; to share it on your
+> network, set `JEMULA_CONSOLE_HOST=0.0.0.0` natively, or publish with
+> `-p 8080:8080`.
 >
 > **The timeline of a run from the command line or a notebook.** Every run
 > writes `timeline.html` next to its results. A scenario with
@@ -41,7 +43,7 @@ Or with Docker (no JDK/Gradle install needed at all):
 
 ```bash
 docker build -t jemula-dev .
-docker run -p 8080:8080 jemula-dev    # the console on http://localhost:8080/
+docker run -p 127.0.0.1:8080:8080 jemula-dev    # the console on http://localhost:8080/
 ```
 
 **Status: written but not yet verified end-to-end** — see

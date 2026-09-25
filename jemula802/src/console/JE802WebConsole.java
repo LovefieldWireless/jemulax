@@ -141,7 +141,15 @@ public final class JE802WebConsole {
 		Path base = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
 		JE802WebConsole console = new JE802WebConsole(base);
 
-		HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+		// Natively only this machine can reach it. Inside a container it has to
+		// listen on all of the container's interfaces, or a published port
+		// cannot reach it at all; there `docker run -p 127.0.0.1:8080:8080`
+		// decides who can. JEMULA_CONSOLE_HOST=0.0.0.0 shares it on the network.
+		String host = System.getenv("JEMULA_CONSOLE_HOST");
+		if (host == null || host.isBlank()) {
+			host = inContainer() ? "0.0.0.0" : "127.0.0.1";
+		}
+		HttpServer server = HttpServer.create(new InetSocketAddress(host, port), 0);
 		server.createContext("/", console::handleRoot);
 		server.createContext("/api/scenarios", console::handleScenarios);
 		server.createContext("/api/scenario", console::handleScenario);
@@ -161,7 +169,7 @@ public final class JE802WebConsole {
 		server.setExecutor(Executors.newFixedThreadPool(4));
 		server.start();
 
-		printAccessUrls(port, base);
+		printAccessUrls(port, base, !InetAddress.getByName(host).isLoopbackAddress());
 		// Natively, open it as Docker users do by hand; inside a container, or
 		// with JEMULA_OPEN_BROWSER=0, there is nothing to open it on here.
 		if (util.Browser.open("http://localhost:" + port + "/")) {
@@ -180,7 +188,7 @@ public final class JE802WebConsole {
 	 * useful would be worse than printing nothing, so containers get the
 	 * honest instruction instead.
 	 */
-	private static void printAccessUrls(int port, Path base) {
+	private static void printAccessUrls(int port, Path base, boolean onNetwork) {
 		System.out.println();
 		System.out.println("-------------------------------------------------------------");
 		System.out.println(" Jemula802 console ready.");
@@ -188,19 +196,24 @@ public final class JE802WebConsole {
 		System.out.println("   On this machine:   http://localhost:" + port + "/");
 		if (inContainer()) {
 			System.out.println();
-			System.out.println("   From another device on your network, use the machine that");
-			System.out.println("   is running Docker - its address, and the port you published");
-			System.out.println("   with -p, for example http://192.168.1.20:" + port + "/");
-			System.out.println("   (The container's own address is not reachable from outside.)");
-		} else {
+			System.out.println("   Who else can reach it depends on how the port was published:");
+			System.out.println("   with -p 127.0.0.1:" + port + ":" + port + " only this machine; with -p " + port + ":"
+					+ port);
+			System.out.println("   also other devices, at the address of the machine running Docker.");
+		} else if (onNetwork) {
 			for (String host : localAddresses()) {
 				System.out.println("   On your network:   http://" + host + ":" + port + "/");
 			}
+		} else {
+			System.out.println("   Only this machine can reach it. To share it on your network,");
+			System.out.println("   start it with JEMULA_CONSOLE_HOST=0.0.0.0.");
 		}
-		System.out.println();
-		System.out.println("   Anyone who can reach that address can run simulations and");
-		System.out.println("   read files here. There is no password. Keep it on a network");
-		System.out.println("   you trust.");
+		if (onNetwork && !inContainer()) {
+			System.out.println();
+			System.out.println("   Anyone who can reach that address can run simulations and");
+			System.out.println("   read files here. There is no password. Keep it on a network");
+			System.out.println("   you trust.");
+		}
 		System.out.println();
 		System.out.println(" Working directory:   " + base);
 		System.out.println(" Stop with Ctrl+C.");

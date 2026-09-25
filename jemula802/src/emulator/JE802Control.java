@@ -131,9 +131,9 @@ public class JE802Control extends JEmula {
 	 * one of them could not be written.
 	 */
 	/**
-	 * Rows of each kind kept in a mid-run snapshot. Enough to show what just
-	 * happened, small enough that the browser finishes loading one before the
-	 * next arrives - the whole point of a snapshot being partial.
+	 * Rows of each kind kept in a mid-run snapshot: the start of the run, where
+	 * the viewer opens. Small enough that the browser finishes loading one
+	 * before the next arrives - the whole point of a snapshot being partial.
 	 */
 	private static final int LIVE_SNAPSHOT_ROWS = 25000;
 

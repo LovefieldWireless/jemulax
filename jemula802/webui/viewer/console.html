@@ -497,12 +497,12 @@ iframe { width: 100%; height: 100%; border: 0; display: block; background: var(-
     });
 
     setState("running");
-    // A new run means the previous one's view is irrelevant: follow the new
-    // data again even if the user had panned away during the last one.
+    // A new run means the previous one's view is irrelevant: open the new
+    // run at its start again, even if the user had panned away.
     try {
       var vw = viewer.contentWindow;
-      if (vw && typeof vw.jemulaFollow === "function") vw.jemulaFollow(true);
-    } catch (notReady) { /* the frame arms itself on first data anyway */ }
+      if (vw && typeof vw.jemulaReset === "function") vw.jemulaReset();
+    } catch (notReady) { /* a fresh frame opens at the start anyway */ }
     runBtn.disabled = true;
     stopBtn.hidden = false;
     progressWrap.hidden = false;

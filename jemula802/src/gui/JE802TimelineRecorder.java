@@ -201,19 +201,20 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	}
 
 	/**
-	 * Writes the timeline, keeping at most {@code maxRowsPerKind} of the most
-	 * recent entries of each kind.
+	 * Writes the timeline, keeping at most {@code maxRowsPerKind} of the
+	 * oldest entries of each kind.
 	 *
 	 * <p>This exists for the live view. A finished run is written once and can
 	 * afford to be complete; a run being watched is rewritten on every
 	 * ten-percent boundary, and a complete rewrite grows without bound - 41 MB
 	 * at forty percent of a ten-minute scenario, by which point the browser
 	 * cannot fetch and parse one snapshot before the next replaces it, so the
-	 * frame never shows anything at all. A trailing window loads promptly and
-	 * is what watching a run actually wants to see.
+	 * frame never shows anything at all. The viewer opens at the start of the
+	 * run and stays there, so the snapshot keeps the start: a leading window,
+	 * which loads promptly and fills in as the run gets going.
 	 *
 	 * @param directory      where to write
-	 * @param maxRowsPerKind newest rows to keep per kind, or {@code 0} for all
+	 * @param maxRowsPerKind oldest rows to keep per kind, or {@code 0} for all
 	 * @return the viewer file, for the caller to report
 	 */
 	public synchronized File writeTo(File directory, int maxRowsPerKind) throws IOException {
@@ -295,9 +296,10 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 		out.write('"');
 		out.write(name);
 		out.write("\":[");
-		// Keep the newest rows: the tail is what a run in progress is adding.
-		int from = maxRows > 0 && column.rows.size() > maxRows ? column.rows.size() - maxRows : 0;
-		for (int i = from; i < column.rows.size(); i++) {
+		// Keep the oldest rows: the viewer opens at the start of the run.
+		int from = 0;
+		int to = maxRows > 0 ? Math.min(column.rows.size(), maxRows) : column.rows.size();
+		for (int i = from; i < to; i++) {
 			if (i > from) {
 				out.write(',');
 			}

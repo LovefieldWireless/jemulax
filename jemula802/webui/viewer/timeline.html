@@ -126,7 +126,7 @@ dialog span { color: var(--muted); }
     <div id="empty"></div>
     <div id="zoom">
       <button id="zoomOut" class="icon" aria-label="Zoom out">&minus;</button>
-      <div id="zoomText">100%<small>0 &ndash; 0 ms</small></div>
+      <div id="zoomText" title="How much simulated time the view shows">&ndash;<small>0 &ndash; 0 ms</small></div>
       <button id="zoomIn" class="icon" aria-label="Zoom in">+</button>
     </div>
   </div>
@@ -251,8 +251,12 @@ dialog span { color: var(--muted); }
    * <p>It stops the moment the user pans or zooms: they have said where they
    * want to look, and yanking the view away from them would be worse than
    * not following at all.
+   *
+   * <p>Off by default: the view opens at the start of the run and stays
+   * there, and a live snapshot holds the start of the run (the oldest rows)
+   * for that reason. A host can still switch it on with jemulaFollow(true).
    */
-  var followLive = true;
+  var followLive = false;
 
   // Swapping the data in place, rather than reloading the page around it, is
   // what keeps a live run from blinking: the host fetches the next snapshot
@@ -285,8 +289,12 @@ dialog span { color: var(--muted); }
       }
     }
     if (!everApplied) {
-      everApplied = true;
-      chooseOpeningZoom();
+      // The first snapshot of a run is written before its first event, so it
+      // is empty; the opening zoom is chosen from the first one with frames.
+      if (frames.n > 0) {
+        everApplied = true;
+        chooseOpeningZoom();
+      }
     } else if (followLive) {
       // Keep the right-hand edge on the newest event, preserving the zoom the
       // user is at (or the opening one).
@@ -299,6 +307,8 @@ dialog span { color: var(--muted); }
   window.jemulaApply = applyData;
   /** Lets the host re-arm following when it starts a new run. */
   window.jemulaFollow = function (on) { followLive = !!on; };
+  /** Lets the host start a new run's view afresh: its opening zoom, at its start. */
+  window.jemulaReset = function () { everApplied = false; };
 
   function computeSpan() {
     var max = 0, min = Infinity;
@@ -671,9 +681,15 @@ dialog span { color: var(--muted); }
     draw();
   }
 
+  /**
+   * The zoom as the simulated time the view is wide - "60 ms", "2.5 s" - which
+   * says what is on screen, where a percentage of the opening zoom did not.
+   */
   function formatZoom() {
-    var pct = 100 * view.pxPerMs / view.initialPxPerMs;
-    return pct >= 100 ? pct.toFixed(0) + "%" : pct >= 10 ? pct.toFixed(1) + "%" : pct.toFixed(2) + "%";
+    var ms = visibleMs();
+    if (ms >= 1000) return (ms / 1000).toFixed(ms >= 10000 ? 0 : 1) + " s";
+    if (ms >= 1) return ms.toFixed(ms >= 100 ? 0 : 1) + " ms";
+    return (ms * 1000).toFixed(ms >= 0.1 ? 0 : 1) + " µs";
   }
 
   // ---- inspector ----------------------------------------------------------
@@ -821,9 +837,9 @@ dialog span { color: var(--muted); }
   };
   var channelBtn = document.getElementById("channelBtn");
   channelBtn.onclick = function () {
-    var i = channels.indexOf(show.channel);
-    show.channel = (i + 1 >= channels.length) ? 0 : channels[i + 1];
-    if (show.channel === 0 && channels.length && channels[0] !== 0) show.channel = channels[0];
+    // all -> each channel in turn -> all again
+    var i = show.channel === 0 ? -1 : channels.indexOf(show.channel);
+    show.channel = i + 1 < channels.length ? channels[i + 1] : 0;
     channelBtn.textContent = "Channel: " + (show.channel === 0 ? "all" : show.channel);
     channelBtn.classList.toggle("on", show.channel !== 0);
     draw();
