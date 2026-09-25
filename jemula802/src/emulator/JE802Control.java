@@ -36,6 +36,7 @@ package emulator;
 
 import gui.JE802Gui;
 
+import java.awt.GraphicsEnvironment;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
@@ -151,6 +152,13 @@ public class JE802Control extends JEmula {
 		Element je802ControlElement = (Element) aRootElement.getElementsByTagName("JE802Control").item(0);
 		boolean showGui = Boolean.valueOf(je802ControlElement.getAttribute("showGui"));
 		if (!showGui) {
+			return null;
+		}
+		if (GraphicsEnvironment.isHeadless()) {
+			// No display, e.g. in the Docker container: opening the window would
+			// throw HeadlessException and end the run. The window only shows the
+			// run, so the results are the same without it.
+			this.warning("no display available, so showGui=\"true\" opens no window; the simulation runs as usual");
 			return null;
 		}
 		// Built and shown on the event dispatch thread, which owns every Swing

@@ -34,6 +34,8 @@
 
 package emulator;
 
+import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -102,11 +104,43 @@ public class JE802Starter {
 		}
 		String aScenarioFile = args[0];
 		theScenarioFile = new File(aScenarioFile).getAbsoluteFile();
-		JE802Control control = new JE802Control(parseDocument(aScenarioFile));
-		copyFile(aScenarioFile, control.getPath2Results());
-		control.emulate(); // run the show (by starting the scheduler)
-		control.visualize(); // create google earth animation, if required
+		JE802Control control;
+		try {
+			control = new JE802Control(parseDocument(aScenarioFile));
+			copyFile(aScenarioFile, control.getPath2Results());
+			control.emulate(); // run the show (by starting the scheduler)
+			control.visualize(); // create google earth animation, if required
+		} catch (Throwable t) {
+			// Left uncaught this ends only the main thread. An open window (the
+			// timeline, an algorithm's plot) keeps the process alive, so a
+			// notebook cell would wait with the error already printed, and
+			// closing the window would exit with status 0 as if the run had
+			// succeeded.
+			System.err.print("Exception in thread \"main\" ");
+			t.printStackTrace();
+			System.exit(1);
+			return;
+		}
 		System.out.println(" This is Jemula802. All done.\n"); // end, all done, shutting down.
+		if (aWindowIsOpen()) {
+			// An open window keeps the process running, so whatever started it
+			// (a notebook cell, a script) keeps waiting until it is closed.
+			System.out.println(" A window of this run is still open (the timeline or a plot)."
+					+ " Close it to end the run.\n");
+		}
+	}
+
+	/** Whether a window this run opened (the timeline, an algorithm's plot) is still open. */
+	private static boolean aWindowIsOpen() {
+		if (GraphicsEnvironment.isHeadless()) {
+			return false;
+		}
+		for (Window window : Window.getWindows()) {
+			if (window.isDisplayable()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static Document parseDocument(String aScenarioFilename) {

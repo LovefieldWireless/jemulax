@@ -84,9 +84,10 @@ want to compare two different `Path2Results` values.
 > **The GUI scenarios.** Some scenarios, including `HelloWorld_TwoStations.xml`,
 > set `showGui="true"` and open a Swing timeline window. Because AWT runs a
 > non-daemon thread, the command **will not exit on its own** after printing
-> "All done": close the window. Those scenarios cannot run in the headless
-> Docker image at all. Use `renderPreview` if you only want to see what the
-> timeline looks like; it writes PNGs and opens nothing.
+> "All done": close the window. In the Docker image, which has no display,
+> they run without the window and print a warning saying so. Use
+> `renderPreview` if you only want to see what the timeline looks like; it
+> writes PNGs and opens nothing.
 
 ## Running it in Docker
 

@@ -2,10 +2,11 @@
 # for the course notebooks that drive it. This
 # must stay free and easy - no paid services, works fully offline once built.
 #
-# GUI note: JE802Control's showGui="true" opens a Swing window, which needs a
-# display this (headless) container doesn't have. Scenarios still run and
-# produce identical result files with showGui="false"; if you need the live
-# GUI, run natively instead of in this container.
+# GUI note: JE802Control's showGui="true" opens a Swing window, and an
+# algorithm's ShowPlot="true" opens plot windows; both need a display this
+# (headless) container doesn't have. Such scenarios still run here: the
+# windows are skipped with a warning, and the result files are identical. If
+# you need the live GUI, run natively instead of in this container.
 #
 # Google Earth note: this image produces .kml files but does not (and should
 # not try to) bundle Google Earth Pro - it's a proprietary native desktop app

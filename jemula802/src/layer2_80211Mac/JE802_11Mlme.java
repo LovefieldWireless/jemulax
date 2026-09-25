@@ -34,9 +34,11 @@
 
 package layer2_80211Mac;
 
+import java.awt.GraphicsEnvironment;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Random;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import kernel.JEEvent;
 import kernel.JEEventHandler;
 import kernel.JEEventScheduler;
@@ -54,10 +56,11 @@ import org.w3c.dom.Node;
  * {@code (String, JE802_11Mac)} constructor). Once loaded, this class calls
  * the algorithm's {@code compute()} once per {@link #theIterationPeriod} (if
  * {@link #computing_enabled}), and its {@code plot()} if the XML's
- * {@code ShowPlot} attribute is set. An unresolvable {@code NameOfAlgorithm}
- * fails loudly (see the constructor's catch blocks) rather than silently
- * falling back to a no-op algorithm - important for a course where grading
- * depends on which algorithm actually ran.
+ * {@code ShowPlot} attribute is set and there is a display to plot on. An
+ * unresolvable {@code NameOfAlgorithm} fails loudly (see the constructor's
+ * catch blocks) rather than silently falling back to a no-op algorithm -
+ * important for a course where grading depends on which algorithm actually
+ * ran.
  *
  * <p><b>How an algorithm changes the PHY rate.</b> Directly, through the MAC:
  * {@code mac.getPhy().setCurrentPhyMode("64QAM34")}, as
@@ -109,6 +112,9 @@ public class JE802_11Mlme extends JEEventHandler {
 	private JE802_11MacAlgorithm theAlgorithm;
 
 	private boolean showPlot = false;
+
+	/** The no-display warning for plots is printed once per run, not once per station. */
+	private static final AtomicBoolean HEADLESS_PLOT_WARNING_SHOWN = new AtomicBoolean(false);
 
 	public boolean isComputing_enabled() {
 		return computing_enabled;
@@ -169,6 +175,15 @@ public class JE802_11Mlme extends JEEventHandler {
 			this.message("XML definition " + mlmeElem.getNodeName() + " found.", 1);
 			this.theBackoffEntityList = aListofBackoffEntities;
 			this.showPlot = Boolean.valueOf(mlmeElem.getAttribute("ShowPlot"));
+			if (this.showPlot && GraphicsEnvironment.isHeadless()) {
+				// No display, e.g. in the Docker container: the algorithm's plot
+				// window would throw HeadlessException and end the run. The plot
+				// only shows the run, so the results are the same without it.
+				if (HEADLESS_PLOT_WARNING_SHOWN.compareAndSet(false, true)) {
+					this.warning("no display available, so ShowPlot=\"true\" opens no plot windows; the simulation runs as usual");
+				}
+				this.showPlot = false;
+			}
 			String algorithmName = mlmeElem.getAttribute("NameOfAlgorithm");
 			Class<?> algorithmClass;
 			try {

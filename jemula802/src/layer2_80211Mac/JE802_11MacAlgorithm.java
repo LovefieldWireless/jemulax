@@ -45,7 +45,7 @@ import plot.JEMultiPlotter;
  * the reflective loader looks up that specific signature. {@link #compute()}
  * is called once per iteration period by the owning {@code JE802_11Mlme};
  * {@link #plot()} is called only when the XML's {@code ShowPlot} attribute
- * is set.
+ * is set and there is a display to plot on (not in the Docker image).
  */
 public abstract class JE802_11MacAlgorithm extends JEmula {
 
@@ -65,7 +65,11 @@ public abstract class JE802_11MacAlgorithm extends JEmula {
 	/** Called once per iteration period by the owning MLME - implement the algorithm's per-tick decision logic here. */
 	public abstract void compute();
 
-	/** Called only when the scenario XML's {@code ShowPlot} attribute is set - implement any live plotting here. */
+	/**
+	 * Called only when the scenario XML's {@code ShowPlot} attribute is set and
+	 * there is a display - implement any live plotting here, and nothing the
+	 * results depend on, since runs without a display skip it.
+	 */
 	public abstract void plot();
 
 
