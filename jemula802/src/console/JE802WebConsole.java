@@ -162,6 +162,11 @@ public final class JE802WebConsole {
 		server.start();
 
 		printAccessUrls(port, base);
+		// Natively, open it as Docker users do by hand; inside a container, or
+		// with JEMULA_OPEN_BROWSER=0, there is nothing to open it on here.
+		if (util.Browser.open("http://localhost:" + port + "/")) {
+			System.out.println(" Opening it in your browser.");
+		}
 	}
 
 	/**

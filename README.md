@@ -15,6 +15,7 @@ next, always reflects current status).
 ./gradlew test                  # run every test in both modules
 ./gradlew :engine:installDist   # build a ready-to-run distribution
 ./gradlew :engine:run --args="scenarios/examples/Jemula802GettingStarted.xml"
+./gradlew :engine:console       # the browser console on http://localhost:8080/
 ./gradlew :engine:renderPreview  # PNGs of the packet timeline, no display needed
 ```
 
@@ -24,24 +25,23 @@ the `jemula802/` module directory (not your shell's working directory).
 Each run writes `.csv` (data), `.m` (the same data as a MATLAB/Octave
 matrix) and, for scenarios with mobility, `.kml` for Google Earth.
 
-> **Heads-up on the GUI scenarios.** Some scenarios — including
-> `HelloWorld_TwoStations.xml` — set `showGui="true"`. Those open a Swing
-> timeline window, and because AWT runs a non-daemon thread the Gradle task
-> **will not exit on its own** after printing "All done": close the window,
-> or the command appears to hang. The same scenarios cannot run at all in
-> the headless Docker image. The getting-started scenario above is headless
-> and terminates cleanly.
+> **The browser console, natively and in Docker.** `./gradlew :engine:console`
+> here, or `docker run -p 8080:8080 jemula-dev` (below), serve the same page
+> at <http://localhost:8080/>: pick a scenario, change its settings, run it,
+> and watch its timeline and log. Natively it opens in your browser by
+> itself.
 >
-> If you only want to *see* what the timeline looks like — to review a
-> styling change, or on a machine with no display — use
-> `./gradlew :engine:renderPreview` instead. It writes PNGs and opens
-> nothing.
+> **The timeline of a run from the command line or a notebook.** Every run
+> writes `timeline.html` next to its results. A scenario with
+> `showGui="true"`, such as `HelloWorld_TwoStations.xml`, opens it in your
+> browser when the run is done; there is no Java window, and the command ends
+> on its own. `JEMULA_OPEN_BROWSER=0` switches the opening off.
 
 Or with Docker (no JDK/Gradle install needed at all):
 
 ```bash
 docker build -t jemula-dev .
-docker run -p 8888:8888 -v "${PWD}:/workspace" jemula-dev
+docker run -p 8080:8080 jemula-dev    # the console on http://localhost:8080/
 ```
 
 **Status: written but not yet verified end-to-end** — see
@@ -178,7 +178,7 @@ python generate_scenario.py --stations 8
 
 Scenario XML is validated against `scenarios/Jemula802XmlScenarioFileConstraints.dtd`
 on every run, and a violation now aborts with the offending line and column.
-Set `showGui="false"` unless you specifically want the timeline window.
+Set `showGui="false"` unless you want the timeline opened in your browser when the run is done.
 
 **2. Give it a baseline.** Until it has one, `verify` reports
 `NO BASELINE FOUND` for it:

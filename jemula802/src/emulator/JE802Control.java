@@ -34,16 +34,12 @@
 
 package emulator;
 
-import gui.JE802Gui;
-import gui.JE802TimelineFanout;
 import gui.JE802TimelineRecorder;
 import gui.JE802TimelineSink;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-
-import javax.swing.WindowConstants;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -66,6 +62,7 @@ import layer1_802Phy.JE802PhyMode;
 import layer3_network.JE802RoutingConstants;
 
 import station.JE802Station;
+import util.Browser;
 import visualization.JE802EarthVisualization;
 
 /**
@@ -187,9 +184,14 @@ public class JE802Control extends JEmula {
 		}
 	}
 
+	/** Whether the scenario asks to see its timeline: showGui="true". */
+	private boolean showGui;
+
 	/**
-	 * Builds the run's timeline sink: the browser export always, the Swing
-	 * window as well when the scenario asks for it.
+	 * Builds the run's timeline sink: the browser timeline, always. There is
+	 * no Java window any more: a scenario with {@code showGui="true"} gets its
+	 * {@code timeline.html} opened in the browser when the run is done (see
+	 * {@link #exportTimeline()}), the same page the web console shows.
 	 *
 	 * <p>The recorder is unconditional on purpose. It needs no display, costs
 	 * a few hundred milliseconds at the end of a run, and it is the only way
@@ -199,32 +201,15 @@ public class JE802Control extends JEmula {
 	 */
 	protected JE802TimelineSink createGui(Element aRootElement) throws XPathExpressionException {
 		Element je802ControlElement = (Element) aRootElement.getElementsByTagName("JE802Control").item(0);
-		boolean showGui = Boolean.valueOf(je802ControlElement.getAttribute("showGui"));
+		this.showGui = Boolean.valueOf(je802ControlElement.getAttribute("showGui"));
 		this.theTimelineRecorder = new JE802TimelineRecorder(this.theXmlScenario.getBaseURI());
-		if (!showGui) {
-			return this.theTimelineRecorder;
-		}
-		if (java.awt.GraphicsEnvironment.isHeadless()) {
-			// A scenario that asks for the window is not a reason to fail on a
-			// machine that has no screen. Constructing the JFrame here would
-			// throw HeadlessException and abort a run that is otherwise
-			// perfectly able to complete - which is every run inside a
-			// container, and every run over a plain SSH session. The browser
-			// timeline is written either way, so nothing is actually lost.
-			this.warning("showGui=\"true\" but this environment has no display; "
-					+ "running headless and writing the browser timeline instead.");
-			return this.theTimelineRecorder;
-		}
-		JE802Gui gui = new JE802Gui(this.theXmlScenario.getBaseURI());
-		gui.setVisible(true);
-		gui.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-		// Window first: its addFrame index is the one callers correct widths
-		// against.
-		return new JE802TimelineFanout(gui, this.theTimelineRecorder);
+		return this.theTimelineRecorder;
 	}
 
 	/**
-	 * Writes the browser timeline next to the run's other results.
+	 * Writes the browser timeline next to the run's other results, and opens
+	 * it in the browser when the scenario sets {@code showGui="true"} and
+	 * there is a desktop to open it on.
 	 *
 	 * <p>Failure here is reported but never fatal: the simulation has already
 	 * finished and every number it produced is already on disk. Throwing away
@@ -239,6 +224,10 @@ public class JE802Control extends JEmula {
 			java.io.File viewer = this.theTimelineRecorder.writeTo(new java.io.File(this.thePath2Results));
 			System.out.println(" JE802TimelineRecorder: " + this.theTimelineRecorder.size()
 					+ " timeline events written. Open " + viewer.getPath() + " in a browser.");
+			if (this.showGui) {
+				System.out.println(" showGui=\"true\": " + (Browser.open(viewer.toURI().toString())
+						? "opening the timeline in your browser." : "no desktop here to open it on; open the file above."));
+			}
 		} catch (java.io.IOException e) {
 			this.warning("Timeline export failed: " + e.getMessage());
 		}

@@ -11,6 +11,19 @@ application {
     mainClass.set("emulator.JE802Starter")
 }
 
+// The browser console natively: `./gradlew :engine:console` serves the same
+// page the Docker image serves, at http://localhost:8080/ (another port with
+// -Pport=...), and opens it in the browser. Runs, timelines and results are
+// all there; stop it with Ctrl+C.
+tasks.register<JavaExec>("console") {
+    group = "application"
+    description = "Start the browser console on http://localhost:8080/ and open it."
+    mainClass.set("console.JE802WebConsole")
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = projectDir
+    args((project.findProperty("port") ?: "8080").toString())
+}
+
 sourceSets {
     main {
         java.setSrcDirs(listOf("src"))
