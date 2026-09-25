@@ -354,32 +354,23 @@ public abstract class JE802Phy extends JEEventHandler {
   }
 
   /**
-   * Phase 5 (GUIDE.md item 5b): surfaces an algorithm-driven property change
-   * (tx power, PHY mode, ...) on the live GUI timeline as it happens, instead
-   * of only being visible in the final result files. Uses the existing
-   * addText/JE802Text annotation mechanism - additive, no existing capability
-   * changed. A no-op whenever there's no GUI (showGui=false, the default for
-   * automated/headless runs) or no MAC wired up yet.
+   * Surfaces an algorithm-driven property change (tx power, PHY mode, ...) on
+   * the live GUI timeline as it happens, as a JE802Text annotation, instead of
+   * only in the final result files. A no-op whenever there's no GUI
+   * (showGui=false, the default for automated/headless runs) or no MAC wired
+   * up yet.
    *
-   * Dispatched via SwingUtilities.invokeLater: this method is called from the
-   * simulation thread (JEEventScheduler's single-threaded event loop), but
-   * JE802GuiTimePanel's drawableList/indexMap are also read concurrently by
-   * paintComponent() on the AWT Event Dispatch Thread with no synchronization
-   * - a real, pre-existing thread-safety gap already present in every other
-   * theUniqueGui.addXxx(...) call site in this codebase (addFrame/addBackoff/
-   * addNav), which this method deliberately does not extend further. The
-   * relevant simulation state (time/address/channel) is captured into final
-   * locals *before* handing off to the EDT, so the posted annotation reflects
-   * this call's own moment in sim time even though it may not actually run
-   * until slightly later, after the simulation thread has moved on.
+   * Called directly from the simulation thread, like every other addXxx call
+   * on the timeline: the panel guards its data with its own lock, and while
+   * holding it touches no component and takes no AWT lock. This used to be
+   * posted with invokeLater, which delivered the annotation after the
+   * simulation had moved on. Arriving out of time order, it rewound the
+   * panel's time index, and frames recorded in between were no longer painted.
    */
   protected void reportPropertyChangeToGui(String aDescription) {
     if (this.theUniqueGui != null && this.theMac != null) {
-      final JE802Gui gui = this.theUniqueGui;
-      final kernel.JETime now = this.theUniqueEventScheduler.now();
-      final int macAddress = this.theMac.getMacAddress();
-      final int channel = this.getCurrentChannelId();
-      javax.swing.SwingUtilities.invokeLater(() -> gui.addText(now, macAddress, aDescription, channel));
+      this.theUniqueGui.addText(this.theUniqueEventScheduler.now(), this.theMac.getMacAddress(), aDescription,
+          this.getCurrentChannelId());
     }
   }
 

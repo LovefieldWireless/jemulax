@@ -71,22 +71,39 @@ import kernel.JETime;
  * {@code addFrame}/{@code addBackoff}/{@code addNav}/{@code addText} directly
  * from {@link kernel.JEEventScheduler}'s event loop as the simulation runs,
  * not from the Swing event dispatch thread, while the EDT reads the same
- * collections to paint. Every mutator and {@link #redraw} is therefore
- * {@code synchronized} on this panel.
+ * collections to paint. {@link #timelineLock} guards them: every mutator
+ * holds it, and {@link #redraw} holds it only long enough to copy what is on
+ * screen, then draws without it. The
+ * drawables themselves are shared by reference: {@code changeFrameWidth}
+ * can replace a frame's duration while a paint is drawing that frame, which
+ * may then show the width it had before. Nothing can fail from it, and the
+ * next paint shows the new width.
  *
- * <p>That was not true until recently: this paragraph asserted it while
- * only {@code drawGrid} carried the keyword - and {@code drawGrid} touches
- * none of the shared state. So {@code drawableList},
- * {@code verticalPositionMap} and {@code indexMap} were genuinely racing,
- * and a {@code ConcurrentModificationException} during a repaint (killing
- * the timeline for the rest of the run) was a live possibility rather than
- * a theoretical one. A doc comment claiming a guarantee the code does not
- * provide is worse than no comment, because it stops the next reader
- * looking.
+ * <p>Nothing that takes one of Swing's own locks may run while holding it.
+ * Painting reaches {@link #redraw} from {@code JComponent.paintChildren},
+ * which already holds the AWT tree lock, so a paint takes the tree lock
+ * first and the timeline lock second. A mutator that resized the panel
+ * ({@code setSize} takes the tree lock) while holding the timeline lock took
+ * them the other way round, and the two threads deadlocked: GUI runs hung at
+ * startup, when every station registers while the window is first painted.
+ * So a new lane's resize is posted to the event dispatch thread (see
+ * {@link #getVerticalPosition}), and {@code repaint()} is called after the
+ * lock is released. Painting under the lock had a second cost: the
+ * simulation thread waited for each paint to finish before it could record
+ * the next element, and with a full timeline that slowed GUI runs to a
+ * crawl.
  *
- * <p>Only the live property-change annotations (see
- * {@code JE802Phy.reportPropertyChangeToGui}) go through
- * {@code SwingUtilities.invokeLater} instead.
+ * <p>Before the lock existed, only {@code drawGrid} was
+ * {@code synchronized} - and {@code drawGrid} touches none of the shared
+ * state. So {@code drawableList}, {@code verticalPositionMap} and
+ * {@code indexMap} were genuinely racing, and a
+ * {@code ConcurrentModificationException} during a repaint (killing the
+ * timeline for the rest of the run) was a live possibility rather than a
+ * theoretical one.
+ *
+ * <p>Everything the engine adds arrives at the current simulation time, so
+ * in time order, which the millisecond index relies on (see
+ * {@link #updateIndexMap}).
  *
  * <p><b>The view state lives in {@link JE802GuiContext}, not here.</b> Pan
  * and zoom are stored there and mutated through named operations on that
@@ -123,6 +140,15 @@ import kernel.JETime;
 @SuppressWarnings("serial")
 public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheelListener, MouseListener, MouseMotionListener {
 
+	/**
+	 * Guards the timeline data the simulation thread writes and painting
+	 * reads: {@link #drawableList}, {@link #indexMap}, {@link #lastTime},
+	 * {@link #verticalPositionMap}, {@link #channels} and the fields that
+	 * only change with them. A private object rather than the panel itself,
+	 * because AWT synchronizes on the component for its own bookkeeping.
+	 * Package-private for the concurrency test.
+	 */
+	final Object timelineLock = new Object();
 
 	private Map<Integer, Integer> indexMap;
 
@@ -236,7 +262,7 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 		this.setBackground(guiContext.canvasBackground());
 	}
 
-	private synchronized void redraw(Graphics g) {
+	private void redraw(Graphics g) {
 		Graphics2D g2 = (Graphics2D) g;
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
@@ -255,8 +281,21 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 		g.clipRect(JE802GuiContext.LEFT_GUTTER_PX, 0,
 				Math.max(0, this.getWidth() - JE802GuiContext.LEFT_GUTTER_PX), this.getHeight());
 
+		// The grid first: it sets thePanel_max_ms from the current width, which
+		// the visible range below depends on.
 		this.drawGrid(g);
-		drawVisibleDrawables(g);
+
+		// Copy what is on screen under the lock, then draw without it. Holding
+		// the lock for the whole paint blocked every simulation-thread write
+		// until the paint finished, and with a full timeline a paint takes
+		// long enough that GUI runs crawled.
+		final List<JE802Drawable> visible;
+		final Map<Integer, Integer> lanes;
+		synchronized (this.timelineLock) {
+			visible = this.visibleDrawables();
+			lanes = new HashMap<>(this.verticalPositionMap);
+		}
+		drawDrawables(g, visible);
 
 		// Back to the full component: the chips live in the gutter the clip
 		// above excluded, so they must be drawn outside it.
@@ -269,8 +308,8 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 		// plain white-fill/black-border box. Uses the toolbar's accent blue
 		// (not a dark fill) because the timeline background is now dark
 		// too - a dark-on-dark chip would have disappeared.
-		for (Integer stationNumber : this.verticalPositionMap.keySet()) {
-			int verticalPos = this.verticalPositionMap.get(stationNumber);
+		for (Integer stationNumber : lanes.keySet()) {
+			int verticalPos = lanes.get(stationNumber);
 			int y = 82 + ((verticalPos-1) * (this.guiContext.thePixel_between_Stations + this.guiContext.thePixel_per_Station));
 			g2.setColor(new Color(66, 133, 244));
 			g2.fillRoundRect(0, y, 78, 19, 6, 6);
@@ -326,11 +365,11 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 		this.repaint();
 	}
 
-	public synchronized void setupStation(int number) {
+	public void setupStation(int number) {
 		this.getVerticalPosition(number);
 	}
 
-	private synchronized void drawGrid(Graphics g) {
+	private void drawGrid(Graphics g) {
 		if (this.isVisible()) {
 			if (g != null) {
 				// Only the plot area carries time; the gutter down the left is
@@ -390,7 +429,9 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 
 
 	/**
-	 * Paints the drawables that fall inside the visible time window.
+	 * The drawables that fall inside the visible time window, in time order,
+	 * restricted to the channel being shown. Called with {@link #timelineLock}
+	 * held; the list it returns is a copy, so it can be drawn without it.
 	 *
 	 * <p>Which ones those are is a lookup, not a scan: {@link #indexMap}
 	 * maps each millisecond to the drawable index that was current then,
@@ -398,22 +439,31 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 	 * list. The lookback below is what makes that safe for elements wider
 	 * than one millisecond - see {@link #longestDrawableDuration_ms}.
 	 */
-	private void drawVisibleDrawables(final Graphics g) {
+	private List<JE802Drawable> visibleDrawables() {
 		int[] range = visibleDrawableRange();
-		// Two passes: every shape, then every label. Drawables are painted in
-		// time order, so a later one paints over an earlier one - which is
-		// correct for shapes and destroys text. See JE802Drawable.drawLabels.
+		List<JE802Drawable> visible = new ArrayList<>(Math.max(0, range[1] - range[0]));
 		for (int i = range[0]; i < range[1]; i++) {
 			JE802Drawable drawable = drawableAt(i);
 			if (drawable != null) {
-				drawable.draw(g, this.guiContext);
+				visible.add(drawable);
 			}
 		}
-		for (int i = range[0]; i < range[1]; i++) {
-			JE802Drawable drawable = drawableAt(i);
-			if (drawable != null) {
-				drawable.drawLabels(g, this.guiContext);
-			}
+		return visible;
+	}
+
+	/**
+	 * Paints the given drawables.
+	 *
+	 * <p>Two passes: every shape, then every label. Drawables are painted in
+	 * time order, so a later one paints over an earlier one - which is correct
+	 * for shapes and destroys text. See JE802Drawable.drawLabels.
+	 */
+	private void drawDrawables(final Graphics g, final List<JE802Drawable> visible) {
+		for (JE802Drawable drawable : visible) {
+			drawable.draw(g, this.guiContext);
+		}
+		for (JE802Drawable drawable : visible) {
+			drawable.drawLabels(g, this.guiContext);
 		}
 	}
 
@@ -592,31 +642,44 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 	 * rather than an opportunistic rewrite. Worth revisiting if anyone ever
 	 * wants the GUI on a long run.
 	 */
-	public synchronized void updateIndexMap(JETime time) {
-		int aTime = (int) time.getTimeMs();
-		int diff = aTime - this.lastTime;
-		if (diff > 1) {
-			for (int i = this.lastTime + 1; i < aTime; i++) {
-				this.indexMap.put(i, this.drawableList.size() + 1);
+	public void updateIndexMap(JETime time) {
+		synchronized (this.timelineLock) {
+			int aTime = (int) time.getTimeMs();
+			if (aTime < this.lastTime) {
+				// Out of time order: index it at the latest time instead. The
+				// index can only move forward; winding lastTime back made the
+				// next update re-point this stretch past everything recorded
+				// since, and those drawables stopped being painted. The engine
+				// always adds at the current time, so this only guards against
+				// a caller that does not.
+				aTime = this.lastTime;
 			}
+			int diff = aTime - this.lastTime;
+			if (diff > 1) {
+				for (int i = this.lastTime + 1; i < aTime; i++) {
+					this.indexMap.put(i, this.drawableList.size() + 1);
+				}
+			}
+			this.lastTime = aTime;
+			if (aTime == 0) {
+				aTime = 1;
+			}
+			this.indexMap.put(aTime, this.drawableList.size() + 1);
 		}
-		this.lastTime = aTime;
-		if (aTime == 0) {
-			aTime = 1;
-		}
-		this.indexMap.put(aTime, this.drawableList.size() + 1);
 	}
 
-	public synchronized void changeFrameWidth(int index, JETime end) {
-		JE802Frame frame = ((JE802Frame) this.drawableList.get(index));
-		JETime start = frame.getaTime();
-		JETime dur = new JETime(0.0);
-		dur = end.minus(start);
-		frame.setDur(dur);
-		// A frame's real duration is only known once its transmission ends,
-		// so this is where the longest frame in a run is usually established
-		// - addFrame() only ever saw a placeholder.
-		this.noteDuration(dur);
+	public void changeFrameWidth(int index, JETime end) {
+		synchronized (this.timelineLock) {
+			JE802Frame frame = ((JE802Frame) this.drawableList.get(index));
+			JETime start = frame.getaTime();
+			JETime dur = new JETime(0.0);
+			dur = end.minus(start);
+			frame.setDur(dur);
+			// A frame's real duration is only known once its transmission ends,
+			// so this is where the longest frame in a run is usually established
+			// - addFrame() only ever saw a placeholder.
+			this.noteDuration(dur);
+		}
 	}
 
 	/** Widens the redraw lookback if this element is the longest one yet. */
@@ -633,43 +696,54 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 		this.redraw(g);
 	}
 
-	public synchronized int addFrame(JETime aStart, JETime aDur, int aChannel, int aSta, String aLabel, String a2ndLabel, String destLabel, int channel) {
-		if (!this.channels.contains(channel)) {
-			this.channels.add(channel);
-			Collections.sort(this.channels);
+	public int addFrame(JETime aStart, JETime aDur, int aChannel, int aSta, String aLabel, String a2ndLabel, String destLabel, int channel) {
+		int index;
+		synchronized (this.timelineLock) {
+			if (!this.channels.contains(channel)) {
+				this.channels.add(channel);
+				Collections.sort(this.channels);
+			}
+			this.updateIndexMap(aStart);
+			this.noteDuration(aDur);
+			index = this.drawableList.size();
+			this.drawableList.add(new JE802Frame(aStart, aDur, aChannel, this.getVerticalPosition(aSta), aLabel, a2ndLabel, destLabel, channel));
 		}
-		this.updateIndexMap(aStart);
-		this.noteDuration(aDur);
-		int index = this.drawableList.size();
-		this.drawableList.add(new JE802Frame(aStart, aDur, aChannel, this.getVerticalPosition(aSta), aLabel, a2ndLabel, destLabel, channel));
 		this.repaint();
 		return index;
 	}
 
-	public synchronized void addLine(JETime aTime, int aSta, int anAC, String aColor, int channel) {
-		updateIndexMap(aTime);
-		this.drawableList.add(new JE802Line(aTime, this.getVerticalPosition(aSta), anAC, aColor, channel));
+	public void addLine(JETime aTime, int aSta, int anAC, String aColor, int channel) {
+		synchronized (this.timelineLock) {
+			updateIndexMap(aTime);
+			this.drawableList.add(new JE802Line(aTime, this.getVerticalPosition(aSta), anAC, aColor, channel));
+		}
 	}
 
-	public synchronized void addNav(JETime aStart, JETime aDur, Integer aSta, Integer anAC, int channel) {
-		updateIndexMap(aStart);
-		this.noteDuration(aDur);
-		this.drawableList.add(new JE802Nav(aStart, aDur, this.getVerticalPosition(aSta), anAC, channel));
+	public void addNav(JETime aStart, JETime aDur, Integer aSta, Integer anAC, int channel) {
+		synchronized (this.timelineLock) {
+			updateIndexMap(aStart);
+			this.noteDuration(aDur);
+			this.drawableList.add(new JE802Nav(aStart, aDur, this.getVerticalPosition(aSta), anAC, channel));
+		}
 	}
 
-	public synchronized void addBackoff(JETime aStart, JETime aDur, Integer aSta, Integer anAC, String aWindow, Integer aCW, JETime aCWTime,
+	public void addBackoff(JETime aStart, JETime aDur, Integer aSta, Integer anAC, String aWindow, Integer aCW, JETime aCWTime,
 			int channel) {
-		updateIndexMap(aStart);
-		this.noteDuration(aDur);
-		// The contention-window bar can be wider than the elapsed bar, so it
-		// is the one that decides how far back the scan has to reach.
-		this.noteDuration(aCWTime);
-		this.drawableList.add(new JE802Backoff(aStart, aDur, this.getVerticalPosition(aSta), anAC, aWindow, aCW, aCWTime, channel));
+		synchronized (this.timelineLock) {
+			updateIndexMap(aStart);
+			this.noteDuration(aDur);
+			// The contention-window bar can be wider than the elapsed bar, so it
+			// is the one that decides how far back the scan has to reach.
+			this.noteDuration(aCWTime);
+			this.drawableList.add(new JE802Backoff(aStart, aDur, this.getVerticalPosition(aSta), anAC, aWindow, aCW, aCWTime, channel));
+		}
 	}
 
-	public synchronized void addText(JETime aTime, Integer aSta, String aText, int channel) {
-		updateIndexMap(aTime);
-		this.drawableList.add(new JE802Text(aTime, this.getVerticalPosition(aSta), aText, channel));
+	public void addText(JETime aTime, Integer aSta, String aText, int channel) {
+		synchronized (this.timelineLock) {
+			updateIndexMap(aTime);
+			this.drawableList.add(new JE802Text(aTime, this.getVerticalPosition(aSta), aText, channel));
+		}
 	}
 
 	/**
@@ -763,16 +837,31 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 	}
 
 
-	private synchronized int getVerticalPosition(int stationNumber) {
-		Integer position = this.verticalPositionMap.get(stationNumber);
-		if (position==null) {
-			position = this.verticalPositionMap.size()+1;
-			this.verticalPositionMap.put(stationNumber, position);
-			int height = (position * (this.guiContext.thePixel_between_Stations + this.guiContext.thePixel_per_Station));
-			this.setPreferredSize(new Dimension(0, height));
-			this.setSize(this.getWidth(), height);
+	/**
+	 * The lane for a station, assigning the next free one the first time it is seen.
+	 *
+	 * <p>Growing the panel for a new lane is posted to the event dispatch
+	 * thread rather than done here: this runs on the simulation thread with
+	 * the timeline lock held, and resizing a component takes the AWT tree
+	 * lock, which is the deadlock described in the class comment. Posting the
+	 * event is safe under the lock. The panel sits in a scroll pane, so it
+	 * only needs a new preferred size and {@code revalidate()}; the viewport's
+	 * layout then sizes it.
+	 */
+	private int getVerticalPosition(int stationNumber) {
+		synchronized (this.timelineLock) {
+			Integer position = this.verticalPositionMap.get(stationNumber);
+			if (position==null) {
+				position = this.verticalPositionMap.size()+1;
+				this.verticalPositionMap.put(stationNumber, position);
+				int height = (position * (this.guiContext.thePixel_between_Stations + this.guiContext.thePixel_per_Station));
+				SwingUtilities.invokeLater(() -> {
+					this.setPreferredSize(new Dimension(0, height));
+					this.revalidate();
+				});
+			}
+			return position;
 		}
-		return position;
 	}
 
 	// The four toggleXxx/cycleXxx methods below hold the actual logic for the
@@ -869,8 +958,11 @@ public class JE802GuiTimePanel extends JPanel implements KeyListener, MouseWheel
 	 * is worth keeping this in one place.
 	 */
 	private void stepChannel(int direction) {
-		this.nextChannelIndex = Math.floorMod(this.nextChannelIndex + direction, this.channels.size());
-		this.currentChannel = this.channels.get(this.nextChannelIndex);
+		synchronized (this.timelineLock) {
+			// the simulation thread adds to channels as new ones appear
+			this.nextChannelIndex = Math.floorMod(this.nextChannelIndex + direction, this.channels.size());
+			this.currentChannel = this.channels.get(this.nextChannelIndex);
+		}
 		this.repaint();
 		this.notifyStateChanged();
 	}

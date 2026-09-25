@@ -36,10 +36,13 @@ package emulator;
 
 import gui.JE802Gui;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicReference;
 
+import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import org.w3c.dom.Document;
@@ -147,13 +150,41 @@ public class JE802Control extends JEmula {
 	protected JE802Gui createGui(Element aRootElement) throws XPathExpressionException {
 		Element je802ControlElement = (Element) aRootElement.getElementsByTagName("JE802Control").item(0);
 		boolean showGui = Boolean.valueOf(je802ControlElement.getAttribute("showGui"));
-		JE802Gui gui = null;
-		if (showGui) {
-			gui = new JE802Gui(this.theXmlScenario.getBaseURI());
-			gui.setVisible(true);
-			gui.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+		if (!showGui) {
+			return null;
 		}
-		return gui;
+		// Built and shown on the event dispatch thread, which owns every Swing
+		// component. From then on the simulation thread only hands the GUI
+		// data and asks for repaints, which Swing allows from any thread (see
+		// JE802GuiTimePanel).
+		String scenario = this.theXmlScenario.getBaseURI();
+		AtomicReference<JE802Gui> gui = new AtomicReference<>();
+		Runnable open = () -> {
+			JE802Gui window = new JE802Gui(scenario);
+			window.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+			window.setVisible(true);
+			gui.set(window);
+		};
+		if (SwingUtilities.isEventDispatchThread()) {
+			open.run();
+			return gui.get();
+		}
+		try {
+			SwingUtilities.invokeAndWait(open);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("interrupted while opening the GUI", e);
+		} catch (InvocationTargetException e) {
+			// rethrow what the constructor threw (e.g. HeadlessException) as if it ran here
+			if (e.getCause() instanceof RuntimeException) {
+				throw (RuntimeException) e.getCause();
+			}
+			if (e.getCause() instanceof Error) {
+				throw (Error) e.getCause();
+			}
+			throw new IllegalStateException("could not open the GUI", e.getCause());
+		}
+		return gui.get();
 	}
 
 	protected void setRoutingConstants(Element aRootElement, XPath xpath) throws XPathExpressionException {

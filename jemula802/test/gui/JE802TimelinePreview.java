@@ -98,8 +98,8 @@ public final class JE802TimelinePreview {
     context.thePanel_max_ms = 3.0;
     context.thePixel_per_ms = WIDTH_PX / 3.0;
 
-    // Sized last: registering a station calls setSize() on the panel to grow
-    // it a row, so sizing first would be undone by the addXxx calls above.
+    // Sized explicitly: registering a station only sets the panel's
+    // preferred size, and there is no layout here to apply it.
     // Double buffering off because nothing here goes through repaint() - we
     // hand paint() a Graphics of our own.
     panel.setDoubleBuffered(false);
@@ -143,12 +143,6 @@ public final class JE802TimelinePreview {
     for (double t0 = 0.0; t0 < context.thePanel_max_ms; t0 += CYCLE_MS) {
       addCycle(panel, t0);
     }
-    // Re-asserted after the addXxx calls: registering a station calls
-    // setSize() on the panel, which recomputes the context from the new
-    // panel width and would otherwise undo the zoom set above.
-    context.thePixel_per_ms = 15;
-    context.thePanel_min_ms = 0.0;
-    context.thePanel_max_ms = context.visibleWidth_ms();
     panel.setDoubleBuffered(false);
     panel.setSize(WIDTH_PX, HEIGHT_PX);
     panel.doLayout();

@@ -79,8 +79,8 @@ import org.w3c.dom.Node;
  *
  * <p>Transmit power and PHY mode are mutable at runtime (a scenario's
  * pluggable algorithm may adapt them), and changes are annotated onto the
- * live GUI timeline via {@code reportPropertyChangeToGui} - dispatched onto
- * the Swing thread, unlike the older direct GUI writes elsewhere.
+ * live GUI timeline via {@code reportPropertyChangeToGui}, which adds them
+ * directly, like every other GUI write from the simulation.
  */
 public class JE802_11Phy extends JE802Phy {
 

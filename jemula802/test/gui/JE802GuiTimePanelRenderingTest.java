@@ -179,6 +179,25 @@ class JE802GuiTimePanelRenderingTest {
     assertTrue(sawChip, "the station chip should be drawn in the gutter reserved for it");
   }
 
+  @Test
+  void an_element_added_out_of_time_order_does_not_hide_the_frames_before_it() {
+    // JE802Phy used to post its property-change annotations through
+    // invokeLater, so one could arrive after later frames. The late one wound
+    // the millisecond index back, and every frame recorded in between stopped
+    // being painted.
+    for (int ms = 0; ms <= 200; ms++) {
+      panel.addFrame(new JETime(ms + 0.2), new JETime(0.3), 6, 1, "data", "54 Mb/s", "DA:2", 6);
+    }
+    panel.addText(new JETime(10.0), 1, "tx power changed", 6);
+    for (int ms = 201; ms <= 210; ms++) {
+      panel.addFrame(new JETime(ms + 0.2), new JETime(0.3), 6, 1, "data", "54 Mb/s", "DA:2", 6);
+    }
+    panel.getGuiContext().panTo(100.0);
+
+    assertTrue(containsColor(paint(), frameFill()),
+        "the frames around 100 ms were not painted after a late element");
+  }
+
   /** Widths of the horizontal runs of grid-line colour on one scan row. */
   private java.util.List<Integer> gridLineWidthsOnRow(BufferedImage image, int y) {
     java.util.List<Integer> runs = new java.util.ArrayList<>();

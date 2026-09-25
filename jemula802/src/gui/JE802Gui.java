@@ -45,6 +45,8 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -54,6 +56,7 @@ import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
@@ -106,7 +109,14 @@ public class JE802Gui extends JFrame {
 
 	private JE802GuiTimePanel timePanel;
 
+	/** Latest frame end seen by the simulation thread, in ms. Only that thread touches it. */
 	private int scrollBarMax = 0;
+
+	/** The maximum the scrollbar should show next; written by the simulation thread, read on the EDT. */
+	private final AtomicInteger pendingScrollBarMax = new AtomicInteger(0);
+
+	/** Whether an update of the scrollbar maximum is already queued on the EDT. */
+	private final AtomicBoolean scrollBarUpdateQueued = new AtomicBoolean(false);
 
 	private JPanel toolbar;
 
@@ -278,7 +288,16 @@ public class JE802Gui extends JFrame {
 		int time = (int) aStart.plus(aDur).getTimeMs();
 		if (time > this.scrollBarMax) {
 			this.scrollBarMax = time;
-			this.scrollBar.setMaximum(time);
+			this.pendingScrollBarMax.set(time);
+			// Swing components belong to the EDT, and this runs on the
+			// simulation thread for nearly every frame. At most one update is
+			// queued at a time; it applies the latest maximum when it runs.
+			if (this.scrollBarUpdateQueued.compareAndSet(false, true)) {
+				SwingUtilities.invokeLater(() -> {
+					this.scrollBarUpdateQueued.set(false);
+					this.scrollBar.setMaximum(this.pendingScrollBarMax.get());
+				});
+			}
 		}
 		return this.timePanel.addFrame(aStart, aDur, aChannel, aSta, aLabel, a2ndLabel, destLabel, channel);
 	}

@@ -119,7 +119,7 @@ public class JE802Backoff extends JE802Drawable {
 	 * starts later, because drawables paint in simulated-time order</b> - and
 	 * that the alternative, changing global paint order, was a larger change
 	 * than a crossed label justified. That change was subsequently made:
-	 * {@code JE802GuiTimePanel.drawVisibleDrawables} now runs two passes, all
+	 * {@code JE802GuiTimePanel.drawDrawables} now runs two passes, all
 	 * shapes and then all labels, so no shape can land on any label whatever
 	 * its start time. The old note is left described here rather than deleted
 	 * because it was advising against a fix that has since been applied, and
