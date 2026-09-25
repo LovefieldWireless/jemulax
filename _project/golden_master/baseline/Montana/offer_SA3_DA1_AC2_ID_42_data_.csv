@@ -1,0 +1,5 @@
+time[ms],#packets last interval,#packets overall,overall avrg. packetsize [byte],overall sum packetsize [byte],overall offer [Mb/s],offer last interval [Mb/s]
+0.0,0,0,0.0,0.0,0.0,0.0
+500.0,131,131,965.0992366412214,126428.0,2.022848,2.022848
+1000.0,129,260,1043.6201550387598,261055.0,2.08844,2.154032
+1500.0,137,397,962.2481751824818,392883.0,2.0953760000000003,2.109248

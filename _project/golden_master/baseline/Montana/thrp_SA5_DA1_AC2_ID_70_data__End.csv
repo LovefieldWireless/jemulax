@@ -1,0 +1,5 @@
+time[ms],#packets last interval,#packets overall,overall avrg. packetsize [byte],overall sum packetsize [byte],overall thrp [Mb/s],thrp last interval [Mb/s]
+0.0,0,0,0.0,0.0,0.0,0.0
+500.0,30,30,1143.9666666666667,34319.0,0.549104,0.549104
+1000.0,70,100,1003.9857142857143,104598.0,0.836784,1.124464
+1500.0,59,159,1028.4915254237287,165279.0,0.881488,0.9708959999999999

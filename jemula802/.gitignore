@@ -1,0 +1,12 @@
+bin
+results_*
+Results/
+*~
+.py*
+build/
+dist/
+
+# Throwaway headless-patched scenario copies written by
+# _project/golden_master/run_harness.py (swept at startup, but a killed
+# run can leave one behind - it must never be committed or picked up).
+scenarios/.harness-tmp/

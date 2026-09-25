@@ -1,0 +1,10 @@
+// Local-only override: this machine has JDK 17; the project pins toolchain 18.
+// Applied after project evaluation so it wins over the root build's pin.
+gradle.projectsEvaluated {
+    allprojects { p ->
+        p.plugins.withId('java') {
+            p.extensions.getByType(org.gradle.api.plugins.JavaPluginExtension)
+                .toolchain.languageVersion.set(JavaLanguageVersion.of(17))
+        }
+    }
+}
