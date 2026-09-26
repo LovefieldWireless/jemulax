@@ -139,6 +139,16 @@ public class JEMultiPlotter {
 		this.series.get(seriesIndex).add(time, value);
 	}
 
+	/** Like {@link #plot}, but a series' last point at this same time is moved to the value instead. */
+	synchronized void plotOrUpdate(double time, double value, int seriesIndex) {
+		Series one = this.series.get(seriesIndex);
+		if (one.size() > 0 && one.x(one.size() - 1) == time) {
+			one.setLast(value);
+		} else {
+			one.add(time, value);
+		}
+	}
+
 	public String getTitle() {
 		return this.plotTitle;
 	}
@@ -196,6 +206,10 @@ public class JEMultiPlotter {
 			this.xs[this.size] = x;
 			this.ys[this.size] = y;
 			this.size++;
+		}
+
+		private synchronized void setLast(double y) {
+			this.ys[this.size - 1] = y;
 		}
 
 		public String getName() {

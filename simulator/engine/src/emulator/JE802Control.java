@@ -229,8 +229,9 @@ public class JE802Control extends JEmula {
 									+ " the timeline stops at " + Math.round(this.theTimelineRecorder.cutMs())
 									+ " ms, the rest is not displayed for performance reasons.")
 					+ " Open " + viewer.getPath() + " in a browser.");
-			// The algorithms' plots (ShowPlot="true") are on the same page.
-			boolean plots = !plot.JEPlots.all().isEmpty();
+			// The algorithms' plots (ShowPlot="true") are on the same page. The
+			// statistics plots every run has there do not open it by themselves.
+			boolean plots = !plot.JEPlots.algorithms().isEmpty();
 			if ((this.showGui || plots) && !Boolean.getBoolean("jemula.console")) {
 				System.out.println(" " + (this.showGui ? "showGui" : "ShowPlot") + "=\"true\": "
 						+ (Browser.open(viewer.toURI().toString())

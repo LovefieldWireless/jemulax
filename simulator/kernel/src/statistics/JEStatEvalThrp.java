@@ -169,6 +169,8 @@ public class JEStatEvalThrp extends JEStatEval {
 		double currentTP = (intervall > 0.0) ? mBit * (1 / (intervall / 1000)) : 0.0;
 
 		writeOutput(currentTP);
+		// The same row, drawn on the timeline page's Throughput plot.
+		plot.JEStatPlots.row(this.toString(), anEvalTime_ms, currentTP, aNumberOfSamples);
 
 		this.theSampleList1.clear();
 		this.theSampleList2.clear();

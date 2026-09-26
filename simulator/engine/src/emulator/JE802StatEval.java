@@ -136,6 +136,8 @@ public class JE802StatEval extends JEEventHandler {
 			this.phyModeEval = new JE802PhyModeEval(this.path2Results, this.theEvaluationStarttime, this.theEvaluationInterval);
 			this.countEval = new JE802PacketCountEval();
 			this.tcpRetransmissionEval = new JE802TCPRetransmissionEval(path2Results, theUniqueEventScheduler);
+			// The Throughput and Delay plots on the timeline page run over the whole run.
+			plot.JEStatPlots.setRunLength_ms(theUniqueEventScheduler.getEmulationEnd().getTimeMs());
 			// A non-positive interval is fatal rather than merely odd. It
 			// divides by zero in getSampleCount(), and worse, evaluation
 			// reschedules itself with `now.plus(theEvaluationInterval)` - so

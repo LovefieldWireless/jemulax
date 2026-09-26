@@ -106,7 +106,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .plotCard { flex: 1 1 auto; min-height: 260px; display: flex; flex-direction: column;
   background: var(--panel); border-radius: 14px; padding: 10px 12px 6px; }
 .plotCard h3 { margin: 0 0 4px; font-size: 13px; }
-.plotCard .note { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.plotCard .note, .plotCard .hint { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
 .plotCard canvas { display: block; width: 100%; flex: 1 1 0; min-height: 180px; }
 #scroll input { width: 100%; margin: 0; display: block; accent-color: var(--accent); }
 
@@ -159,7 +159,7 @@ dialog span { color: var(--muted); }
     <p><b>Pan</b><br><span>Drag the timeline, scroll the wheel, swipe on a touch screen, use the arrow keys, or the bar below the plot.</span></p>
     <p><b>Zoom</b><br><span>The + and &minus; buttons, the I and O keys, Ctrl+wheel, or pinch on a touch screen.</span></p>
     <p><b>Show and hide</b><br><span>Use the toolbar buttons.</span></p>
-    <p><b>Plots</b><br><span>When the algorithms plot something (ShowPlot="true"), each plot gets a tab of its own at the top, next to Packets. Save PNG saves the plot as an image, in the theme on screen.</span></p>
+    <p><b>Plots</b><br><span>Throughput and Delay, next to Packets at the top, draw the run's statistics as they are written to its .csv files. Every plot the algorithms draw (ShowPlot="true") gets a tab of its own too. Click a name in a plot's legend to hide or show its line, double-click to show only that line. Save PNG saves the plot as an image, in the theme on screen.</span></p>
     <p><b>Big runs</b><br><span>The timeline of a big run stops after its first 600,000 events, marked where it stops; the rest is not displayed for performance reasons. The results files always cover the whole run.</span></p>
     <p style="margin:0"><button id="helpClose">Close</button></p>
   </div>
@@ -1016,10 +1016,76 @@ dialog span { color: var(--muted); }
       note.textContent = "Not displayed past 200,000 points for performance reasons: " + cut.join(", ") + ".";
       card.appendChild(note);
     }
+    if (plot.legend && plot.series.length > 1) {
+      var hint = document.createElement("div");
+      hint.className = "hint";
+      hint.textContent = "Click a name in the legend to hide or show its line; double-click it to show only that line.";
+      card.appendChild(hint);
+    }
     var c = document.createElement("canvas");
     card.appendChild(c);
     plotsView.appendChild(card);
     drawPlot(c, plot);
+    // The legend is the switch for its lines. The same canvas is redrawn, not
+    // rebuilt: a double-click has to land on the element its two clicks did.
+    c.onclick = function (e) {
+      var name = legendHit(c, e);
+      if (name === null) return;
+      var key = lineKey(plotsData[shown], name);
+      hiddenLines[key] = !hiddenLines[key];
+      drawPlot(c, plotsData[shown]);
+    };
+    c.ondblclick = function (e) {
+      var name = legendHit(c, e);
+      if (name === null) return;
+      var p = plotsData[shown];
+      var alone = p.series.every(function (s) { return s.name === name || hiddenLines[lineKey(p, s.name)]; });
+      p.series.forEach(function (s) { hiddenLines[lineKey(p, s.name)] = !alone && s.name !== name; });
+      drawPlot(c, p);
+    };
+    c.onmousemove = function (e) { c.style.cursor = legendHit(c, e) === null ? "" : "pointer"; };
+  }
+
+  // Lines hidden from their plot's legend, kept through snapshots and runs.
+  var hiddenLines = {};
+  function lineKey(plot, name) { return (plot.title || "") + "\u0000" + name; }
+
+  function legendHit(c, e) {
+    var r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    var boxes = c.legendBoxes || [];
+    for (var i = 0; i < boxes.length; i++) {
+      var b = boxes[i];
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.name;
+    }
+    return null;
+  }
+
+  // The order a plot's lines are drawn and listed in. The run's statistics
+  // (built-in plots) list the totals first, then the station pairs by number;
+  // an algorithm's plot keeps the order its series were added in.
+  function seriesOrder(plot) {
+    var order = plot.series.map(function (s, i) { return i; });
+    if (!plot.builtIn) return order;
+    function rank(name) { return name === "total" ? 0 : name.indexOf("(total)") >= 0 ? 1 : 2; }
+    return order.sort(function (i, j) {
+      var a = plot.series[i].name, b = plot.series[j].name;
+      return rank(a) - rank(b) || naturalCompare(a, b);
+    });
+  }
+  function naturalCompare(a, b) {
+    var ax = a.match(/\d+|\D+/g) || [], bx = b.match(/\d+|\D+/g) || [];
+    for (var i = 0; i < Math.min(ax.length, bx.length); i++) {
+      if (ax[i] === bx[i]) continue;
+      if (/^\d/.test(ax[i]) && /^\d/.test(bx[i])) return Number(ax[i]) - Number(bx[i]);
+      return ax[i] < bx[i] ? -1 : 1;
+    }
+    return ax.length - bx.length;
+  }
+  // Seven fixed colours; past seven lines, evenly spread hues, so 36 stations
+  // are still told apart.
+  function seriesColor(pos, count) {
+    if (count <= SERIES_COLORS.length) return SERIES_COLORS[pos];
+    return "hsl(" + Math.round((217 + pos * 137.508) % 360) + ", 70%, 55%)";
   }
 
   // The plot on screen as a PNG, with its title (and any cut-off note) on top,
@@ -1101,15 +1167,33 @@ dialog span { color: var(--muted); }
     var font = getComputedStyle(document.body).fontFamily;
     g.fillStyle = css("--bg");
     g.fillRect(0, 0, w, h);
-    var legend = plot.legend && plot.series.length > 0;
-    var L = 70, R = 14, T = legend ? 30 : 12, B = 42;
+    var order = seriesOrder(plot), count = order.length;
+    function hidden(s) { return !!hiddenLines[lineKey(plot, s.name)]; }
+    var legend = plot.legend && count > 0;
+    var L = 70, R = 14, B = 42;
+
+    // The legend first: as many rows as its names need, and the plot below them.
+    var entries = [];
+    if (legend) {
+      g.font = "600 12px " + font;
+      var ex = L, row = 0;
+      order.forEach(function (k, pos) {
+        var s = plot.series[k], width = 22 + g.measureText(s.name).width;
+        if (ex > L && ex + width > w - R) { ex = L; row++; }
+        entries.push({ s: s, pos: pos, x: ex, row: row, width: width });
+        ex += width + 18;
+      });
+    }
+    var T = legend ? 12 + (entries[entries.length - 1].row + 1) * 18 : 12;
     var pw = w - L - R, ph = h - T - B;
     if (pw < 20 || ph < 20) return;
 
     var xMin = 0, xMax = plot.duration > 0 ? plot.duration : 0, yMin = Infinity, yMax = -Infinity;
     plot.series.forEach(function (s) {
+      var shownLine = !hidden(s);
       for (var i = 0; i < s.x.length; i++) {
         if (!(plot.duration > 0) && s.x[i] > xMax) xMax = s.x[i];
+        if (!shownLine) continue;
         var y = s.y[i];
         if (y === null || !isFinite(y)) continue;
         if (y < yMin) yMin = y;
@@ -1156,8 +1240,10 @@ dialog span { color: var(--muted); }
     g.save();
     g.beginPath(); g.rect(L, T, pw, ph); g.clip();
     g.lineWidth = 1.5;
-    plot.series.forEach(function (s, k) {
-      g.strokeStyle = SERIES_COLORS[k % SERIES_COLORS.length];
+    order.forEach(function (k, pos) {
+      var s = plot.series[k];
+      if (hidden(s)) return;
+      g.strokeStyle = seriesColor(pos, count);
       g.beginPath();
       var pen = false;
       for (var i = 0; i < s.x.length; i++) {
@@ -1170,17 +1256,19 @@ dialog span { color: var(--muted); }
     });
     g.restore();
 
-    if (legend) {
-      var lx = L;
-      g.font = "600 12px " + font;
-      plot.series.forEach(function (s, k) {
-        g.fillStyle = SERIES_COLORS[k % SERIES_COLORS.length];
-        g.fillRect(lx, 12, 16, 4);
-        g.fillStyle = css("--ink");
-        g.fillText(s.name, lx + 22, 18);
-        lx += 40 + g.measureText(s.name).width;
-      });
-    }
+    // A hidden line keeps its name in the legend, dimmed, so it can be shown again.
+    g.font = "600 12px " + font;
+    c.legendBoxes = [];
+    entries.forEach(function (e) {
+      var top = 12 + e.row * 18, off = hidden(e.s);
+      g.globalAlpha = off ? 0.35 : 1;
+      g.fillStyle = seriesColor(e.pos, count);
+      g.fillRect(e.x, top, 16, 4);
+      g.fillStyle = css(off ? "--muted" : "--ink");
+      g.fillText(e.s.name, e.x + 22, top + 6);
+      g.globalAlpha = 1;
+      c.legendBoxes.push({ name: e.s.name, x: e.x - 4, y: top - 8, w: e.width + 8, h: 18 });
+    });
   }
   window.addEventListener("resize", function () { if (shown >= 0) renderPlot(); });
 

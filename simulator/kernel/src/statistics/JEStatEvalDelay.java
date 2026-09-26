@@ -188,6 +188,8 @@ public class JEStatEvalDelay extends JEStatEval {
 		this.theEvalList8.add(anOverallMax_ms);
 
 		writeOutput();
+		// The same row, drawn on the timeline page's Delay plot.
+		plot.JEStatPlots.row(this.toString(), anEvalTime_ms, anAverage3, aNumOfSamples);
 
 		this.theSampleList1.clear();
 		this.theSampleList2.clear();

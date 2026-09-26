@@ -415,7 +415,10 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	 */
 	static final int MAX_PLOT_POINTS = 200_000;
 
-	/** The algorithms' plots (every {@link JEMultiPlotter} of the run), for the page's Plots view. */
+	/**
+	 * Every plot of the run - the statistics' (built-in) and the algorithms' -
+	 * for the page's plot tabs.
+	 */
 	private static void writePlots(Writer out) throws IOException {
 		out.write(",\n\"plots\":[");
 		List<JEMultiPlotter> plots = JEPlots.all();
@@ -424,6 +427,7 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 			out.write(p == 0 ? "\n{" : ",\n{");
 			out.write("\"title\":");
 			writeJsonString(out, plot.getTitle());
+			out.write(",\"builtIn\":" + JEPlots.isBuiltIn(plot));
 			out.write(",\"xLabel\":");
 			writeJsonString(out, plot.getXAxisLabel());
 			out.write(",\"yLabel\":");
