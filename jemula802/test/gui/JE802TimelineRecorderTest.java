@@ -1,6 +1,7 @@
 package gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -30,44 +31,41 @@ class JE802TimelineRecorderTest {
 	}
 
 	private static String field(String payload, String name) {
-		Matcher m = Pattern.compile("\"" + name + "\":(\\[\\[.*?\\]\\]|\\[\\]|[0-9.]+)").matcher(payload);
+		Matcher m = Pattern.compile("\"" + name + "\":(null|[0-9.]+)").matcher(payload);
 		assertTrue(m.find(), name + " missing");
 		return m.group(1).replace(".0", "");
 	}
 
 	@Test
-	void a_big_run_keeps_its_start_and_a_slice_after_each_tenth() throws IOException {
-		JE802TimelineRecorder recorder = new JE802TimelineRecorder("big.xml", 3, 2);
+	void a_big_run_stops_at_the_limit_and_records_nothing_after_it() throws IOException {
+		JE802TimelineRecorder recorder = new JE802TimelineRecorder("big.xml", 3);
 		for (int t = 1; t <= 5; t++) {
 			recorder.addNav(ms(t), ms(0.5), 1, 1, 6);
 		}
-		recorder.startSlice(); // a tenth of the run
-		for (int t = 10; t <= 12; t++) {
-			recorder.addNav(ms(t), ms(0.5), 1, 1, 6);
-		}
-		assertEquals(5, recorder.size());
+		recorder.addText(ms(9), 1, "late", 6);
+		assertEquals(3, recorder.size(), "the first three, then nothing");
 		assertEquals(3, recorder.skipped());
+		assertEquals(4.0, recorder.cutMs(), "the timeline stops where the first event it leaves out starts");
 		String payload = this.payload(recorder);
-		assertEquals("[[0,4],[10,12]]", field(payload, "recorded"), "the start up to the first skipped event, then the slice");
+		assertEquals("4", field(payload, "cutMs"));
 		assertEquals("3", field(payload, "skipped"));
-		assertEquals("12", field(payload, "lastMs"));
+		assertEquals("9", field(payload, "lastMs"));
+		assertFalse(payload.contains("late"), "nothing after the cut, not even a label");
 	}
 
 	@Test
 	void a_small_run_is_recorded_whole() throws IOException {
 		JE802TimelineRecorder recorder = new JE802TimelineRecorder("small.xml");
 		recorder.addFrame(ms(1), ms(0.2), 6, 1, "data 1", "54Mb/s", "DA:2", 6);
-		recorder.startSlice();
 		recorder.addText(ms(3), 1, "txPower", 6);
 		assertEquals(0, recorder.skipped());
-		String payload = this.payload(recorder);
-		assertEquals("[[0,3]]", field(payload, "recorded"));
-		assertEquals("0", field(payload, "skipped"));
+		assertEquals(-1.0, recorder.cutMs());
+		assertEquals("null", field(this.payload(recorder), "cutMs"));
 	}
 
 	@Test
-	void a_skipped_frame_is_not_given_a_row() {
-		JE802TimelineRecorder recorder = new JE802TimelineRecorder("x.xml", 1, 1);
+	void a_frame_after_the_cut_is_not_given_a_row() {
+		JE802TimelineRecorder recorder = new JE802TimelineRecorder("x.xml", 1);
 		assertEquals(0, recorder.addFrame(ms(1), ms(0.2), 6, 1, "data 1", "", "", 6));
 		assertEquals(-1, recorder.addFrame(ms(2), ms(0.2), 6, 1, "data 2", "", "", 6));
 	}

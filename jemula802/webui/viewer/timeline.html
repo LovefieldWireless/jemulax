@@ -130,7 +130,7 @@ dialog span { color: var(--muted); }
       <button id="zoomIn" class="icon" aria-label="Zoom in">+</button>
     </div>
   </div>
-  <div id="scroll"><input id="scrollbar" type="range" min="0" max="1000" value="0" step="1" aria-label="Pan"></div>
+  <div id="scroll"><input id="scrollbar" type="range" min="0" max="100000" value="0" step="1" aria-label="Pan"></div>
 </div>
 
 <dialog id="help">
@@ -139,7 +139,7 @@ dialog span { color: var(--muted); }
     <p><b>Pan</b><br><span>Drag the timeline, scroll the wheel, swipe on a touch screen, use the arrow keys, or the bar below the plot.</span></p>
     <p><b>Zoom</b><br><span>The + and &minus; buttons, the I and O keys, Ctrl+wheel, or pinch on a touch screen.</span></p>
     <p><b>Show and hide</b><br><span>Use the toolbar buttons.</span></p>
-    <p><b>Big runs</b><br><span>The timeline keeps the start of a run and a short slice after every tenth of it; the hatched parts were not recorded. The results files always cover the whole run.</span></p>
+    <p><b>Big runs</b><br><span>The timeline of a big run stops after its first 600,000 events, marked where it stops; the rest is not displayed for performance reasons. The results files always cover the whole run.</span></p>
     <p style="margin:0"><button id="helpClose">Close</button></p>
   </div>
 </dialog>
@@ -239,7 +239,10 @@ dialog span { color: var(--muted); }
   };
 
   var FW, BW, NW, frames, backoffs, navs, labels, stations, channels;
-  var recorded = null, lastMs = 0;
+  var cutMs = null, lastMs = 0;
+  // Scrollbar positions: fine enough that dragging moves smoothly even zoomed
+  // in on a long run (1000 steps jumped 100 ms at a time over 100 s).
+  var SCROLL_STEPS = 100000;
   var everApplied = false;
   /**
    * Whether the view should follow the newest data, like tailing a log.
@@ -275,9 +278,9 @@ dialog span { color: var(--muted); }
     labels   = d.labels || [];
     stations = d.stations || [];
     channels = (d.channels || []).slice().sort(function (a, b) { return a - b; });
-    // A big run records its start and a slice after every tenth of it; these
-    // say which parts are in the file, so the rest can be shown as not recorded.
-    recorded = d.skipped > 0 ? (d.recorded || []) : null;
+    // A big run is recorded from its start up to a limit; cutMs is where the
+    // timeline stops, and the page says so there rather than going on blank.
+    cutMs = typeof d.cutMs === "number" ? d.cutMs : null;
     lastMs = d.lastMs || 0;
     computeSpan();
     // "Hidden" and "none exist" must not look the same - the same honesty the
@@ -325,46 +328,38 @@ dialog span { color: var(--muted); }
         if (t < min) min = t;
       }
     });
-    // The run went on past its last recorded event when a big run was cut:
-    // the scrollbar still reaches the end, where the recorded slices are.
-    span.max = Math.max(max, lastMs) || 1;
+    // A cut-off timeline ends where it was cut: the scrollbar covers what is
+    // shown, and the cut itself is marked (drawCut).
+    span.max = Math.max(max, cutMs || 0) || 1;
     span.min = isFinite(min) ? min : 0;
   }
 
   /**
-   * Hatches the parts of a big run that were not recorded, so that a gap
-   * reads as "not recorded" rather than as a medium that fell silent. Drawn
-   * under the shapes: a frame that started in a recorded part stays whole.
+   * Marks where a big run's timeline stops: hatched from the cut on, with
+   * the reason. Nothing is drawn past it - no partial or made-up entries.
+   * Drawn under the shapes, so a frame that started before the cut stays whole.
    */
-  function drawGaps(w, h) {
-    if (!recorded) return;
-    var gaps = [], from = 0;
-    recorded.forEach(function (part) {
-      if (part[0] > from) gaps.push([from, part[0]]);
-      from = Math.max(from, part[1]);
-    });
-    if (lastMs > from) gaps.push([from, lastMs]);
+  function drawCut(w, h) {
+    if (cutMs === null) return;
+    var x0 = Math.max(GUTTER, timeToX(cutMs));
+    if (x0 >= w) return;
     ctx.save();
-    gaps.forEach(function (gap) {
-      var x0 = Math.max(GUTTER, timeToX(gap[0])), x1 = Math.min(w, timeToX(gap[1]));
-      if (x1 <= x0) return;
-      ctx.beginPath();
-      ctx.rect(x0, TOP - 18, x1 - x0, h - TOP + 18);
-      ctx.clip();
-      ctx.strokeStyle = css("--grid");
-      ctx.lineWidth = 1;
-      for (var x = x0 - h; x < x1; x += 14) {
-        ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + h, 0); ctx.stroke();
-      }
-      if (x1 - x0 > 110) {
-        ctx.fillStyle = css("--muted");
-        ctx.font = "600 13px " + getComputedStyle(document.body).fontFamily;
-        var text = "not recorded";
-        ctx.fillText(text, (x0 + x1) / 2 - ctx.measureText(text).width / 2, TOP + 8);
-      }
-      ctx.restore();
-      ctx.save();
-    });
+    ctx.beginPath();
+    ctx.rect(x0, TOP - 18, w - x0, h - TOP + 18);
+    ctx.clip();
+    ctx.strokeStyle = css("--grid");
+    ctx.lineWidth = 1;
+    for (var x = x0 - h; x < w; x += 14) {
+      ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + h, 0); ctx.stroke();
+    }
+    if (w - x0 > 150) {
+      ctx.fillStyle = css("--muted");
+      ctx.font = "600 13px " + getComputedStyle(document.body).fontFamily;
+      var lines = ["Not displayed for performance reasons.",
+        "The timeline stops at " + formatMs(cutMs) + " ms of " + formatMs(lastMs) + " ms;",
+        "the results cover the whole run."];
+      lines.forEach(function (text, i) { ctx.fillText(text, x0 + 14, TOP + 8 + i * 18); });
+    }
     ctx.restore();
   }
 
@@ -534,7 +529,7 @@ dialog span { color: var(--muted); }
       ctx.fillText(t.toFixed(axisDecimals) + " ms", x + 6, 22);
     }
 
-    drawGaps(w, h);
+    drawCut(w, h);
 
     // Shapes in the desktop's own order, then all text - see
     // drawFrameLabels() for why the text is a separate pass.
@@ -724,7 +719,7 @@ dialog span { color: var(--muted); }
       formatZoom() + "<small>" + formatMs(view.t0) + " &ndash; " +
       formatMs(view.t0 + visibleMs()) + " ms</small>";
     var bar = document.getElementById("scrollbar");
-    bar.value = String(Math.round(1000 * view.t0 / Math.max(1e-9, span.max)));
+    bar.value = String(Math.round(SCROLL_STEPS * view.t0 / Math.max(1e-9, span.max)));
     draw();
   }
 
@@ -854,7 +849,7 @@ dialog span { color: var(--muted); }
 
   document.getElementById("scrollbar").addEventListener("input", function (e) {
     stopFollowing();
-    view.t0 = span.max * (Number(e.target.value) / 1000);
+    view.t0 = span.max * (Number(e.target.value) / SCROLL_STEPS);
     refresh();
   });
 

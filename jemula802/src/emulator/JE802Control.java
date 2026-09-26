@@ -141,9 +141,6 @@ public class JE802Control extends JEmula {
 		if (this.theTimelineRecorder == null) {
 			return;
 		}
-		// Every tenth of the run: record a short slice from here, so a big run
-		// that has used up its recording budget can still be looked into here.
-		this.theTimelineRecorder.startSlice();
 		try {
 			this.theTimelineRecorder.writeTo(new java.io.File(this.thePath2Results), LIVE_SNAPSHOT_ROWS);
 		} catch (java.io.IOException e) {
@@ -229,7 +226,8 @@ public class JE802Control extends JEmula {
 			System.out.println(" JE802TimelineRecorder: " + this.theTimelineRecorder.size()
 					+ (skipped == 0 ? " timeline events written."
 							: " of " + (this.theTimelineRecorder.size() + skipped) + " timeline events written:"
-									+ " the start of the run, and a slice after every tenth of it.")
+									+ " the timeline stops at " + Math.round(this.theTimelineRecorder.cutMs())
+									+ " ms, the rest is not displayed for performance reasons.")
 					+ " Open " + viewer.getPath() + " in a browser.");
 			if (this.showGui) {
 				System.out.println(" showGui=\"true\": " + (Browser.open(viewer.toURI().toString())

@@ -63,22 +63,19 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	private final List<Integer> channels = new ArrayList<>();
 
 	/**
-	 * Events recorded from the start of a run, and after each tenth of it
-	 * ({@link #startSlice()}). A big run produces millions: keeping every one
-	 * in memory ran the long course scenario out of heap, and writing them all
-	 * made timelines of 140-250 MB (2 GB for the long one) that a browser takes
-	 * seconds and most of a gigabyte to open, or cannot open at all. The start
-	 * in full plus a short slice at every tenth keeps a timeline of about 20 MB
-	 * at most that still lets you look into every part of the run.
+	 * Events recorded from the start of a run; after that the timeline stops.
+	 * A big run produces millions: keeping every one in memory ran the long
+	 * course scenario out of heap, and writing them all made timelines of
+	 * 140-250 MB (2 GB for the long one) that a browser takes seconds and most
+	 * of a gigabyte to open, or cannot open at all. Cut off here, a timeline
+	 * stays under about 20 MB, and the page says where it stops and why.
 	 */
-	static final int START_EVENTS = 600_000;
-	static final int SLICE_EVENTS = 40_000;
+	static final int MAX_EVENTS = 600_000;
 
-	private final int sliceEvents;
-	/** Events the current part may still record; 0 while skipping. */
+	/** Events that may still be recorded. */
 	private int budget;
-	/** The recorded parts of the run as [from, to] in ms; to is -1 while a part is open. */
-	private final List<double[]> parts = new ArrayList<>();
+	/** Where the timeline stops: the start of the first event not recorded, or -1. */
+	private double cutMs = -1;
 	private long skipped;
 	/** The latest start time of any event, recorded or not: how far the run got. */
 	private double latestMs;
@@ -106,45 +103,36 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	}
 
 	public JE802TimelineRecorder(String aScenarioName) {
-		this(aScenarioName, START_EVENTS, SLICE_EVENTS);
+		this(aScenarioName, MAX_EVENTS);
 	}
 
-	JE802TimelineRecorder(String aScenarioName, int startEvents, int sliceEvents) {
+	JE802TimelineRecorder(String aScenarioName, int maxEvents) {
 		this.scenarioName = aScenarioName == null ? "" : aScenarioName;
-		this.budget = startEvents;
-		this.sliceEvents = sliceEvents;
+		this.budget = maxEvents;
 	}
 
-	/**
-	 * Called at every tenth of the run: record a short slice from here on, if
-	 * the start of the run has used up its events.
-	 */
-	public synchronized void startSlice() {
-		this.budget = Math.max(this.budget, this.sliceEvents);
-	}
-
-	/** Whether an event starting at {@code tMs} is recorded, keeping track of the recorded parts. */
+	/** Whether an event starting at {@code tMs} is recorded: every one until the budget is used up, then none. */
 	private boolean take(double tMs) {
 		if (tMs > this.latestMs) {
 			this.latestMs = tMs;
 		}
-		double[] last = this.parts.isEmpty() ? null : this.parts.get(this.parts.size() - 1);
-		if (this.budget > 0) {
+		if (this.cutMs < 0 && this.budget > 0) {
 			this.budget--;
-			if (last == null || last[1] >= 0) {
-				// A part begins: the start of the run, or a slice after a gap.
-				this.parts.add(new double[] { last == null ? 0.0 : tMs, -1.0 });
-			}
 			return true;
 		}
-		if (last != null && last[1] < 0) {
-			last[1] = tMs; // the part ends where the first event it skips starts
+		if (this.cutMs < 0) {
+			this.cutMs = tMs;
 		}
 		this.skipped++;
 		return false;
 	}
 
-	/** @return how many events were not recorded (see {@link #START_EVENTS}). */
+	/** @return where the timeline stops in ms, or -1 when it holds the whole run. */
+	public synchronized double cutMs() {
+		return this.cutMs;
+	}
+
+	/** @return how many events were not recorded (see {@link #MAX_EVENTS}). */
 	public synchronized long skipped() {
 		return this.skipped;
 	}
@@ -357,17 +345,14 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 		writeColumn(out, "navs", this.navs, maxRowsPerKind);
 		out.write(",\n\"textFields\":[\"t\",\"row\",\"ch\",\"label\"],\n");
 		writeColumn(out, "texts", this.texts, maxRowsPerKind);
-		// Which parts of the run are in this file: the viewer shades the rest.
-		out.write(",\n\"recorded\":[");
-		for (int i = 0; i < this.parts.size(); i++) {
-			double[] part = this.parts.get(i);
-			out.write(i == 0 ? "[" : ",[");
-			writeNumber(out, part[0]);
-			out.write(',');
-			writeNumber(out, part[1] < 0 ? this.latestMs : part[1]);
-			out.write(']');
+		// Where the timeline stops, if it was cut off: the viewer says so there.
+		out.write(",\n\"cutMs\":");
+		if (this.cutMs < 0) {
+			out.write("null");
+		} else {
+			writeNumber(out, this.cutMs);
 		}
-		out.write("],\n\"skipped\":" + this.skipped + ",\n\"lastMs\":");
+		out.write(",\n\"skipped\":" + this.skipped + ",\n\"lastMs\":");
 		writeNumber(out, this.latestMs);
 		out.write("\n};\n");
 	}
