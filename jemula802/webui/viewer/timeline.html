@@ -91,6 +91,12 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #inspectClose { position: absolute; top: 6px; right: 8px; padding: 2px 7px; border-radius: 10px;
   font-size: 12px; line-height: 1.4; }
 #scroll { flex: none; padding: 0; background: var(--toolbar); }
+#plots { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px; }
+#plots[hidden], #plot[hidden], #scroll[hidden] { display: none; }
+.plotCard { background: var(--panel); border-radius: 14px; padding: 10px 12px 6px; margin: 0 0 12px; }
+.plotCard h3 { margin: 0 0 4px; font-size: 13px; }
+.plotCard .note { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.plotCard canvas { width: 100%; height: 280px; }
 #scroll input { width: 100%; margin: 0; display: block; accent-color: var(--accent); }
 
 dialog {
@@ -115,6 +121,7 @@ dialog span { color: var(--muted); }
     <button id="backoffBtn" class="on">Backoff</button>
     <button id="navBtn" class="on">NAV</button>
     <button id="channelBtn">Channel: all</button>
+    <button id="plotsBtn" hidden title="The algorithms' plots (ShowPlot)">Plots</button>
     <span class="spacer"></span>
     <button id="framesBtn" class="on">Frames: filled</button>
     <button id="themeBtn">Theme: Dark</button>
@@ -130,6 +137,7 @@ dialog span { color: var(--muted); }
       <button id="zoomIn" class="icon" aria-label="Zoom in">+</button>
     </div>
   </div>
+  <div id="plots" hidden></div>
   <div id="scroll"><input id="scrollbar" type="range" min="0" max="100000" value="0" step="1" aria-label="Pan"></div>
 </div>
 
@@ -139,6 +147,7 @@ dialog span { color: var(--muted); }
     <p><b>Pan</b><br><span>Drag the timeline, scroll the wheel, swipe on a touch screen, use the arrow keys, or the bar below the plot.</span></p>
     <p><b>Zoom</b><br><span>The + and &minus; buttons, the I and O keys, Ctrl+wheel, or pinch on a touch screen.</span></p>
     <p><b>Show and hide</b><br><span>Use the toolbar buttons.</span></p>
+    <p><b>Plots</b><br><span>When the algorithms plot something (ShowPlot="true"), the Plots button switches between their plots and the timeline.</span></p>
     <p><b>Big runs</b><br><span>The timeline of a big run stops after its first 600,000 events, marked where it stops; the rest is not displayed for performance reasons. The results files always cover the whole run.</span></p>
     <p style="margin:0"><button id="helpClose">Close</button></p>
   </div>
@@ -309,6 +318,7 @@ dialog span { color: var(--muted); }
       // user is at (or the opening one).
       view.t0 = Math.max(0, span.max - visibleMs());
     }
+    if (typeof setPlots === "function") setPlots(d.plots);
     if (typeof resize === "function") resize();
     if (typeof refresh === "function") refresh();
     else if (typeof draw === "function") draw();
@@ -894,12 +904,178 @@ dialog span { color: var(--muted); }
     themeBtn.textContent = "Theme: " + (light ? "Dark" : "Light");
     themeBtn.classList.toggle("on", light);
     draw();
+    if (showingPlots) renderPlots();
     // Embedded, this toolbar is the only theme control on screen, so the page
     // around it follows rather than carrying a second toggle of its own.
     if (window.self !== window.top) {
       try { window.parent.postMessage({ jemulaTheme: mode }, "*"); } catch (noHost) { /* fine */ }
     }
   };
+  // ---- plots ------------------------------------------------------------------
+  // The algorithms' plots (ShowPlot="true"), drawn here instead of in windows
+  // of their own. The Plots button only appears when the run has plots.
+  var plotsData = [];
+  var showingPlots = false;
+  var plotsBtn = document.getElementById("plotsBtn");
+  var plotsView = document.getElementById("plots");
+  var SERIES_COLORS = ["#4285f4", "#e8710a", "#12b5cb", "#e52592", "#9334e6", "#7cb342", "#f9ab00"];
+
+  function setPlots(plots) {
+    plotsData = plots || [];
+    plotsBtn.hidden = plotsData.length === 0;
+    plotsBtn.textContent = "Plots (" + plotsData.length + ")";
+    if (!plotsData.length && showingPlots) togglePlots(false);
+    else if (showingPlots) renderPlots();
+  }
+  window.jemulaSetPlots = setPlots;
+
+  function togglePlots(on) {
+    showingPlots = on;
+    plotsBtn.classList.toggle("on", on);
+    document.getElementById("plot").hidden = on;
+    document.getElementById("scroll").hidden = on;
+    plotsView.hidden = !on;
+    if (on) renderPlots(); else resize();
+  }
+  plotsBtn.onclick = function () { togglePlots(!showingPlots); };
+
+  function renderPlots() {
+    // Rebuilt each time: cheap next to the drawing, and a live run replaces the data.
+    plotsView.textContent = "";
+    plotsData.forEach(function (plot, i) {
+      var card = document.createElement("div");
+      card.className = "plotCard";
+      var title = document.createElement("h3");
+      title.textContent = plot.title || ("Plot " + (i + 1));
+      card.appendChild(title);
+      var cut = plot.series.filter(function (s) { return s.cut; }).map(function (s) { return s.name; });
+      if (cut.length) {
+        var note = document.createElement("div");
+        note.className = "note";
+        note.textContent = "Not displayed past 200,000 points for performance reasons: " + cut.join(", ") + ".";
+        card.appendChild(note);
+      }
+      var c = document.createElement("canvas");
+      card.appendChild(c);
+      plotsView.appendChild(card);
+      drawPlot(c, plot);
+    });
+  }
+
+  function niceTicks(lo, hi, count) {
+    if (!isFinite(lo) || !isFinite(hi)) return [];
+    if (!(hi > lo)) return [lo];
+    var raw = (hi - lo) / Math.max(1, count);
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var step = [1, 2, 2.5, 5, 10].map(function (m) { return m * mag; })
+      .filter(function (s) { return s >= raw; })[0] || 10 * mag;
+    // Each tick from its index: adding up steps stalls on ranges a few rounding steps wide.
+    var first = Math.ceil(lo / step), n = Math.floor(hi / step + 1e-9) - first;
+    if (!(n >= 0 && n <= 1000) || Math.abs(first) > Math.pow(2, 52)) return [lo, hi];
+    var ticks = [];
+    for (var k = 0; k <= n; k++) {
+      var v = (first + k) * step;
+      ticks.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+    }
+    return ticks;
+  }
+  function tickText(v) {
+    var a = Math.abs(v);
+    return a !== 0 && (a >= 1e5 || a < 1e-3) ? v.toExponential(1) : String(Math.round(v * 1e4) / 1e4);
+  }
+
+  function drawPlot(c, plot) {
+    var dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    var g = c.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var font = getComputedStyle(document.body).fontFamily;
+    g.fillStyle = css("--bg");
+    g.fillRect(0, 0, w, h);
+    var legend = plot.legend && plot.series.length > 0;
+    var L = 70, R = 14, T = legend ? 30 : 12, B = 42;
+    var pw = w - L - R, ph = h - T - B;
+    if (pw < 20 || ph < 20) return;
+
+    var xMin = 0, xMax = plot.duration > 0 ? plot.duration : 0, yMin = Infinity, yMax = -Infinity;
+    plot.series.forEach(function (s) {
+      for (var i = 0; i < s.x.length; i++) {
+        if (!(plot.duration > 0) && s.x[i] > xMax) xMax = s.x[i];
+        var y = s.y[i];
+        if (y === null || !isFinite(y)) continue;
+        if (y < yMin) yMin = y;
+        if (y > yMax) yMax = y;
+      }
+    });
+    if (plot.fixedY) { yMin = plot.yMin; yMax = plot.yMax; }
+    else if (!isFinite(yMin)) { yMin = 0; yMax = 1; }
+    else if (yMax - yMin <= Math.abs(yMax) * 1e-9) {
+      var d = yMax !== 0 ? Math.abs(yMax) * 0.1 : 1;   // constant: centre it
+      yMin -= d; yMax += d;
+    } else {
+      var pad = (yMax - yMin) * 0.05;
+      yMin -= pad; yMax += pad;
+    }
+    if (!(xMax > xMin)) xMax = xMin + 1;
+    function X(v) { return L + (v - xMin) / (xMax - xMin) * pw; }
+    function Y(v) { return T + ph - (v - yMin) / (yMax - yMin) * ph; }
+
+    g.strokeStyle = css("--grid");
+    g.fillStyle = css("--muted");
+    g.lineWidth = 1;
+    g.font = "12px " + font;
+    niceTicks(yMin, yMax, Math.max(2, Math.floor(ph / 45))).forEach(function (v) {
+      var y = Math.round(Y(v)) + 0.5, t = tickText(v);
+      g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke();
+      g.fillText(t, L - 8 - g.measureText(t).width, y + 4);
+    });
+    niceTicks(xMin, xMax, Math.max(2, Math.floor(pw / 90))).forEach(function (v) {
+      var x = Math.round(X(v)) + 0.5, t = tickText(v);
+      g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke();
+      g.fillText(t, x - g.measureText(t).width / 2, T + ph + 16);
+    });
+    g.fillStyle = css("--ink");
+    g.font = "600 12px " + font;
+    var xl = plot.xLabel || "", yl = plot.yLabel || "";
+    g.fillText(xl, L + pw / 2 - g.measureText(xl).width / 2, h - 6);
+    g.save();
+    g.translate(16, T + ph / 2);
+    g.rotate(-Math.PI / 2);
+    g.fillText(yl, -g.measureText(yl).width / 2, 0);
+    g.restore();
+
+    g.save();
+    g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+    g.lineWidth = 1.5;
+    plot.series.forEach(function (s, k) {
+      g.strokeStyle = SERIES_COLORS[k % SERIES_COLORS.length];
+      g.beginPath();
+      var pen = false;
+      for (var i = 0; i < s.x.length; i++) {
+        var y = s.y[i];
+        if (y === null || !isFinite(y)) { pen = false; continue; }
+        var px = X(s.x[i]), py = Y(y);
+        if (pen) g.lineTo(px, py); else { g.moveTo(px, py); pen = true; }
+      }
+      g.stroke();
+    });
+    g.restore();
+
+    if (legend) {
+      var lx = L;
+      g.font = "600 12px " + font;
+      plot.series.forEach(function (s, k) {
+        g.fillStyle = SERIES_COLORS[k % SERIES_COLORS.length];
+        g.fillRect(lx, 12, 16, 4);
+        g.fillStyle = css("--ink");
+        g.fillText(s.name, lx + 22, 18);
+        lx += 40 + g.measureText(s.name).width;
+      });
+    }
+  }
+  window.addEventListener("resize", function () { if (showingPlots) renderPlots(); });
+
   var help = document.getElementById("help");
   document.getElementById("infoBtn").onclick = function () { help.showModal(); };
   document.getElementById("helpClose").onclick = function () { help.close(); };

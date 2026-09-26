@@ -34,190 +34,184 @@
 
 package plot;
 
-import java.awt.BorderLayout;
-
-import javax.swing.JPanel;
-
-import org.jfree.chart.ChartFactory;
-import org.jfree.chart.ChartPanel;
-import org.jfree.chart.JFreeChart;
-import org.jfree.chart.axis.ValueAxis;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.plot.XYPlot;
-import org.jfree.data.xy.XYDataset;
-import org.jfree.data.xy.XYSeries;
-import org.jfree.data.xy.XYSeriesCollection;
-import org.jfree.ui.ApplicationFrame;
-import org.jfree.ui.RefineryUtilities;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
- * A (non real-time) plot which can contain multiple series within one single plot area.
- * 
- * This class is a helper class which allows the convenient application
- * of the JFreeChart library. However it is not part of the JFreeChart
- * library.
- * 
- * @author Laurent Zimmerli - laurentz@student.ethz.ch
+ * A plot with one or more series in one plot area, drawn in the browser on
+ * the run's timeline page (Plots), next to the packet timeline.
  *
+ * <p>It used to open a JFreeChart window. Algorithms use it exactly as
+ * before - create it, {@link #addSeries}, {@link #plot} - and it records the
+ * points instead; {@link #display()} is kept for them and opens nothing.
+ * Every plotter created in a run is listed by {@link JEPlots}, which the
+ * timeline recorder writes out with the timeline.
+ *
+ * @author Laurent Zimmerli - laurentz@student.ethz.ch
  */
-@SuppressWarnings("serial")
-public class JEMultiPlotter extends ApplicationFrame {
-	
-	/** The data sets containing the values of the series. */
-    private XYSeriesCollection dataset;
-    
-    /** The title of the plot. */
-    private String plotTitle;
-    
-    /** X-axis label (time axis). */
-    private String xAxisLabel;
+public class JEMultiPlotter {
 
-    /** Y-axis label. */
-    private String yAxisLabel;
-    
-    /** Duration of the plot area. */
-    private double duration;
-    
-    /** Shoe the legend on the plot. */
-    private boolean showLegend;
-    
-    /** Minimum value of the y axis. */
-    private double yMin;
-    
-    /** Maximum value of the y axis. */
-    private double yMax;
+	/** The title of the plot. */
+	private final String plotTitle;
 
-    /**
-     * Create a plotter with multiple data series and dynamic range. The first series is provided upon creation.
-     * Additional series can be added.
-     * 
-     * @param plotTitle   Title of the plot.
-     * @param seriesTitle Title of the first series.
-     * @param xAxisLabel  Label of the x axis (time axis).
-     * @param yAxisLabel  Label of the y axis.
-     * @param duration    Duration of the plot area.
-     * @param showLegend  Show the legend on the plot?
-     */
-    public JEMultiPlotter(String plotTitle, String seriesTitle, String xAxisLabel, String yAxisLabel, double duration, boolean showLegend) {
-        super(plotTitle);
-    	
-        // Set the parameters provided by the client:
-    	this.plotTitle = plotTitle;
-    	this.xAxisLabel = xAxisLabel;
-    	this.yAxisLabel = yAxisLabel;
-    	this.duration = duration;
-    	this.showLegend = showLegend;
+	/** X-axis label (time axis). */
+	private final String xAxisLabel;
 
-    	// Initialize the data series and create the chart:
-        XYSeries series = new XYSeries(seriesTitle);
-        dataset = new XYSeriesCollection(series);
-        JFreeChart chart = createChart(dataset);
+	/** Y-axis label. */
+	private final String yAxisLabel;
 
-        // Create the GUI:
-        ChartPanel chartPanel = new ChartPanel(chart);
-        JPanel content = new JPanel(new BorderLayout());
-        content.add(chartPanel);
-        chartPanel.setPreferredSize(new java.awt.Dimension(1000, 400));
-        setContentPane(content);
-    }
-    
-    /**
-     * Create a plotter with multiple data series and fixed range. The first series is provided upon creation.
-     * Additional series can be added.
-     * 
-     * @param plotTitle   Title of the plot.
-     * @param seriesTitle Title of the first series.
-     * @param xAxisLabel  Label of the x axis (time axis).
-     * @param yAxisLabel  Label of the y axis.
-     * @param duration    Duration of the plot area.
-     * @param showLegend  Show the legend on the plot?
-     * @param yMin        Fixed minimum value of the y axis.
-     * @param yMax        Fixed maximum value of the y axis.
-     */
-    public JEMultiPlotter(String plotTitle, String seriesTitle, String xAxisLabel, String yAxisLabel, double duration, boolean showLegend, double yMin, double yMax) {
-        super(plotTitle);
-    	
-        // Set the parameters provided by the client:
-    	this.plotTitle = plotTitle;
-    	this.xAxisLabel = xAxisLabel;
-    	this.yAxisLabel = yAxisLabel;
-    	this.duration = duration;
-    	this.showLegend = showLegend;
-    	this.yMin = yMin;
-    	this.yMax = yMax;
+	/** Duration of the plot area, in the units of the x axis. */
+	private final double duration;
 
-    	// Initialize the data series and create the chart:
-        XYSeries series = new XYSeries(seriesTitle);
-        dataset = new XYSeriesCollection(series);
-        JFreeChart chart = createChart(dataset);
+	/** Show the legend on the plot. */
+	private final boolean showLegend;
 
-        // Create the GUI:
-        ChartPanel chartPanel = new ChartPanel(chart);
-        JPanel content = new JPanel(new BorderLayout());
-        content.add(chartPanel);
-        chartPanel.setPreferredSize(new java.awt.Dimension(640, 280));
-        setContentPane(content);
-    }
+	/** The y axis range; fixed only when {@link #hasFixedYRange()}. */
+	private final double yMin;
+	private final double yMax;
 
-    /**
-     * Create the chart.
-     * 
-     * @param dataset The data set holding the XY series.
-     * @return The chart.
-     */
-    private JFreeChart createChart(XYDataset dataset) {
-        JFreeChart result = ChartFactory.createXYLineChart(
-            plotTitle, 
-            xAxisLabel,
-            yAxisLabel,
-            dataset,
-            PlotOrientation.VERTICAL,
-            showLegend,
-            false, // tooltips
-            false  // urls
-        );
-        XYPlot plot = result.getXYPlot();
-        ValueAxis axis = plot.getDomainAxis();
-        //axis.setAutoRange(true);
-        //changed value for provokable_nice_guy algorithm
-        axis.setRange(0,duration);
-        //changed value for provokable_nice_guy algorithm
-        axis.setFixedAutoRange(duration);
-        axis = plot.getRangeAxis();
-        if (yMax > yMin)
-        	axis.setRange(yMin, yMax);
-        else
-        	axis.setAutoRange(true);
-        return result;
-    }
-    
-    /**
-     * Add an additional series to the plot.
-     * 
-     * @param seriesTitle The title of the series.
-     */
-    public void addSeries(String seriesTitle) {
-    	XYSeries series = new XYSeries(seriesTitle);
-	    dataset.addSeries(series);
-    }
-    
-    /**
-     * Show the plot.
-     */
-    public void display() {
-    	this.pack();
-        RefineryUtilities.centerFrameOnScreen(this);
-        this.setVisible(true);
-    }
+	private final List<Series> series = new ArrayList<>();
 
-    /**
-     * Plot a given value at a given time in a specified series.
-     * 
-     * @param time        The time at which the value should be plotted (x-value).
-     * @param value       The value to be plotted.
-     * @param seriesIndex The index of the series to which the value belongs. 
-     */
-    public void plot(double time, double value, int seriesIndex) {
-    	dataset.getSeries(seriesIndex).add(time, value);
-    }
+	/**
+	 * Create a plotter with multiple data series and dynamic range. The first series is provided upon creation.
+	 * Additional series can be added.
+	 *
+	 * @param plotTitle   Title of the plot.
+	 * @param seriesTitle Title of the first series.
+	 * @param xAxisLabel  Label of the x axis (time axis).
+	 * @param yAxisLabel  Label of the y axis.
+	 * @param duration    Duration of the plot area.
+	 * @param showLegend  Show the legend on the plot?
+	 */
+	public JEMultiPlotter(String plotTitle, String seriesTitle, String xAxisLabel, String yAxisLabel, double duration,
+			boolean showLegend) {
+		this(plotTitle, seriesTitle, xAxisLabel, yAxisLabel, duration, showLegend, 0.0, 0.0);
+	}
+
+	/**
+	 * Create a plotter with multiple data series and a fixed range of the y axis.
+	 *
+	 * @param plotTitle   Title of the plot.
+	 * @param seriesTitle Title of the first series.
+	 * @param xAxisLabel  Label of the x axis (time axis).
+	 * @param yAxisLabel  Label of the y axis.
+	 * @param duration    Duration of the plot area.
+	 * @param showLegend  Show the legend on the plot?
+	 * @param yMin        Minimum value of the y axis.
+	 * @param yMax        Maximum value of the y axis.
+	 */
+	public JEMultiPlotter(String plotTitle, String seriesTitle, String xAxisLabel, String yAxisLabel, double duration,
+			boolean showLegend, double yMin, double yMax) {
+		this.plotTitle = plotTitle == null ? "" : plotTitle;
+		this.xAxisLabel = xAxisLabel == null ? "" : xAxisLabel;
+		this.yAxisLabel = yAxisLabel == null ? "" : yAxisLabel;
+		this.duration = duration;
+		this.showLegend = showLegend;
+		this.yMin = yMin;
+		this.yMax = yMax;
+		this.addSeries(seriesTitle);
+		JEPlots.register(this);
+	}
+
+	/**
+	 * Add an additional series to the plot.
+	 *
+	 * @param seriesTitle The title of the series.
+	 */
+	public synchronized void addSeries(String seriesTitle) {
+		this.series.add(new Series(seriesTitle == null ? "" : seriesTitle));
+	}
+
+	/** Kept for algorithms written when each plotter was its own window; the page shows every plotter. */
+	public void display() {
+	}
+
+	/**
+	 * Plot a given value at a given time in a specified series.
+	 *
+	 * @param time        The time at which the value should be plotted (x-value).
+	 * @param value       The value to be plotted.
+	 * @param seriesIndex The index of the series to which the value belongs.
+	 */
+	public synchronized void plot(double time, double value, int seriesIndex) {
+		this.series.get(seriesIndex).add(time, value);
+	}
+
+	public String getTitle() {
+		return this.plotTitle;
+	}
+
+	public String getXAxisLabel() {
+		return this.xAxisLabel;
+	}
+
+	public String getYAxisLabel() {
+		return this.yAxisLabel;
+	}
+
+	public double getDuration() {
+		return this.duration;
+	}
+
+	public boolean isShowLegend() {
+		return this.showLegend;
+	}
+
+	/** Whether the y axis is fixed to yMin..yMax (two finite bounds, the upper above the lower). */
+	public boolean hasFixedYRange() {
+		return Double.isFinite(this.yMin) && Double.isFinite(this.yMax) && this.yMax > this.yMin;
+	}
+
+	public double getYMin() {
+		return this.yMin;
+	}
+
+	public double getYMax() {
+		return this.yMax;
+	}
+
+	/** The series, in the order they were added. */
+	public synchronized List<Series> getSeries() {
+		return Collections.unmodifiableList(new ArrayList<>(this.series));
+	}
+
+	/** One named series of points, in the order they were plotted. */
+	public static final class Series {
+		private final String name;
+		private double[] xs = new double[64];
+		private double[] ys = new double[64];
+		private int size;
+
+		Series(String name) {
+			this.name = name;
+		}
+
+		private synchronized void add(double x, double y) {
+			if (this.size == this.xs.length) {
+				this.xs = Arrays.copyOf(this.xs, this.size * 2);
+				this.ys = Arrays.copyOf(this.ys, this.size * 2);
+			}
+			this.xs[this.size] = x;
+			this.ys[this.size] = y;
+			this.size++;
+		}
+
+		public String getName() {
+			return this.name;
+		}
+
+		public synchronized int size() {
+			return this.size;
+		}
+
+		public synchronized double x(int i) {
+			return this.xs[i];
+		}
+
+		public synchronized double y(int i) {
+			return this.ys[i];
+		}
+	}
 }

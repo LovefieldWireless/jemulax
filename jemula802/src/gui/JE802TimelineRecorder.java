@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 import kernel.JETime;
+import plot.JEMultiPlotter;
+import plot.JEPlots;
 
 /**
  * Records a run's timeline and writes it out for the browser viewer.
@@ -354,6 +356,7 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 		}
 		out.write(",\n\"skipped\":" + this.skipped + ",\n\"lastMs\":");
 		writeNumber(out, this.latestMs);
+		writePlots(out);
 		out.write("\n};\n");
 	}
 
@@ -403,6 +406,75 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 			end--;
 		}
 		out.write(text, 0, end);
+	}
+
+	/**
+	 * Points kept per plot series. A plot is a line over the run, so its
+	 * series are small next to the timeline; this only stops a runaway one.
+	 * Past it the series stops, as the timeline does, and the page says so.
+	 */
+	static final int MAX_PLOT_POINTS = 200_000;
+
+	/** The algorithms' plots (every {@link JEMultiPlotter} of the run), for the page's Plots view. */
+	private static void writePlots(Writer out) throws IOException {
+		out.write(",\n\"plots\":[");
+		List<JEMultiPlotter> plots = JEPlots.all();
+		for (int p = 0; p < plots.size(); p++) {
+			JEMultiPlotter plot = plots.get(p);
+			out.write(p == 0 ? "\n{" : ",\n{");
+			out.write("\"title\":");
+			writeJsonString(out, plot.getTitle());
+			out.write(",\"xLabel\":");
+			writeJsonString(out, plot.getXAxisLabel());
+			out.write(",\"yLabel\":");
+			writeJsonString(out, plot.getYAxisLabel());
+			out.write(",\"duration\":");
+			writePlotNumber(out, plot.getDuration());
+			out.write(",\"legend\":" + plot.isShowLegend() + ",\"fixedY\":" + plot.hasFixedYRange() + ",\"yMin\":");
+			writePlotNumber(out, plot.getYMin());
+			out.write(",\"yMax\":");
+			writePlotNumber(out, plot.getYMax());
+			out.write(",\"series\":[");
+			List<JEMultiPlotter.Series> series = plot.getSeries();
+			for (int s = 0; s < series.size(); s++) {
+				JEMultiPlotter.Series one = series.get(s);
+				int n = Math.min(one.size(), MAX_PLOT_POINTS);
+				out.write(s == 0 ? "{\"name\":" : ",{\"name\":");
+				writeJsonString(out, one.getName());
+				out.write(",\"cut\":" + (one.size() > n) + ",\"x\":[");
+				for (int i = 0; i < n; i++) {
+					if (i > 0) {
+						out.write(i % 200 == 0 ? ",\n" : ",");
+					}
+					writePlotNumber(out, one.x(i));
+				}
+				out.write("],\"y\":[");
+				for (int i = 0; i < n; i++) {
+					if (i > 0) {
+						out.write(i % 200 == 0 ? ",\n" : ",");
+					}
+					writePlotNumber(out, one.y(i));
+				}
+				out.write("]}");
+			}
+			out.write("]}");
+		}
+		out.write("]");
+	}
+
+	/**
+	 * A plot value as written: whole numbers without a fraction, others with
+	 * enough digits to read back the same (unlike times, which keep three
+	 * decimals), and null for what JSON has no number for.
+	 */
+	private static void writePlotNumber(Writer out, double value) throws IOException {
+		if (Double.isNaN(value) || Double.isInfinite(value)) {
+			out.write("null");
+		} else if (value == Math.rint(value) && Math.abs(value) < 1e15) {
+			out.write(Long.toString((long) value));
+		} else {
+			out.write(Double.toString(value));
+		}
 	}
 
 	private static void writeJsonString(Writer out, String value) throws IOException {

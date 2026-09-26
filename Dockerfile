@@ -7,10 +7,9 @@
 # be installed on the host - no JDK, no Gradle, no X server - and the viewer is
 # a plain web page, so it works on a phone or tablet on the same network too.
 #
-# GUI note: JE802Control's showGui="true" opens a Swing window, which needs a
-# display this (headless) container doesn't have. That is no longer an error:
-# the run detects the missing display, says so, and writes the browser
-# timeline instead. For the live Swing window, run natively.
+# Timeline note: every run writes timeline.html next to its results, with the
+# algorithms' plots (ShowPlot="true") on the same page, and the console on
+# port 8080 shows it. There is no Java window, here or natively.
 #
 # Google Earth note: this image produces .kml files but does not (and should
 # not try to) bundle Google Earth Pro - it's a proprietary native desktop app

@@ -61,20 +61,3 @@ tasks.jar {
 // the jar. That exact path is what the golden-master
 // harness and (later) the Docker image both run against, instead of a
 // hand-maintained classpath string.
-
-// Renders the packet timeline to PNGs under build/preview/ without opening a
-// window. The GUI is the one part of this project nothing else can inspect -
-// every scenario the golden-master harness runs sets showGui="false", so the
-// harness never executes a line of the gui package - and every visual defect
-// found so far was found by a person looking at a screenshot. This makes that
-// screenshot reproducible from the command line, on a headless machine.
-//
-// Lives in the test source set so it stays out of the shipped engine jar.
-tasks.register<JavaExec>("renderPreview") {
-    group = "documentation"
-    description = "Render timeline preview PNGs to build/preview (no display required)."
-    mainClass.set("gui.JE802TimelinePreview")
-    classpath = sourceSets["test"].runtimeClasspath
-    args(layout.buildDirectory.dir("preview").get().asFile.absolutePath)
-    systemProperty("java.awt.headless", "true")
-}

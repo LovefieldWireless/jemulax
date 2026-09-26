@@ -32,8 +32,8 @@ fi
 
 echo "Running $SCENARIO ..."
 # Headless is explicit rather than implied: a scenario with showGui="true"
-# then takes the documented headless path in JE802Control.createGui instead of
-# depending on the JRE guessing right.
+# then says there is no desktop to open its timeline on, and this script
+# serves the page instead.
 JAVA_OPTS="-Djava.awt.headless=true" /workspace/jemula802/build/install/engine/bin/engine "$SCENARIO"
 
 # The results folder is named from the scenario's <JE802StatEval Path2Results>,

@@ -5,24 +5,13 @@ import kernel.JETime;
 /**
  * Everything the simulation tells the timeline about, as an interface.
  *
- * <p>The simulation used to hold a {@link JE802Gui} directly - a
- * {@code JFrame} - which meant the only way to capture a timeline was to open
- * a window, and therefore to have a display. That ruled out headless runs,
- * containers, and any output other than pixels on this machine's screen.
- *
- * <p>The calls are unchanged; only the type they are made through is wider.
- * {@link JE802Gui} draws them, {@link JE802TimelineRecorder} writes them to a
- * file for the browser viewer, and {@link JE802TimelineFanout} does both.
- *
- * <p>Note {@code addLine} is absent on purpose: nothing outside this package
- * calls it, so it stays on the panel rather than widening this contract.
+ * <p>{@link JE802TimelineRecorder} records the calls for the browser
+ * timeline (timeline.html). The simulation used to hold a Swing window
+ * directly, which needed a display; the window is gone.
  */
 public interface JE802TimelineSink {
 
-	/**
-	 * @return an index identifying the frame just added, for later width
-	 *         corrections - see {@code JE802GuiTimePanel.changeFrameWidth}.
-	 */
+	/** @return an index identifying the frame just added, or -1 when it is not recorded. */
 	int addFrame(JETime aStart, JETime aDur, int aChannel, int aSta, String aLabel, String a2ndLabel,
 			String destLabel, int channel);
 

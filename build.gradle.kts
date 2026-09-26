@@ -70,10 +70,8 @@ subprojects {
 
     tasks.withType<Test> {
         useJUnitPlatform()
-        // Some engine classes under test are Swing-adjacent (the timeline
-        // panel's static color helpers). Headless keeps them safe to run on
-        // a machine with no display, and keeps a stray test from ever
-        // popping a window.
+        // Nothing under test opens a window, and a test that runs a
+        // showGui scenario must not open its timeline in a browser either.
         systemProperty("java.awt.headless", "true")
         testLogging {
             events("passed", "skipped", "failed")

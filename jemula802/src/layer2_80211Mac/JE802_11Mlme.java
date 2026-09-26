@@ -110,9 +110,6 @@ public class JE802_11Mlme extends JEEventHandler {
 
 	private boolean showPlot = false;
 
-	/** The no-desktop note about plots is printed once per run, not once per station. */
-	private static boolean HEADLESS_PLOT_NOTICE_SHOWN = false;
-
 	public boolean isComputing_enabled() {
 		return computing_enabled;
 	}
@@ -172,18 +169,6 @@ public class JE802_11Mlme extends JEEventHandler {
 			this.message("XML definition " + mlmeElem.getNodeName() + " found.", 1);
 			this.theBackoffEntityList = aListofBackoffEntities;
 			this.showPlot = Boolean.valueOf(mlmeElem.getAttribute("ShowPlot"));
-			if (this.showPlot && java.awt.GraphicsEnvironment.isHeadless()) {
-				// An algorithm's plots are windows, and a run without a desktop -
-				// every run from the web console, every run in the container -
-				// died with a HeadlessException at the first one. The plots do not
-				// feed the results, so the run goes on without them.
-				if (!HEADLESS_PLOT_NOTICE_SHOWN) {
-					HEADLESS_PLOT_NOTICE_SHOWN = true;
-					System.out.println(" ShowPlot=\"true\", but there is no desktop to show plot windows on;"
-							+ " the plots are skipped. The results are not affected.");
-				}
-				this.showPlot = false;
-			}
 			String algorithmName = mlmeElem.getAttribute("NameOfAlgorithm");
 			Class<?> algorithmClass;
 			try {

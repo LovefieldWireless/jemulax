@@ -16,7 +16,6 @@ next, always reflects current status).
 ./gradlew :engine:installDist   # build a ready-to-run distribution
 ./gradlew :engine:run --args="scenarios/examples/Jemula802GettingStarted.xml"
 ./gradlew :engine:console       # the browser console on http://localhost:8080/
-./gradlew :engine:renderPreview  # PNGs of the packet timeline, no display needed
 ```
 
 Results land in `jemula802/results_<Path2Results>/` — the `Path2Results`
@@ -130,21 +129,14 @@ behavior; where the two differ the test says so in a comment and predicts its
 own death, which is how four of them came to go red at exactly the right
 moment.
 
-**3. Timeline previews** (visual, for the GUI):
+**3. The timeline page** (visual):
 
-```bash
-./gradlew :engine:renderPreview
-```
-
-Renders the packet timeline to PNGs under `jemula802/build/preview/` — dark,
-light, and zoomed out — with no display and no window. The GUI is the part of
-this project a student actually looks at and the part neither layer above can
-see: the harness runs every scenario with `showGui=false`, and unit tests
-assert pixels, not taste. Every visual defect found so far (labels overflowing
-their boxes, text coloured against the wrong background, station chips painted
-over the timeline) was found by a person looking at a screenshot. This makes
-that screenshot reproducible, reviewable in a diff, and attachable to a bug
-report.
+Run a scenario in the console (`./gradlew :engine:console`), or open any run's
+`timeline.html`. The page is the part of this project a student actually
+looks at, and the part neither layer above can see: the harness compares
+numbers, and unit tests do not look at a screen. Every visual defect found so
+far was found by a person looking at it. An algorithm's plots
+(`ShowPlot="true"`) are on the same page, behind its Plots button.
 
 ⚠️ **Don't run a Gradle build while a verify is in flight.** The harness
 executes each scenario against `jemula802/build/install/engine/lib`, so a

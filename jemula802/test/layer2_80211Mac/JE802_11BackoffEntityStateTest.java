@@ -136,7 +136,7 @@ class JE802_11BackoffEntityStateTest {
   @DisplayName("the entity is constructible at all - the gate this class exists to open")
   void constructs_from_scenario_xml_with_mocked_collaborators() {
     // Not a trivial assertion. "This class needs a JE802_11Mac, a
-    // JE802_11Vch, a JE802Gui and a nested MIB XML element before it can
+    // JE802_11Vch, a timeline sink and a nested MIB XML element before it can
     // even be constructed" was the stated reason no characterization tests
     // existed. That is now demonstrably not a blocker: real scheduler, real
     // XML, mocked collaborators, null GUI.

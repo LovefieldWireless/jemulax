@@ -14,7 +14,7 @@ import kernel.JETime;
  * Tests for the pure formulas inside {@link JE802_11BackoffEntity}.
  *
  * <p>The class itself is a ~1300-line stateful machine that needs a
- * {@code JE802_11Mac}, a {@code JE802_11Vch}, a {@code JE802Gui} and a nested
+ * {@code JE802_11Mac}, a {@code JE802_11Vch}, a timeline sink and a nested
  * MIB XML element before it can even be constructed, which is why GUIDE.md
  * defers decomposing it until characterization tests exist. Extracting its
  * formulas - expressions unchanged, so the golden master stays byte-identical

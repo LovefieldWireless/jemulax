@@ -773,6 +773,9 @@ public final class JE802WebConsole {
 				List<String> command = new ArrayList<>();
 				command.add(Paths.get(System.getProperty("java.home"), "bin", "java").toString());
 				command.add("-Djava.awt.headless=true");
+				// The console shows the run's timeline itself; the run need not
+				// say where to open it.
+				command.add("-Djemula.console=true");
 				command.add("-cp");
 				command.add(System.getProperty("java.class.path"));
 				command.add("emulator.JE802Starter");
@@ -781,7 +784,7 @@ public final class JE802WebConsole {
 				ProcessBuilder builder = new ProcessBuilder(command);
 				builder.directory(this.baseDir.toFile());
 				builder.redirectErrorStream(true);
-				run.append("$ " + String.join(" ", command.subList(4, command.size())));
+				run.append("$ " + String.join(" ", command.subList(command.indexOf("emulator.JE802Starter"), command.size())));
 				// Set before the process starts, not after it finishes. The engine
 				// writes a timeline snapshot on every ten-percent boundary, and
 				// handleRunFiles serves nothing while this is null - so setting it

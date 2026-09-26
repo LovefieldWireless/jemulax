@@ -18,11 +18,9 @@ sourceSets {
 
 dependencies {
     // `api`, not `implementation`: the :engine subproject (jemula802) uses
-    // classes from all four of these directly (JFreeChart-based plotting,
-    // commons-io's FileDeleteStrategy in JE802Starter, xstream), so they
-    // need to flow through the project(":kernel") dependency transitively.
-    api("org.jfree:jfreechart:1.5.3")
-    api("org.jfree:jcommon:1.0.23")
+    // both directly (commons-io's FileDeleteStrategy in JE802Starter,
+    // xstream), so they need to flow through the project(":kernel")
+    // dependency transitively.
     api("commons-io:commons-io:2.14.0")
     api("com.thoughtworks.xstream:xstream:1.3.1")
     // JUnit 5 + Mockito come from the root build's `subprojects` block, so

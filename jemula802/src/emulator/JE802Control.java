@@ -229,9 +229,13 @@ public class JE802Control extends JEmula {
 									+ " the timeline stops at " + Math.round(this.theTimelineRecorder.cutMs())
 									+ " ms, the rest is not displayed for performance reasons.")
 					+ " Open " + viewer.getPath() + " in a browser.");
-			if (this.showGui) {
-				System.out.println(" showGui=\"true\": " + (Browser.open(viewer.toURI().toString())
-						? "opening the timeline in your browser." : "no desktop here to open it on; open the file above."));
+			// The algorithms' plots (ShowPlot="true") are on the same page.
+			boolean plots = !plot.JEPlots.all().isEmpty();
+			if ((this.showGui || plots) && !Boolean.getBoolean("jemula.console")) {
+				System.out.println(" " + (this.showGui ? "showGui" : "ShowPlot") + "=\"true\": "
+						+ (Browser.open(viewer.toURI().toString())
+								? "opening the timeline" + (plots ? " and plots" : "") + " in your browser."
+								: "no desktop here to open it on; open the file above."));
 			}
 		} catch (java.io.IOException e) {
 			this.warning("Timeline export failed: " + e.getMessage());
