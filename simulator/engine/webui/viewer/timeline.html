@@ -91,12 +91,23 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #inspectClose { position: absolute; top: 6px; right: 8px; padding: 2px 7px; border-radius: 10px;
   font-size: 12px; line-height: 1.4; }
 #scroll { flex: none; padding: 0; background: var(--toolbar); }
-#plots { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px; }
-#plots[hidden], #plot[hidden], #scroll[hidden] { display: none; }
-.plotCard { background: var(--panel); border-radius: 14px; padding: 10px 12px 6px; margin: 0 0 12px; }
+/* Packets, and a tab for each plot. Inside the console its header carries
+   these tabs and this bar stays hidden. */
+#tabs { display: flex; flex: none; padding: 0 12px; overflow-x: auto; scrollbar-width: none;
+  background: var(--toolbar); border-bottom: 1px solid var(--line); }
+#tabs::-webkit-scrollbar { display: none; }
+#tabs .tab { background: transparent; border-radius: 0; padding: 10px 14px 8px; color: var(--muted);
+  border-bottom: 2px solid transparent; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+#tabs .tab:hover { color: var(--ink); filter: none; }
+#tabs .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+#app.plotView .packetsOnly { display: none; }
+#plots { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; }
+#tabs[hidden], #plots[hidden], #plot[hidden], #scroll[hidden] { display: none; }
+.plotCard { flex: 1 1 auto; min-height: 260px; display: flex; flex-direction: column;
+  background: var(--panel); border-radius: 14px; padding: 10px 12px 6px; }
 .plotCard h3 { margin: 0 0 4px; font-size: 13px; }
 .plotCard .note { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
-.plotCard canvas { width: 100%; height: 280px; }
+.plotCard canvas { display: block; width: 100%; flex: 1 1 0; min-height: 180px; }
 #scroll input { width: 100%; margin: 0; display: block; accent-color: var(--accent); }
 
 dialog {
@@ -117,13 +128,13 @@ dialog span { color: var(--muted); }
 </head>
 <body>
 <div id="app">
+  <div id="tabs" role="tablist" aria-label="View" hidden></div>
   <div id="toolbar">
-    <button id="backoffBtn" class="on">Backoff</button>
-    <button id="navBtn" class="on">NAV</button>
-    <button id="channelBtn">Channel: all</button>
-    <button id="plotsBtn" hidden title="The algorithms' plots (ShowPlot)">Plots</button>
+    <button id="backoffBtn" class="on packetsOnly">Backoff</button>
+    <button id="navBtn" class="on packetsOnly">NAV</button>
+    <button id="channelBtn" class="packetsOnly">Channel: all</button>
     <span class="spacer"></span>
-    <button id="framesBtn" class="on">Frames: filled</button>
+    <button id="framesBtn" class="on packetsOnly">Frames: filled</button>
     <button id="themeBtn">Theme: Dark</button>
     <button id="infoBtn" class="icon" aria-label="How to navigate">?</button>
   </div>
@@ -147,7 +158,7 @@ dialog span { color: var(--muted); }
     <p><b>Pan</b><br><span>Drag the timeline, scroll the wheel, swipe on a touch screen, use the arrow keys, or the bar below the plot.</span></p>
     <p><b>Zoom</b><br><span>The + and &minus; buttons, the I and O keys, Ctrl+wheel, or pinch on a touch screen.</span></p>
     <p><b>Show and hide</b><br><span>Use the toolbar buttons.</span></p>
-    <p><b>Plots</b><br><span>When the algorithms plot something (ShowPlot="true"), the Plots button switches between their plots and the timeline.</span></p>
+    <p><b>Plots</b><br><span>When the algorithms plot something (ShowPlot="true"), each plot gets a tab of its own at the top, next to Packets.</span></p>
     <p><b>Big runs</b><br><span>The timeline of a big run stops after its first 600,000 events, marked where it stops; the rest is not displayed for performance reasons. The results files always cover the whole run.</span></p>
     <p style="margin:0"><button id="helpClose">Close</button></p>
   </div>
@@ -904,7 +915,7 @@ dialog span { color: var(--muted); }
     themeBtn.textContent = "Theme: " + (light ? "Dark" : "Light");
     themeBtn.classList.toggle("on", light);
     draw();
-    if (showingPlots) renderPlots();
+    if (shown >= 0) renderPlot();
     // Embedded, this toolbar is the only theme control on screen, so the page
     // around it follows rather than carrying a second toggle of its own.
     if (window.self !== window.top) {
@@ -913,53 +924,100 @@ dialog span { color: var(--muted); }
   };
   // ---- plots ------------------------------------------------------------------
   // The algorithms' plots (ShowPlot="true"), drawn here instead of in windows
-  // of their own. The Plots button only appears when the run has plots.
+  // of their own, one at a time: each plot has a tab next to Packets. Inside
+  // the console the tabs are in its header; anywhere else - opened on its own,
+  // or embedded in a notebook - this page shows them in a bar of its own.
   var plotsData = [];
-  var showingPlots = false;
-  var plotsBtn = document.getElementById("plotsBtn");
+  var wanted = null;   // the plot tab picked, by plotKeys(); null for Packets
+  var shown = -1;      // the plot on screen, by index; -1 for Packets
+  var tabsBar = document.getElementById("tabs");
   var plotsView = document.getElementById("plots");
   var SERIES_COLORS = ["#4285f4", "#e8710a", "#12b5cb", "#e52592", "#9334e6", "#7cb342", "#f9ab00"];
+  var hostTabs = false;
+  try {
+    hostTabs = window.parent !== window && window.parent.jemulaHostsTabs === true;
+  } catch (otherOrigin) { /* not the console */ }
 
   function setPlots(plots) {
     plotsData = plots || [];
-    plotsBtn.hidden = plotsData.length === 0;
-    plotsBtn.textContent = "Plots (" + plotsData.length + ")";
-    if (!plotsData.length && showingPlots) togglePlots(false);
-    else if (showingPlots) renderPlots();
+    showView();
   }
   window.jemulaSetPlots = setPlots;
 
-  function togglePlots(on) {
-    showingPlots = on;
-    plotsBtn.classList.toggle("on", on);
-    document.getElementById("plot").hidden = on;
-    document.getElementById("scroll").hidden = on;
-    plotsView.hidden = !on;
-    if (on) renderPlots(); else resize();
-  }
-  plotsBtn.onclick = function () { togglePlots(!showingPlots); };
-
-  function renderPlots() {
-    // Rebuilt each time: cheap next to the drawing, and a live run replaces the data.
-    plotsView.textContent = "";
-    plotsData.forEach(function (plot, i) {
-      var card = document.createElement("div");
-      card.className = "plotCard";
-      var title = document.createElement("h3");
-      title.textContent = plot.title || ("Plot " + (i + 1));
-      card.appendChild(title);
-      var cut = plot.series.filter(function (s) { return s.cut; }).map(function (s) { return s.name; });
-      if (cut.length) {
-        var note = document.createElement("div");
-        note.className = "note";
-        note.textContent = "Not displayed past 200,000 points for performance reasons: " + cut.join(", ") + ".";
-        card.appendChild(note);
-      }
-      var c = document.createElement("canvas");
-      card.appendChild(c);
-      plotsView.appendChild(card);
-      drawPlot(c, plot);
+  /** What a tab stands for across snapshots and runs: the title, and which one of that title. */
+  function plotKeys() {
+    var seen = {};
+    return plotsData.map(function (plot) {
+      var title = plot.title || "";
+      seen[title] = (seen[title] || 0) + 1;
+      return title + "\u0000" + seen[title];
     });
+  }
+
+  /** Picks a tab: -1 for Packets, otherwise the index of a plot. */
+  function selectView(i) {
+    wanted = i >= 0 && i < plotsData.length ? plotKeys()[i] : null;
+    showView();
+  }
+  window.jemulaSelectView = selectView;
+
+  // A picked plot stays picked through new snapshots and new runs. While it is
+  // missing - a new run that has not plotted yet - Packets shows, and the plot
+  // comes back as soon as it is there.
+  function showView() {
+    var i = wanted === null ? -1 : plotKeys().indexOf(wanted);
+    var back = i < 0 && shown >= 0;
+    shown = i;
+    document.getElementById("app").classList.toggle("plotView", i >= 0);
+    document.getElementById("plot").hidden = i >= 0;
+    document.getElementById("scroll").hidden = i >= 0;
+    plotsView.hidden = i < 0;
+    renderTabs();
+    if (i >= 0) renderPlot();
+    else if (back) resize();
+  }
+
+  function renderTabs() {
+    var labels = plotsData.map(function (plot, i) { return plot.title || ("Plot " + (i + 1)); });
+    if (hostTabs) {
+      tabsBar.hidden = true;
+      try { window.parent.jemulaTabs(labels, shown); } catch (hostGone) { /* nothing to tell */ }
+      return;
+    }
+    tabsBar.hidden = labels.length === 0;
+    tabsBar.textContent = "";
+    ["Packets"].concat(labels).forEach(function (label, k) {
+      var tab = document.createElement("button");
+      tab.className = "tab";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(k - 1 === shown));
+      tab.textContent = label;
+      tab.title = label;
+      tab.onclick = function () { selectView(k - 1); };
+      tabsBar.appendChild(tab);
+    });
+  }
+
+  function renderPlot() {
+    // Rebuilt each time: cheap next to the drawing, and a live run replaces the data.
+    var plot = plotsData[shown];
+    plotsView.textContent = "";
+    var card = document.createElement("div");
+    card.className = "plotCard";
+    var title = document.createElement("h3");
+    title.textContent = plot.title || ("Plot " + (shown + 1));
+    card.appendChild(title);
+    var cut = plot.series.filter(function (s) { return s.cut; }).map(function (s) { return s.name; });
+    if (cut.length) {
+      var note = document.createElement("div");
+      note.className = "note";
+      note.textContent = "Not displayed past 200,000 points for performance reasons: " + cut.join(", ") + ".";
+      card.appendChild(note);
+    }
+    var c = document.createElement("canvas");
+    card.appendChild(c);
+    plotsView.appendChild(card);
+    drawPlot(c, plot);
   }
 
   function niceTicks(lo, hi, count) {
@@ -1074,7 +1132,7 @@ dialog span { color: var(--muted); }
       });
     }
   }
-  window.addEventListener("resize", function () { if (showingPlots) renderPlots(); });
+  window.addEventListener("resize", function () { if (shown >= 0) renderPlot(); });
 
   var help = document.getElementById("help");
   document.getElementById("infoBtn").onclick = function () { help.showModal(); };

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jemula802 console</title>
+<!-- Set before the timeline frame loads: it then leaves its tabs to this page's header. -->
+<script>window.jemulaHostsTabs = true;</script>
 <style>
 /* Same palette as the timeline viewer. */
 :root {
@@ -22,6 +24,17 @@ header { display: flex; align-items: center; gap: 12px; padding: 12px 16px;
   background: var(--panel); flex: none; }
 header h1 { font-size: 15px; margin: 0; font-weight: 700; }
 header .spacer { flex: 1; }
+/* The timeline's views: Packets, and a tab for each plot the algorithms draw.
+   They run the full height of the header, underlined when picked. */
+#viewTabs { display: flex; align-self: stretch; margin: -12px 0 -12px 8px; min-width: 0;
+  overflow-x: auto; scrollbar-width: none; }
+#viewTabs::-webkit-scrollbar { display: none; }
+#viewTabs .tab { background: transparent; border-radius: 0; padding: 0 14px; font-size: 13px;
+  color: var(--muted); border-top: 2px solid transparent; border-bottom: 2px solid transparent;
+  white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; flex: none; }
+#viewTabs .tab:hover { color: var(--ink); filter: none; }
+#viewTabs .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+#viewTabs .tab:focus-visible { outline-offset: -4px; }
 main { flex: 1 1 auto; min-height: 0; display: flex; }
 #setup { width: min(420px, 42vw); padding: 16px; overflow: auto; border-right: 1px solid var(--line); }
 #output { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
@@ -129,6 +142,7 @@ iframe { width: 100%; height: 100%; border: 0; display: block; background: var(-
   <header>
     <h1>Jemula802</h1>
     <span id="state">idle</span>
+    <div id="viewTabs" role="tablist" aria-label="View" hidden></div>
     <span class="spacer"></span>
   </header>
   <main>
@@ -786,6 +800,45 @@ iframe { width: 100%; height: 100%; border: 0; display: block; background: var(-
     setState("failed");
     logEl.textContent = String(e.message || e);
   }
+
+  // The timeline's tabs - Packets and one per plot - are drawn here in the
+  // header. The frame reports them on every snapshot and shows the one picked.
+  var viewTabs = document.getElementById("viewTabs");
+  var drawnTabs = "";
+  window.jemulaTabs = function (labels, shown) {
+    var key = JSON.stringify([labels, shown]);
+    if (key === drawnTabs) return;          // every snapshot reports; redraw only on change
+    drawnTabs = key;
+    var hadFocus = viewTabs.contains(document.activeElement);
+    viewTabs.hidden = labels.length === 0;
+    viewTabs.textContent = "";
+    ["Packets"].concat(labels).forEach(function (label, k) {
+      var tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "tab";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(k - 1 === shown));
+      tab.tabIndex = k - 1 === shown ? 0 : -1;
+      tab.textContent = label;
+      tab.title = label;
+      tab.onclick = function () { selectView(k - 1); };
+      viewTabs.appendChild(tab);
+      if (hadFocus && k - 1 === shown) tab.focus();
+    });
+  };
+  function selectView(i) {
+    try { viewer.contentWindow.jemulaSelectView(i); } catch (notReady) { /* the next load reports again */ }
+  }
+  // Left and right move between the tabs, as in any tab strip.
+  viewTabs.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    var tabs = Array.prototype.slice.call(viewTabs.children);
+    var at = tabs.indexOf(document.activeElement);
+    if (at < 0) return;
+    var next = Math.max(0, Math.min(tabs.length - 1, at + (e.key === "ArrowRight" ? 1 : -1)));
+    e.preventDefault();
+    selectView(next - 1);
+  });
 
   // The timeline owns the theme, for itself and for this page around it: one
   // toggle, in the toolbar it belongs to.
