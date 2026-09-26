@@ -62,6 +62,27 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	private final Map<String, Integer> labelIds = new LinkedHashMap<>();
 	private final List<Integer> channels = new ArrayList<>();
 
+	/**
+	 * Events recorded from the start of a run, and after each tenth of it
+	 * ({@link #startSlice()}). A big run produces millions: keeping every one
+	 * in memory ran the long course scenario out of heap, and writing them all
+	 * made timelines of 140-250 MB (2 GB for the long one) that a browser takes
+	 * seconds and most of a gigabyte to open, or cannot open at all. The start
+	 * in full plus a short slice at every tenth keeps a timeline of about 20 MB
+	 * at most that still lets you look into every part of the run.
+	 */
+	static final int START_EVENTS = 600_000;
+	static final int SLICE_EVENTS = 40_000;
+
+	private final int sliceEvents;
+	/** Events the current part may still record; 0 while skipping. */
+	private int budget;
+	/** The recorded parts of the run as [from, to] in ms; to is -1 while a part is open. */
+	private final List<double[]> parts = new ArrayList<>();
+	private long skipped;
+	/** The latest start time of any event, recorded or not: how far the run got. */
+	private double latestMs;
+
 	private final Column frames = new Column(9);
 	private final Column backoffs = new Column(7);
 	private final Column navs = new Column(5);
@@ -85,7 +106,47 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	}
 
 	public JE802TimelineRecorder(String aScenarioName) {
+		this(aScenarioName, START_EVENTS, SLICE_EVENTS);
+	}
+
+	JE802TimelineRecorder(String aScenarioName, int startEvents, int sliceEvents) {
 		this.scenarioName = aScenarioName == null ? "" : aScenarioName;
+		this.budget = startEvents;
+		this.sliceEvents = sliceEvents;
+	}
+
+	/**
+	 * Called at every tenth of the run: record a short slice from here on, if
+	 * the start of the run has used up its events.
+	 */
+	public synchronized void startSlice() {
+		this.budget = Math.max(this.budget, this.sliceEvents);
+	}
+
+	/** Whether an event starting at {@code tMs} is recorded, keeping track of the recorded parts. */
+	private boolean take(double tMs) {
+		if (tMs > this.latestMs) {
+			this.latestMs = tMs;
+		}
+		double[] last = this.parts.isEmpty() ? null : this.parts.get(this.parts.size() - 1);
+		if (this.budget > 0) {
+			this.budget--;
+			if (last == null || last[1] >= 0) {
+				// A part begins: the start of the run, or a slice after a gap.
+				this.parts.add(new double[] { last == null ? 0.0 : tMs, -1.0 });
+			}
+			return true;
+		}
+		if (last != null && last[1] < 0) {
+			last[1] = tMs; // the part ends where the first event it skips starts
+		}
+		this.skipped++;
+		return false;
+	}
+
+	/** @return how many events were not recorded (see {@link #START_EVENTS}). */
+	public synchronized long skipped() {
+		return this.skipped;
 	}
 
 	@Override
@@ -97,6 +158,9 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	public synchronized int addFrame(JETime aStart, JETime aDur, int aChannel, int aSta, String aLabel,
 			String a2ndLabel, String destLabel, int channel) {
 		this.noteChannel(channel);
+		if (!this.take(aStart.getTimeMs())) {
+			return -1;
+		}
 		// The caller hands us "data 449824" - the type with the sequence number
 		// already pasted on. Stored whole, every frame yields a distinct label and
 		// the dictionary stops being one: 1.58M entries, 19MB of a 63MB file on a
@@ -132,6 +196,9 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	public synchronized void addBackoff(JETime aStart, JETime aDur, int aSta, int anAC, String aWindow, int aCW,
 			JETime aCWTime, int channel) {
 		this.noteChannel(channel);
+		if (!this.take(aStart.getTimeMs())) {
+			return;
+		}
 		this.backoffs.add(aStart.getTimeMs(), aDur.getTimeMs(), this.row(aSta), anAC, aCW,
 				aCWTime == null ? 0.0 : aCWTime.getTimeMs(), channel);
 	}
@@ -139,12 +206,18 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	@Override
 	public synchronized void addNav(JETime aStart, JETime aDur, Integer aSta, Integer anAC, int channel) {
 		this.noteChannel(channel);
+		if (!this.take(aStart.getTimeMs())) {
+			return;
+		}
 		this.navs.add(aStart.getTimeMs(), aDur.getTimeMs(), this.row(aSta), anAC, channel);
 	}
 
 	@Override
 	public synchronized void addText(JETime aTime, Integer aSta, String aText, int channel) {
 		this.noteChannel(channel);
+		if (!this.take(aTime.getTimeMs())) {
+			return;
+		}
 		this.texts.add(aTime.getTimeMs(), this.row(aSta), channel, this.labelId(aText));
 	}
 
@@ -284,6 +357,18 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 		writeColumn(out, "navs", this.navs, maxRowsPerKind);
 		out.write(",\n\"textFields\":[\"t\",\"row\",\"ch\",\"label\"],\n");
 		writeColumn(out, "texts", this.texts, maxRowsPerKind);
+		// Which parts of the run are in this file: the viewer shades the rest.
+		out.write(",\n\"recorded\":[");
+		for (int i = 0; i < this.parts.size(); i++) {
+			double[] part = this.parts.get(i);
+			out.write(i == 0 ? "[" : ",[");
+			writeNumber(out, part[0]);
+			out.write(',');
+			writeNumber(out, part[1] < 0 ? this.latestMs : part[1]);
+			out.write(']');
+		}
+		out.write("],\n\"skipped\":" + this.skipped + ",\n\"lastMs\":");
+		writeNumber(out, this.latestMs);
 		out.write("\n};\n");
 	}
 

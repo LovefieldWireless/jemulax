@@ -139,6 +139,7 @@ dialog span { color: var(--muted); }
     <p><b>Pan</b><br><span>Drag the timeline, scroll the wheel, swipe on a touch screen, use the arrow keys, or the bar below the plot.</span></p>
     <p><b>Zoom</b><br><span>The + and &minus; buttons, the I and O keys, Ctrl+wheel, or pinch on a touch screen.</span></p>
     <p><b>Show and hide</b><br><span>Use the toolbar buttons.</span></p>
+    <p><b>Big runs</b><br><span>The timeline keeps the start of a run and a short slice after every tenth of it; the hatched parts were not recorded. The results files always cover the whole run.</span></p>
     <p style="margin:0"><button id="helpClose">Close</button></p>
   </div>
 </dialog>
@@ -238,6 +239,7 @@ dialog span { color: var(--muted); }
   };
 
   var FW, BW, NW, frames, backoffs, navs, labels, stations, channels;
+  var recorded = null, lastMs = 0;
   var everApplied = false;
   /**
    * Whether the view should follow the newest data, like tailing a log.
@@ -273,6 +275,10 @@ dialog span { color: var(--muted); }
     labels   = d.labels || [];
     stations = d.stations || [];
     channels = (d.channels || []).slice().sort(function (a, b) { return a - b; });
+    // A big run records its start and a slice after every tenth of it; these
+    // say which parts are in the file, so the rest can be shown as not recorded.
+    recorded = d.skipped > 0 ? (d.recorded || []) : null;
+    lastMs = d.lastMs || 0;
     computeSpan();
     // "Hidden" and "none exist" must not look the same - the same honesty the
     // desktop window's NAV button has.
@@ -319,8 +325,47 @@ dialog span { color: var(--muted); }
         if (t < min) min = t;
       }
     });
-    span.max = max || 1;
+    // The run went on past its last recorded event when a big run was cut:
+    // the scrollbar still reaches the end, where the recorded slices are.
+    span.max = Math.max(max, lastMs) || 1;
     span.min = isFinite(min) ? min : 0;
+  }
+
+  /**
+   * Hatches the parts of a big run that were not recorded, so that a gap
+   * reads as "not recorded" rather than as a medium that fell silent. Drawn
+   * under the shapes: a frame that started in a recorded part stays whole.
+   */
+  function drawGaps(w, h) {
+    if (!recorded) return;
+    var gaps = [], from = 0;
+    recorded.forEach(function (part) {
+      if (part[0] > from) gaps.push([from, part[0]]);
+      from = Math.max(from, part[1]);
+    });
+    if (lastMs > from) gaps.push([from, lastMs]);
+    ctx.save();
+    gaps.forEach(function (gap) {
+      var x0 = Math.max(GUTTER, timeToX(gap[0])), x1 = Math.min(w, timeToX(gap[1]));
+      if (x1 <= x0) return;
+      ctx.beginPath();
+      ctx.rect(x0, TOP - 18, x1 - x0, h - TOP + 18);
+      ctx.clip();
+      ctx.strokeStyle = css("--grid");
+      ctx.lineWidth = 1;
+      for (var x = x0 - h; x < x1; x += 14) {
+        ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + h, 0); ctx.stroke();
+      }
+      if (x1 - x0 > 110) {
+        ctx.fillStyle = css("--muted");
+        ctx.font = "600 13px " + getComputedStyle(document.body).fontFamily;
+        var text = "not recorded";
+        ctx.fillText(text, (x0 + x1) / 2 - ctx.measureText(text).width / 2, TOP + 8);
+      }
+      ctx.restore();
+      ctx.save();
+    });
+    ctx.restore();
   }
 
   // Opening zoom is derived from how long a frame actually is in THIS
@@ -488,6 +533,8 @@ dialog span { color: var(--muted); }
       ctx.beginPath(); ctx.moveTo(x, TOP - 18); ctx.lineTo(x, h); ctx.stroke();
       ctx.fillText(t.toFixed(axisDecimals) + " ms", x + 6, 22);
     }
+
+    drawGaps(w, h);
 
     // Shapes in the desktop's own order, then all text - see
     // drawFrameLabels() for why the text is a separate pass.
