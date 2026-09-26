@@ -100,7 +100,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   border-bottom: 2px solid transparent; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 #tabs .tab:hover { color: var(--ink); filter: none; }
 #tabs .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
-#app.plotView .packetsOnly { display: none; }
+#app.plotView .packetsOnly, #app:not(.plotView) .plotOnly { display: none; }
 #plots { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; }
 #tabs[hidden], #plots[hidden], #plot[hidden], #scroll[hidden] { display: none; }
 .plotCard { flex: 1 1 auto; min-height: 260px; display: flex; flex-direction: column;
@@ -133,6 +133,7 @@ dialog span { color: var(--muted); }
     <button id="backoffBtn" class="on packetsOnly">Backoff</button>
     <button id="navBtn" class="on packetsOnly">NAV</button>
     <button id="channelBtn" class="packetsOnly">Channel: all</button>
+    <button id="pngBtn" class="plotOnly" title="Save this plot as a PNG image, as it looks now">Save PNG</button>
     <span class="spacer"></span>
     <button id="framesBtn" class="on packetsOnly">Frames: filled</button>
     <button id="themeBtn">Theme: Dark</button>
@@ -158,7 +159,7 @@ dialog span { color: var(--muted); }
     <p><b>Pan</b><br><span>Drag the timeline, scroll the wheel, swipe on a touch screen, use the arrow keys, or the bar below the plot.</span></p>
     <p><b>Zoom</b><br><span>The + and &minus; buttons, the I and O keys, Ctrl+wheel, or pinch on a touch screen.</span></p>
     <p><b>Show and hide</b><br><span>Use the toolbar buttons.</span></p>
-    <p><b>Plots</b><br><span>When the algorithms plot something (ShowPlot="true"), each plot gets a tab of its own at the top, next to Packets.</span></p>
+    <p><b>Plots</b><br><span>When the algorithms plot something (ShowPlot="true"), each plot gets a tab of its own at the top, next to Packets. Save PNG saves the plot as an image, in the theme on screen.</span></p>
     <p><b>Big runs</b><br><span>The timeline of a big run stops after its first 600,000 events, marked where it stops; the rest is not displayed for performance reasons. The results files always cover the whole run.</span></p>
     <p style="margin:0"><button id="helpClose">Close</button></p>
   </div>
@@ -289,6 +290,7 @@ dialog span { color: var(--muted); }
   // - is left exactly where they put it.
   function applyData(d) {
     if (!d) return;
+    scenarioName = (d.scenario || "").split(/[\\/]/).pop().replace(/\.xml$/i, "");
     FW = d.frameFields.length;
     BW = d.backoffFields.length;
     NW = d.navFields.length;
@@ -1020,6 +1022,52 @@ dialog span { color: var(--muted); }
     drawPlot(c, plot);
   }
 
+  // The plot on screen as a PNG, with its title (and any cut-off note) on top,
+  // in the theme on screen - switch to Light first for a report. Drawn afresh
+  // at twice the screen's resolution at least, so it stays sharp in a
+  // document. The browser saves it with its other downloads.
+  var scenarioName = "";
+  document.getElementById("pngBtn").onclick = function () {
+    var plot = plotsData[shown];
+    var onScreen = plotsView.querySelector("canvas");
+    if (!plot || !onScreen || !onScreen.clientWidth) return;
+    var dpr = Math.max(2, window.devicePixelRatio || 1);
+    var c = document.createElement("canvas");
+    drawPlot(c, plot, { w: onScreen.clientWidth, h: onScreen.clientHeight, dpr: dpr });
+    var title = plot.title || ("Plot " + (shown + 1));
+    var note = plotsView.querySelector(".note");
+    var band = Math.round((note ? 52 : 34) * dpr);
+    var out = document.createElement("canvas");
+    out.width = c.width;
+    out.height = c.height + band;
+    var g = out.getContext("2d");
+    var font = getComputedStyle(document.body).fontFamily;
+    g.fillStyle = css("--bg");
+    g.fillRect(0, 0, out.width, out.height);
+    g.textBaseline = "middle";
+    g.fillStyle = css("--ink");
+    g.font = "600 " + Math.round(14 * dpr) + "px " + font;
+    g.fillText(title, Math.round(14 * dpr), Math.round(17 * dpr));
+    if (note) {
+      g.fillStyle = css("--muted");
+      g.font = Math.round(12 * dpr) + "px " + font;
+      g.fillText(note.textContent, Math.round(14 * dpr), Math.round(38 * dpr));
+    }
+    g.drawImage(c, 0, band);
+    var name = [scenarioName, title].filter(Boolean).join(" ")
+      .replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "plot";
+    out.toBlob(function (blob) {
+      if (!blob) return;
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name + ".png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+    }, "image/png");
+  };
+
   function niceTicks(lo, hi, count) {
     if (!isFinite(lo) || !isFinite(hi)) return [];
     if (!(hi > lo)) return [lo];
@@ -1042,8 +1090,10 @@ dialog span { color: var(--muted); }
     return a !== 0 && (a >= 1e5 || a < 1e-3) ? v.toExponential(1) : String(Math.round(v * 1e4) / 1e4);
   }
 
-  function drawPlot(c, plot) {
-    var dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  /** Draws at the canvas's size on screen, or at size {w, h, dpr} for an image. */
+  function drawPlot(c, plot, size) {
+    var dpr = size ? size.dpr : window.devicePixelRatio || 1;
+    var w = size ? size.w : c.clientWidth, h = size ? size.h : c.clientHeight;
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
     var g = c.getContext("2d");
