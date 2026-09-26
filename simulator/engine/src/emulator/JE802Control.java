@@ -235,7 +235,8 @@ public class JE802Control extends JEmula {
 				System.out.println(" " + (this.showGui ? "showGui" : "ShowPlot") + "=\"true\": "
 						+ (Browser.open(viewer.toURI().toString())
 								? "opening the timeline" + (plots ? " and plots" : "") + " in your browser."
-								: "no desktop here to open it on; open the file above."));
+								: Browser.switchedOff() ? "not opened (JEMULA_OPEN_BROWSER); open the file above."
+										: "no desktop here to open it on; open the file above."));
 			}
 		} catch (java.io.IOException e) {
 			this.warning("Timeline export failed: " + e.getMessage());

@@ -6,8 +6,10 @@ dist/
 bin/
 
 # Simulation output: every run writes into results/ (the scenario's
-# Path2Results, and the console's copies of edited scenarios in results/.runs).
+# Path2Results); the console keeps its copies of edited scenarios in
+# console-runs/.
 results/
+console-runs/
 
 # Throwaway scenario copies written by _project/golden_master/run_harness.py
 # and sweep_seeds.py next to the real ones (so their ../DTD still resolves).

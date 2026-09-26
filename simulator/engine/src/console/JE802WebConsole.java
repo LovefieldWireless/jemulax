@@ -96,9 +96,12 @@ public final class JE802WebConsole {
 	 * Every console run writes under this one folder, with the name from the
 	 * form as a subfolder.
 	 *
-	 * <p>It is the project folder's results/ - the same folder natively and in
-	 * the container, which mounts the project folder - so every run appears on
-	 * your machine as it is written, whichever way the console was started.
+	 * <p>That is what makes getting results out a one-time setup rather than a
+	 * per-run chore: mount a folder of yours here once
+	 * ({@code -v "C:\out:/workspace/results"}) and every run from
+	 * then on appears on your machine as it is written. With the folder name
+	 * used directly, each new name would have needed its own mount, decided
+	 * before you knew you wanted it.
 	 */
 	static final String RESULTS_ROOT = "results";
 
@@ -158,6 +161,7 @@ public final class JE802WebConsole {
 		server.createContext("/api/upload", console::handleUpload);
 		server.createContext("/api/results", console::handleResults);
 		server.createContext("/api/resolve", console::handleResolve);
+		server.createContext("/api/open", console::handleOpen);
 		// A small pool rather than the default (which runs every request on
 		// the accepting thread): a browser opens several connections at once
 		// for the page plus its polling, and a single-threaded server makes
@@ -248,20 +252,10 @@ public final class JE802WebConsole {
 	/** Where the console reads scenarios from and whether it can be written to. */
 	private void handlePaths(HttpExchange exchange) throws IOException {
 		Path scenarios = this.baseDir.resolve("scenarios");
-		sendJson(exchange, 200, "{\"scenarios\":" + jsonString(this.shown(scenarios))
-				+ ",\"uploads\":" + jsonString(this.shown(scenarios.resolve("uploaded")))
-				+ ",\"writable\":" + Files.isWritable(scenarios) + "}");
-	}
-
-	/**
-	 * A path as the page shows it: relative to the project folder, with / -
-	 * the same text natively and in the container, where the absolute paths
-	 * (C:\Users\..., /workspace/...) differ and mean nothing on the other side.
-	 */
-	private String shown(Path path) {
-		Path relative = this.baseDir.relativize(path.toAbsolutePath().normalize());
-		String text = relative.toString().replace('\\', '/');
-		return text.isEmpty() ? "." : text;
+		sendJson(exchange, 200, "{\"scenarios\":" + jsonString(scenarios.toString())
+				+ ",\"uploads\":" + jsonString(scenarios.resolve("uploaded").toString())
+				+ ",\"writable\":" + Files.isWritable(scenarios)
+				+ ",\"inContainer\":" + inContainer() + "}");
 	}
 
 	/**
@@ -350,10 +344,13 @@ public final class JE802WebConsole {
 		String problem = folderNameProblem(requested);
 		Path resolved = this.baseDir.resolve(
 				problem == null ? resultsPathFor(requested) : RESULTS_ROOT).normalize();
-		sendJson(exchange, 200, "{\"path\":" + jsonString(this.shown(resolved))
+		sendJson(exchange, 200, "{\"absolute\":" + jsonString(resolved.toString())
 				+ ",\"exists\":" + Files.exists(resolved)
 				+ ",\"writable\":" + Files.isWritable(resolved.getParent() == null ? resolved : this.baseDir)
-				+ ",\"problem\":" + jsonString(problem == null ? "" : problem) + "}");
+				+ ",\"problem\":" + jsonString(problem == null ? "" : problem)
+				+ ",\"canOpen\":" + !inContainer()
+				+ ",\"inContainer\":" + inContainer()
+				+ ",\"hostHint\":" + jsonString(hostHint()) + "}");
 	}
 
 	/** The path a named results folder actually maps to, under RESULTS_ROOT. */
@@ -374,13 +371,69 @@ public final class JE802WebConsole {
 		}
 		String name = requested.trim();
 		if (name.indexOf('/') >= 0 || name.indexOf('\\') >= 0 || name.contains("..")) {
-			return "This is a folder name, not a path - no slashes. Results always go into "
-					+ "results/ in the project folder; the results panel lists and downloads them.";
+			return "This is a folder name, not a path - no slashes. Results always go "
+					+ "next to the simulator; use \u201cOpen file location\u201d or "
+					+ "\u201cSave to folder on this PC\u201d to get at them.";
 		}
 		if (name.length() > 1 && Character.isLetter(name.charAt(0)) && name.charAt(1) == ':') {
 			return "A drive letter cannot be used here - this is a folder name, not a path.";
 		}
 		return null;
+	}
+
+	/**
+	 * Where the results folder shows up outside this process, when that can be
+	 * known. Set {@code JEMULA_HOST_RESULTS} to the host side of a bind mount
+	 * and the console can name a path the user recognises instead of
+	 * {@code /workspace}, which means nothing on their machine.
+	 */
+	private static String hostHint() {
+		String configured = System.getenv("JEMULA_HOST_RESULTS");
+		return configured == null ? "" : configured;
+	}
+
+	/**
+	 * Opens the results folder in the operating system's own file manager.
+	 *
+	 * <p>Only possible when the console runs directly on the machine the user
+	 * is sitting at. From inside a container there is no host desktop to open
+	 * - the request is refused with the reason rather than failing quietly,
+	 * and the browser offers the save-to-folder route instead.
+	 */
+	private void handleOpen(HttpExchange exchange) throws IOException {
+		if (inContainer()) {
+			sendJson(exchange, 409, "{\"error\":" + jsonString(
+					"This console is running inside a container, which has no desktop to open a "
+					+ "window on. Use \u201cSave to folder on this PC\u201d to copy the results "
+					+ "somewhere you can browse, or start the container with a folder of yours "
+					+ "mounted.") + "}");
+			return;
+		}
+		String requested = query(exchange).getOrDefault("path", "");
+		Path dir = this.baseDir.resolve(requested).normalize();
+		if (!dir.startsWith(this.baseDir) || !Files.isDirectory(dir)) {
+			sendJson(exchange, 404, "{\"error\":\"that folder does not exist yet\"}");
+			return;
+		}
+		try {
+			String os = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT);
+			List<String> command = new ArrayList<>();
+			if (os.contains("win")) {
+				// explorer.exe exits 1 even when it worked, so its exit code is
+				// deliberately not checked below.
+				command.add("explorer.exe");
+			} else if (os.contains("mac")) {
+				command.add("open");
+			} else {
+				command.add("xdg-open");
+			}
+			command.add(dir.toString());
+			new ProcessBuilder(command).start();
+			sendJson(exchange, 200, "{\"opened\":" + jsonString(dir.toString()) + "}");
+		} catch (IOException e) {
+			sendJson(exchange, 500, "{\"error\":" + jsonString(
+					"could not open a file manager (" + e.getMessage() + ")") + "}");
+		}
 	}
 
 	/** Lists a finished run's output files so they can be seen and downloaded. */
@@ -395,7 +448,10 @@ public final class JE802WebConsole {
 			sendJson(exchange, 404, "{\"error\":\"results folder is missing\"}");
 			return;
 		}
-		StringBuilder json = new StringBuilder("{\"path\":" + jsonString(this.shown(dir))
+		StringBuilder json = new StringBuilder("{\"path\":" + jsonString(dir.toString())
+				+ ",\"canOpen\":" + !inContainer()
+				+ ",\"inContainer\":" + inContainer()
+				+ ",\"hostHint\":" + jsonString(hostHint())
 				+ ",\"files\":[");
 		try (Stream<Path> list = Files.list(dir)) {
 			List<Path> files = list.filter(Files::isRegularFile).sorted().collect(Collectors.toList());
@@ -512,6 +568,10 @@ public final class JE802WebConsole {
 				String[] setting = SETTINGS[i];
 				Element element = firstElement(doc, setting[0]);
 				String value = element == null ? "" : element.getAttribute(setting[1]);
+				// The file says results/<name>; the form takes just the name.
+				if ("Path2Results".equals(setting[1]) && value.startsWith(RESULTS_ROOT + "/")) {
+					value = value.substring(RESULTS_ROOT.length() + 1);
+				}
 				json.append(i == 0 ? "" : ",")
 						.append("{\"element\":").append(jsonString(setting[0]))
 						.append(",\"name\":").append(jsonString(setting[1]))
@@ -659,7 +719,7 @@ public final class JE802WebConsole {
 	 * Writes the chosen scenario with the console's edits applied, leaving the
 	 * original untouched.
 	 *
-	 * <p>The copy goes two levels deep under {@code results/.runs/} because a
+	 * <p>The copy goes two levels deep under {@code console-runs/} because a
 	 * scenario's DOCTYPE points at {@code ../Jemula802XmlScenarioFileConstraints.dtd}
 	 * - a relative reference that has to keep resolving, or the run aborts on
 	 * validation. The DTD is copied to the parent for exactly that reason.
@@ -690,7 +750,7 @@ public final class JE802WebConsole {
 			}
 		}
 
-		Path runDir = this.baseDir.resolve(RESULTS_ROOT).resolve(".runs").resolve("run-" + runId);
+		Path runDir = this.baseDir.resolve("console-runs").resolve("run-" + runId);
 		Files.createDirectories(runDir);
 		Path dtdSource = source.getParent().resolve("../Jemula802XmlScenarioFileConstraints.dtd").normalize();
 		if (Files.isRegularFile(dtdSource)) {
@@ -715,9 +775,9 @@ public final class JE802WebConsole {
 
 	/**
 	 * Compiles the project's algorithms/ before a run, so an algorithm just
-	 * edited there is the one that runs - natively and in the container alike,
-	 * with no build step in between. The classes go in front of the engine's
-	 * own on the run's classpath, so they replace the ones it was built with.
+	 * edited there is the one that runs, with no build step in between. The
+	 * classes go in front of the engine's own on the run's classpath, so they
+	 * replace the ones it was built with.
 	 *
 	 * @return the folder of compiled classes; null when there is nothing to
 	 *         compile or no compiler (a JRE), so the built algorithms run; or

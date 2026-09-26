@@ -41,13 +41,18 @@ public final class Browser {
 		if (Files.exists(Paths.get("/.dockerenv")) || Boolean.getBoolean("java.awt.headless")) {
 			return false;
 		}
-		String setting = System.getenv("JEMULA_OPEN_BROWSER");
-		if (setting != null && setting.trim().toLowerCase(Locale.ROOT).matches("0|false|no|off")) {
+		if (switchedOff()) {
 			return false;
 		}
 		String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
 		return os.contains("win") || os.contains("mac") || !blank(System.getenv("DISPLAY"))
 				|| !blank(System.getenv("WAYLAND_DISPLAY"));
+	}
+
+	/** Whether opening is switched off with JEMULA_OPEN_BROWSER (0, false, no or off), e.g. for batches. */
+	public static boolean switchedOff() {
+		String setting = System.getenv("JEMULA_OPEN_BROWSER");
+		return setting != null && setting.trim().toLowerCase(Locale.ROOT).matches("0|false|no|off");
 	}
 
 	private static boolean blank(String s) {

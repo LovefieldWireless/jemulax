@@ -1,8 +1,8 @@
 #!/bin/sh
 # Starts the Jemula802 console in Docker and opens http://localhost:8080/: the
-# same page as start.sh, working in this same folder (scenarios, algorithms,
-# results). Needs Docker, running. "./start-docker.sh rebuild" rebuilds the
-# image after the simulator itself changed; stop it with: docker rm -f jemula
+# same console as jemula.sh. Needs Docker, running.
+# "./jemula-docker.sh rebuild" rebuilds the image after the simulator changed;
+# stop it with: docker rm -f jemula
 set -eu
 cd "$(dirname "$0")"
 docker info >/dev/null 2>&1 || { echo "Docker is not running. Start it and try again." >&2; exit 1; }
@@ -12,7 +12,7 @@ if ! docker image inspect jemula-dev >/dev/null 2>&1; then
   docker build -t jemula-dev .
 fi
 docker rm -f jemula >/dev/null 2>&1 || true
-docker run -d --rm --name jemula -p 127.0.0.1:8080:8080 -v "$(pwd):/workspace" jemula-dev >/dev/null
+docker run -d --rm --name jemula -p 127.0.0.1:8080:8080 jemula-dev >/dev/null
 printf "Waiting for the console "
 for _ in $(seq 1 60); do
   if curl -fsS -o /dev/null http://localhost:8080/ 2>/dev/null; then

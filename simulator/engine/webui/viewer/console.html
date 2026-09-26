@@ -154,12 +154,15 @@ iframe { width: 100%; height: 100%; border: 0; display: block; background: var(-
         <div id="progressText" class="hint"></div>
       </div>
       <p class="hint">Your changes run against a copy. The scenario file you picked is never modified.
-        Results go into results/ in the project folder.</p>
+        Browse chooses a folder on the machine running the simulation; to get results onto
+        this computer, use the results panel once the run finishes.</p>
 
       <div id="results" hidden>
         <h2>Results</h2>
         <div id="resultsPath" class="path"></div>
         <div id="resultsActions">
+          <button id="saveToFolder" class="primary" hidden>Save to folder on this PC…</button>
+          <button id="openResults" hidden>Open file location</button>
           <button id="downloadAll">Download all (.zip)</button>
         </div>
         <div id="saveStatus" class="hint"></div>
@@ -331,30 +334,106 @@ iframe { width: 100%; height: 100%; border: 0; display: block; background: var(-
   }
 
   /**
-   * The results folder is a name, not a path, and the line under it says
-   * where the run writes: results/<name>/ in the project folder - the same
-   * text natively and in the container.
+   * The results folder is a name, not a path - plus a way to actually find it.
+   *
+   * <p>It used to be free text with a folder browser bolted on. Both were
+   * wrong: the browser dialog listed folders inside the container, which is
+   * not where the user lives, and free text let a Windows path through that
+   * silently created a folder literally named "C:\Users\...". A name cannot
+   * go wrong, and "where did it go" is answered by the two buttons instead.
    */
   function decorateResultsField(input) {
+    var row = document.createElement("div");
+    row.id = "pathRow";
+    input.parentNode.insertBefore(row, input);
+    row.appendChild(input);
+
+    var openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.id = "openLocation";
+    openBtn.textContent = "Open file location";
+    openBtn.addEventListener("click", function () {
+      if (openBtn.dataset.mode === "copy") {
+        var path = openBtn.dataset.hostPath || "";
+        navigator.clipboard.writeText(path).then(function () {
+          hint.textContent = "Copied " + path;
+        }, function () {
+          hint.textContent = path;   // clipboard refused; show it to copy by hand
+        });
+        return;
+      }
+      openLocation(input.value);
+    });
+    row.appendChild(openBtn);
+
     var resolved = document.createElement("div");
     resolved.id = "resultsResolved";
     resolved.className = "path";
-    input.parentNode.insertBefore(resolved, input.nextSibling);
+    row.parentNode.insertBefore(resolved, row.nextSibling);
     var warning = document.createElement("div");
     warning.id = "resultsWarning";
     warning.hidden = true;
     resolved.parentNode.insertBefore(warning, resolved.nextSibling);
+    var where = document.createElement("div");
+    where.id = "whereNote";
+    where.hidden = true;
+    warning.parentNode.insertBefore(where, warning.nextSibling);
 
     function refreshResolved() {
       api("/api/resolve?path=" + encodeURIComponent(input.value)).then(function (r) {
-        resolved.textContent = "Writes to: " + r.path + "/";
+        resolved.textContent = "Writes to: " + r.absolute;
         warning.textContent = r.problem || "";
         warning.hidden = !r.problem;
+        // Disabled rather than left to fail on click: inside a container there
+        // is no desktop to open a window on, and a button that always errors
+        // teaches people to distrust the ones that work.
+        // Three states, because the button can do three different amounts of
+        // good. Running natively it opens the file manager. In a container
+        // with the host folder known, it cannot open anything - but it can
+        // hand over the path to paste into Explorer, which is most of the
+        // value. With neither, it stays disabled rather than pretending.
+        openBtn.disabled = !!r.problem || (!r.canOpen && !r.hostHint);
+        if (r.canOpen) {
+          openBtn.textContent = "Open file location";
+          openBtn.title = "Show this folder in your file manager";
+          openBtn.dataset.mode = "open";
+        } else if (r.hostHint) {
+          openBtn.textContent = "Copy path";
+          openBtn.title = "Copy the Windows path so you can paste it into Explorer";
+          openBtn.dataset.mode = "copy";
+          openBtn.dataset.hostPath = joinHostPath(r.hostHint, input.value);
+        } else {
+          openBtn.textContent = "Open file location";
+          openBtn.title = "Not available from a container - see below";
+          openBtn.dataset.mode = "none";
+        }
+        // "/workspace" means nothing on the user's own machine, so say what it
+        // is rather than printing it and hoping.
+        if (r.inContainer) {
+          where.innerHTML = r.hostHint
+            ? "On this computer that folder is <code>"
+              + escapeHtml(joinHostPath(r.hostHint, input.value))
+              + "</code> - the files appear there as the run writes them."
+            : "That path is <b>inside the container</b>. To get the files onto this "
+              + "computer: <b>Save to folder on this PC</b> or <b>Download all</b> after a "
+              + "run, or mount a folder of yours once and every run lands there "
+              + "automatically:<br><code>docker run -p 8080:8080 "
+              + "-v \"C:\\your\\folder:/workspace/results\" jemula-dev</code>";
+          where.hidden = false;
+        } else {
+          where.hidden = true;
+        }
       }).catch(function () { resolved.textContent = ""; });
     }
     input.addEventListener("input", debounce(refreshResolved, 300));
     refreshResolved();
     return refreshResolved;
+  }
+
+  /** Host root + folder name, in the host's own separator style. */
+  function joinHostPath(root, name) {
+    var sep = root.indexOf("\\") >= 0 ? "\\" : "/";
+    return root.replace(/[\\/]+$/, "") + sep + (name || "");
   }
 
   function escapeHtml(text) {
@@ -369,6 +448,19 @@ iframe { width: 100%; height: 100%; border: 0; display: block; background: var(-
       clearTimeout(timer);
       timer = setTimeout(fn, ms);
     };
+  }
+
+  /**
+   * Opens the folder in the operating system's own file manager - Explorer,
+   * Finder, whatever the desktop uses - which is the thing people mean by
+   * "open file location". Only the machine actually running the console has a
+   * desktop to open it on; in a container the server says so and the message
+   * points at the route that does work.
+   */
+  function openLocation(name) {
+    api("/api/open?path=" + encodeURIComponent(name))
+      .then(function () { hint.textContent = "Opened in your file manager."; })
+      .catch(function (e) { hint.textContent = ""; showError(e); });
   }
 
   function textField(s) {
@@ -568,7 +660,7 @@ iframe { width: 100%; height: 100%; border: 0; display: block; background: var(-
     api("/api/results?id=" + encodeURIComponent(currentRun)).then(function (data) {
       var box = document.getElementById("results");
       var list = document.getElementById("resultsList");
-      document.getElementById("resultsPath").textContent = "Written to: " + data.path + "/";
+      document.getElementById("resultsPath").textContent = "Written to: " + data.path;
       list.textContent = "";
       data.files.forEach(function (file) {
         var li = document.createElement("li");
@@ -599,8 +691,84 @@ iframe { width: 100%; height: 100%; border: 0; display: block; background: var(-
       document.getElementById("downloadAll").onclick = function () {
         window.location.href = "/runs/" + currentRun + "/all.zip";
       };
+      var openHere = document.getElementById("openResults");
+      // Only offered where it can work: a container has no desktop to open a
+      // window on, and a button that always fails is worse than no button.
+      openHere.hidden = !data.canOpen;
+      openHere.onclick = function () {
+        api("/api/open?path=" + encodeURIComponent(data.path)).then(function () {
+          document.getElementById("saveStatus").textContent = "Opened in your file manager.";
+        }).catch(showError);
+      };
+      wireSaveToFolder(data.files);
       box.hidden = false;
     }).catch(function () { /* a run with no results simply shows no panel */ });
+  }
+
+  /**
+   * Writes the run's results straight into a real folder on the user's own
+   * machine, through the browser's native folder chooser.
+   *
+   * <p>This is the one place a native dialog genuinely fits. The picker next
+   * to the results *field* has to choose a folder on the machine doing the
+   * writing - the container - and no browser API can name a folder there. The
+   * File System Access API chooses a folder on *this* computer and hands back
+   * a writable handle, which is exactly right for getting output out: no zip
+   * to unpack, no volume mount decided in advance, and the files land where
+   * you point.
+   *
+   * <p>Chromium-only, and only in a secure context (localhost qualifies).
+   * Everywhere else the button stays hidden and the .zip download - which
+   * opens the browser's own save dialog - remains the way out.
+   */
+  function wireSaveToFolder(files) {
+    var button = document.getElementById("saveToFolder");
+    var status = document.getElementById("saveStatus");
+    if (typeof window.showDirectoryPicker !== "function") {
+      button.hidden = true;
+      status.textContent = "";
+      return;
+    }
+    button.hidden = false;
+    status.textContent = "";
+    button.onclick = function () {
+      // Must be called straight from the click: the API refuses a picker that
+      // is not tied to a user gesture, and an await before it loses that.
+      window.showDirectoryPicker({ mode: "readwrite" }).then(function (dir) {
+        status.textContent = "Saving\u2026";
+        button.disabled = true;
+        var written = 0;
+        // Sequential on purpose. Writing forty handles at once is no faster
+        // over localhost and makes a partial failure much harder to report.
+        var chain = Promise.resolve();
+        files.forEach(function (file) {
+          chain = chain.then(function () {
+            return fetch("/runs/" + currentRun + "/" + encodeURIComponent(file.name))
+              .then(function (r) {
+                if (!r.ok) throw new Error(file.name + ": " + r.status);
+                return r.blob();
+              })
+              .then(function (blob) { return dir.getFileHandle(file.name, { create: true })
+                .then(function (handle) { return handle.createWritable(); })
+                .then(function (writable) {
+                  return writable.write(blob).then(function () { return writable.close(); });
+                }); })
+              .then(function () {
+                written++;
+                status.textContent = "Saving\u2026 " + written + " of " + files.length;
+              });
+          });
+        });
+        return chain.then(function () {
+          status.textContent = "Saved " + written + " files to " + dir.name + ".";
+          button.disabled = false;
+        });
+      }).catch(function (e) {
+        button.disabled = false;
+        // Closing the chooser is a normal thing to do, not an error to report.
+        status.textContent = (e && e.name === "AbortError") ? "" : "Could not save: " + (e.message || e);
+      });
+    };
   }
 
   function formatSize(bytes) {

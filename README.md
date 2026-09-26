@@ -25,37 +25,39 @@ watch its log, its timeline and the algorithms' plots as it runs. From the
 project folder, either:
 
 ```bash
-start            # Windows, with a JDK (17 or newer) installed   (./start.sh on macOS/Linux)
-start-docker     # Windows, with Docker Desktop instead of a JDK  (./start-docker.sh)
+jemula           # with a JDK (17 or newer) installed     (./jemula.sh on macOS/Linux)
+jemula-docker    # with Docker Desktop instead of a JDK   (./jemula-docker.sh)
 ```
 
-Both open the same page, at the same address, working in the same folders:
-scenarios from `scenarios/`, algorithms from `algorithms/`, results into
-`results/`. Docker mounts this folder, so its results land here too. When you
-press Run, the console compiles `algorithms/` first, so an algorithm you just
-edited is the one that runs; a compile error shows in the run's log. Only this
-machine can reach the console; to share it on your network, set
-`JEMULA_CONSOLE_HOST=0.0.0.0` (natively), or publish Docker's port with
-`-p 8080:8080`. `start-docker rebuild` rebuilds the image after the simulator
-itself changed.
+Both open the same console. Natively it works in this folder: scenarios from
+`scenarios/`, results into `results/`. In Docker it works in the image's own
+copy, and the results panel's "Save to folder on this PC" and "Download all"
+bring the files out. When you press Run, the console compiles `algorithms/`
+first, so an algorithm you just edited is the one that runs; a compile error
+shows in the run's log. Only this machine can reach the console; to share it
+on your network, set `JEMULA_CONSOLE_HOST=0.0.0.0` (natively), or publish
+Docker's port with `-p 8080:8080`. `jemula-docker rebuild` rebuilds the image
+after the simulator changed.
 
 Each run writes, into `results/<name>/` (the scenario's `Path2Results`),
 `.csv` (data), `.m` (the same data as a MATLAB/Octave matrix), for scenarios
 with mobility `.kml` for Google Earth, and `timeline.html`, the timeline and
 plots as the console shows them.
 
-Without the console, from the project folder:
+**From the command line** - for scripts, batches and the notebooks - runs
+need no console, from the project folder:
 
 ```bash
-./gradlew test       # every test in both modules
 ./gradlew run --args="scenarios/examples/Jemula802GettingStarted.xml"
-./gradlew console    # what start does
+java -cp "simulator/engine/build/install/engine/lib/*" emulator.JE802Starter scenarios/examples/tcp.xml
+./gradlew installDist   # builds what that java command uses
+./gradlew test          # every test in both modules
 ```
 
 A scenario with `showGui="true"` (or an algorithm with `ShowPlot="true"`)
 run like this opens its `timeline.html` in your browser when it is done;
-there is no Java window, and the command ends on its own.
-`JEMULA_OPEN_BROWSER=0` switches the opening off.
+there is no Java window, and the command ends on its own. For batches, set
+`JEMULA_OPEN_BROWSER=0` so nothing opens.
 
 See the [`Dockerfile`](Dockerfile) for what the image does and doesn't include
 (notably no Google Earth Pro - see the comments there for why and what to use
@@ -137,7 +139,7 @@ moment.
 
 **3. The timeline page** (visual):
 
-Run a scenario in the console (`start`), or open any run's
+Run a scenario in the console (`jemula`), or open any run's
 `timeline.html`. The page is the part of this project a student actually
 looks at, and the part neither layer above can see: the harness compares
 numbers, and unit tests do not look at a screen. Every visual defect found so
