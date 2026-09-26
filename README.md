@@ -1,59 +1,65 @@
 # Jemula (modernization base)
 
-This directory holds the Jemula 802.11 discrete-event simulator — `jemula`
-(the DES kernel) and `jemula802` (the 802.11 PHY/MAC/algorithm engine) —
-being modernized as one Gradle multi-module project.
+This directory holds the Jemula 802.11 discrete-event simulator, as one
+Gradle project. What you work with is at the top; the simulator's code is in
+its own block:
+
+```
+scenarios/     the scenario files (XML) you run and edit, their DTD, and mobility traces
+algorithms/    the MAC algorithms you write (layer2_802Algorithms/*.java)
+results/       what runs write: one folder per scenario (not in git)
+simulator/     the code - kernel/ (the DES scheduler, statistics) and engine/
+               (the 802.11 PHY/MAC, stations, the browser console and timeline)
+```
 
 **Start here:** [`_project/GUIDE.md`](_project/GUIDE.md) (the rules this
 project follows — read once, doesn't change) and
 [`_project/PLAN.md`](_project/PLAN.md) (the living plan — what's done, what's
 next, always reflects current status).
 
-## Quick start
+## Start
+
+Everything starts from the console, a page in your browser at
+<http://localhost:8080/>: pick a scenario, change its settings, press Run, and
+watch its log, its timeline and the algorithms' plots as it runs. From the
+project folder, either:
 
 ```bash
-./gradlew test                  # run every test in both modules
-./gradlew :engine:installDist   # build a ready-to-run distribution
-./gradlew :engine:run --args="scenarios/examples/Jemula802GettingStarted.xml"
-./gradlew :engine:console       # the browser console on http://localhost:8080/
+start            # Windows, with a JDK (17 or newer) installed   (./start.sh on macOS/Linux)
+start-docker     # Windows, with Docker Desktop instead of a JDK  (./start-docker.sh)
 ```
 
-Results land in `jemula802/results_<Path2Results>/` — the `Path2Results`
-attribute of the scenario's `<JE802StatEval>` element, resolved relative to
-the `jemula802/` module directory (not your shell's working directory).
-Each run writes `.csv` (data), `.m` (the same data as a MATLAB/Octave
-matrix) and, for scenarios with mobility, `.kml` for Google Earth.
+Both open the same page, at the same address, working in the same folders:
+scenarios from `scenarios/`, algorithms from `algorithms/`, results into
+`results/`. Docker mounts this folder, so its results land here too. When you
+press Run, the console compiles `algorithms/` first, so an algorithm you just
+edited is the one that runs; a compile error shows in the run's log. Only this
+machine can reach the console; to share it on your network, set
+`JEMULA_CONSOLE_HOST=0.0.0.0` (natively), or publish Docker's port with
+`-p 8080:8080`. `start-docker rebuild` rebuilds the image after the simulator
+itself changed.
 
-> **The browser console, natively and in Docker.** `./gradlew :engine:console`
-> here, or `docker run -p 127.0.0.1:8080:8080 jemula-dev` (below), serve the same page
-> at <http://localhost:8080/>: pick a scenario, change its settings, run it,
-> and watch its timeline and log. Natively it opens in your browser by
-> itself. Either way only this machine can reach it; to share it on your
-> network, set `JEMULA_CONSOLE_HOST=0.0.0.0` natively, or publish with
-> `-p 8080:8080`.
->
-> **The timeline of a run from the command line or a notebook.** Every run
-> writes `timeline.html` next to its results. A scenario with
-> `showGui="true"`, such as `HelloWorld_TwoStations.xml`, opens it in your
-> browser when the run is done; there is no Java window, and the command ends
-> on its own. `JEMULA_OPEN_BROWSER=0` switches the opening off.
+Each run writes, into `results/<name>/` (the scenario's `Path2Results`),
+`.csv` (data), `.m` (the same data as a MATLAB/Octave matrix), for scenarios
+with mobility `.kml` for Google Earth, and `timeline.html`, the timeline and
+plots as the console shows them.
 
-Or with Docker (no JDK/Gradle install needed at all):
+Without the console, from the project folder:
 
 ```bash
-docker build -t jemula-dev .
-docker run -p 127.0.0.1:8080:8080 jemula-dev    # the console on http://localhost:8080/
+./gradlew test       # every test in both modules
+./gradlew run --args="scenarios/examples/Jemula802GettingStarted.xml"
+./gradlew console    # what start does
 ```
 
-**Status: written but not yet verified end-to-end** — see
-`_project/PLAN.md`'s Phase 4 section. If `docker build`/`docker run` fails
-for you, it's most likely a local Docker Desktop setup issue (this has been
-hit before), not a problem with the `Dockerfile` itself; the Gradle path
-above always works without Docker.
+A scenario with `showGui="true"` (or an algorithm with `ShowPlot="true"`)
+run like this opens its `timeline.html` in your browser when it is done;
+there is no Java window, and the command ends on its own.
+`JEMULA_OPEN_BROWSER=0` switches the opening off.
 
-See the [`Dockerfile`](Dockerfile) for what it does and doesn't include
-(notably: no live GUI, no Google Earth Pro — see the comments there for why
-and what to use instead).
+See the [`Dockerfile`](Dockerfile) for what the image does and doesn't include
+(notably no Google Earth Pro - see the comments there for why and what to use
+instead).
 
 ## Verifying nothing broke
 
@@ -131,7 +137,7 @@ moment.
 
 **3. The timeline page** (visual):
 
-Run a scenario in the console (`./gradlew :engine:console`), or open any run's
+Run a scenario in the console (`start`), or open any run's
 `timeline.html`. The page is the part of this project a student actually
 looks at, and the part neither layer above can see: the harness compares
 numbers, and unit tests do not look at a screen. Every visual defect found so
@@ -139,7 +145,7 @@ far was found by a person looking at it. An algorithm's plots
 (`ShowPlot="true"`) are on the same page, behind its Plots button.
 
 ⚠️ **Don't run a Gradle build while a verify is in flight.** The harness
-executes each scenario against `jemula802/build/install/engine/lib`, so a
+executes each scenario against `simulator/engine/build/install/engine/lib`, so a
 concurrent rebuild swaps the jar mid-run and the earlier scenarios end up
 compared against different bytecode than the later ones.
 
@@ -159,15 +165,14 @@ session and spent hours fighting the next one for the same files.
 
 ## Adding a scenario
 
-Scenarios live in `jemula802/scenarios/` and are picked up by the harness
+Scenarios live in `scenarios/` and are picked up by the harness
 automatically (it globs `scenarios/**/*.xml`), so adding one has two steps.
 
 **1. Write it.** Copy an existing scenario, or clone one with a different
 station count:
 
 ```bash
-cd jemula802/resources
-python generate_scenario.py --stations 8
+python simulator/engine/resources/generate_scenario.py --stations 8
 ```
 
 Scenario XML is validated against `scenarios/Jemula802XmlScenarioFileConstraints.dtd`
@@ -213,8 +218,7 @@ needed just to show the effect is non-zero.
 So sweep seeds instead of trusting one:
 
 ```bash
-cd jemula802/resources
-python sweep_seeds.py ../scenarios/ETH_Course/MobComp_assignment04.xml ../scenarios/ETH_Course/MobComp_assignment04_modified_dot11EDCACWmin.xml --seeds 5
+python simulator/engine/resources/sweep_seeds.py scenarios/ETH_Course/MobComp_assignment04.xml scenarios/ETH_Course/MobComp_assignment04_modified_dot11EDCACWmin.xml --seeds 5
 ```
 
 It prints each seed's result and then says whether the difference is
@@ -347,8 +351,10 @@ If you enable channel switching, treat every number it produces as unverified.
 
 ## Layout
 
-- `jemula/` — DES kernel (its own git history, cloned from Bitbucket).
-- `jemula802/` — 802.11 engine (its own git history, cloned from Bitbucket).
+- `scenarios/`, `algorithms/`, `results/` — what you run, write and get (see the top).
+- `simulator/kernel/` — the DES kernel (originally `jemula`, from Bitbucket).
+- `simulator/engine/` — the 802.11 engine, the console and the timeline page
+  (originally `jemula802`, from Bitbucket).
 - `_project/` — everything about *this* modernization effort: the guide, the
   plan, working notes, and the golden-master harness. Not part of upstream
   Jemula.

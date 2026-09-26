@@ -5,11 +5,14 @@ out/
 dist/
 bin/
 
-# Simulation output. Path2Results folders and the console's own run folder:
-# every run rewrites these, and they are large.
+# Simulation output: every run writes into results/ (the scenario's
+# Path2Results, and the console's copies of edited scenarios in results/.runs).
 results/
-results_*/
-console-runs/
+
+# Throwaway scenario copies written by _project/golden_master/run_harness.py
+# and sweep_seeds.py next to the real ones (so their ../DTD still resolves).
+scenarios/.harness-tmp/
+scenarios/.sweep-seeds-tmp-*/
 
 # Local logs and scratch
 *.log

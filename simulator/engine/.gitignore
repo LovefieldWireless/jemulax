@@ -1,0 +1,8 @@
+bin
+results_*
+Results/
+*~
+.py*
+build/
+dist/
+

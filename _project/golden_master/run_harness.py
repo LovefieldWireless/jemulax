@@ -50,8 +50,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-JEMULA_DIR = REPO_ROOT / "jemula"
-JEMULA802_DIR = REPO_ROOT / "jemula802"
+JEMULA_DIR = REPO_ROOT / "simulator" / "kernel"
+JEMULA802_DIR = REPO_ROOT / "simulator" / "engine"
+# Runs work in the project folder, as the console and the Docker image do:
+# scenarios/ and results/ are there.
+RUN_DIR = REPO_ROOT
 BASELINE_DIR = Path(__file__).resolve().parent / "baseline"
 import os
 import shutil
@@ -85,7 +88,7 @@ def _find_java() -> str:
 
 JAVA_EXE = _find_java()
 
-SCENARIOS_DIR = JEMULA802_DIR / "scenarios"
+SCENARIOS_DIR = REPO_ROOT / "scenarios"
 # Directory holding the throwaway headless-patched copy of whichever
 # scenario is currently running - see run_scenario() for the full rationale.
 # Its *location* is load-bearing in two ways, both verified against the tree:
@@ -245,7 +248,7 @@ def sweep_harness_temp_files() -> None:
     for stale in HARNESS_TMP_DIR.glob("*.xml"):
         stale.unlink(missing_ok=True)
         print(f"[sweep] removed leftover harness temp file: "
-              f"{stale.relative_to(JEMULA802_DIR)}", flush=True)
+              f"{stale.relative_to(RUN_DIR)}", flush=True)
 
 
 def refresh_classpath():
@@ -315,7 +318,7 @@ def run_scenario(scenario_path: Path) -> tuple[bool, str, Path | None]:
     original_text = scenario_path.read_text(encoding="utf-8")
     patched_text = force_headless(original_text)
     results_rel = get_results_path(patched_text)
-    results_dir = JEMULA802_DIR / results_rel if results_rel else None
+    results_dir = RUN_DIR / results_rel if results_rel else None
     HARNESS_TMP_DIR.mkdir(parents=True, exist_ok=True)
     patched_path = HARNESS_TMP_DIR / scenario_path.name
 
@@ -331,10 +334,10 @@ def run_scenario(scenario_path: Path) -> tuple[bool, str, Path | None]:
             rmtree_robust(results_dir)
 
         patched_path.write_text(patched_text, encoding="utf-8")
-        rel_scenario = patched_path.relative_to(JEMULA802_DIR)
+        rel_scenario = patched_path.relative_to(RUN_DIR)
         proc = subprocess.run(
             [JAVA_EXE, "-Xmx1G", "-classpath", CLASSPATH, "emulator.JE802Starter", str(rel_scenario)],
-            cwd=str(JEMULA802_DIR),
+            cwd=str(RUN_DIR),
             capture_output=True, text=True, timeout=900,  # 04_long needs headroom (37 stations, 400s simulated)
         )
         log = proc.stdout + proc.stderr
@@ -565,7 +568,7 @@ def main():
         # sit on one scenario for many minutes and then jump several at once.
         # That is indistinguishable from a hang, and a hung harness is exactly
         # what you go looking for in that log.
-        print(f"[{mode}] {scenario_path.relative_to(JEMULA802_DIR)} ...", end=" ", flush=True)
+        print(f"[{mode}] {scenario_path.relative_to(RUN_DIR)} ...", end=" ", flush=True)
         succeeded, log, results_dir = run_scenario(scenario_path)
 
         if name in EXPECTED_TO_FAIL:
