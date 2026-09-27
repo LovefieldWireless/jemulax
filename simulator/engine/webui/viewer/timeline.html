@@ -158,7 +158,7 @@ dialog span { color: var(--muted); }
   <div class="body">
     <p><b>Pan</b><br><span>Drag the timeline, scroll the wheel, swipe on a touch screen, use the arrow keys, or the bar below the plot.</span></p>
     <p><b>Zoom</b><br><span>The + and &minus; buttons, the I and O keys, Ctrl+wheel, or pinch on a touch screen.</span></p>
-    <p><b>Show and hide</b><br><span>Use the toolbar buttons.</span></p>
+    <p><b>Show and hide</b><br><span>Use the toolbar buttons, or their keys: F for the frames, B for the backoff, N for the NAV, C for the channel.</span></p>
     <p><b>Plots</b><br><span>Throughput and Delay, next to Packets at the top, draw the run's statistics as they are written to its .csv files. Every plot the algorithms draw (ShowPlot="true") gets a tab of its own too. Click a name in a plot's legend to hide or show its line, double-click to show only that line. Save PNG saves the plot as an image, in the theme on screen.</span></p>
     <p><b>Big runs</b><br><span>The timeline of a big run stops after its first 600,000 events, marked where it stops; the rest is not displayed for performance reasons. The results files always cover the whole run.</span></p>
     <p style="margin:0"><button id="helpClose">Close</button></p>
@@ -862,10 +862,20 @@ dialog span { color: var(--muted); }
   document.addEventListener("keydown", function (e) {
     if (e.target.tagName === "INPUT" || document.getElementById("help").open) return;
     var mid = GUTTER + plotWidth() / 2;
-    if (e.key === "i" || e.key === "+" || e.key === "=") zoomAt(1.2, mid);
-    else if (e.key === "o" || e.key === "-") zoomAt(1 / 1.2, mid);
-    else if (e.key === "ArrowLeft")  { stopFollowing(); view.t0 -= 40 / view.pxPerMs; refresh(); }
-    else if (e.key === "ArrowRight") { stopFollowing(); view.t0 += 40 / view.pxPerMs; refresh(); }
+    var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    // F, B, N and C are the old Java window's keys, which the Jemula Guide
+    // teaches: here they press the toolbar button that took each one over.
+    var toggles = { f: "framesBtn", b: "backoffBtn", n: "navBtn", c: "channelBtn" };
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (key === "i" || key === "+" || key === "=") zoomAt(1.2, mid);
+    else if (key === "o" || key === "-") zoomAt(1 / 1.2, mid);
+    else if (key === "ArrowLeft")  { stopFollowing(); view.t0 -= 40 / view.pxPerMs; refresh(); }
+    else if (key === "ArrowRight") { stopFollowing(); view.t0 += 40 / view.pxPerMs; refresh(); }
+    else if (toggles[key] && shown < 0) {
+      var button = document.getElementById(toggles[key]);
+      if (button.disabled) return;
+      button.click();
+    }
     else return;
     e.preventDefault();
   });
