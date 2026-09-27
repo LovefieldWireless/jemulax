@@ -551,8 +551,11 @@ public final class JE802WebConsole {
 		List<String> found = new ArrayList<>();
 		if (Files.isDirectory(scenarios)) {
 			try (Stream<Path> walk = Files.walk(scenarios)) {
+				// Hidden folders are tools' scratch space - the harness and
+				// sweep_seeds copy scenarios into them while they run - not scenarios.
 				found = walk.filter(p -> p.toString().endsWith(".xml"))
 						.map(p -> this.baseDir.relativize(p).toString().replace('\\', '/'))
+						.filter(p -> !p.contains("/."))
 						.sorted()
 						.collect(Collectors.toList());
 			}

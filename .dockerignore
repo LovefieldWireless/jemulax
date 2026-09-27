@@ -2,9 +2,12 @@
 # receives the whole working tree - results of every local run included -
 # most of which the image must not contain anyway.
 
-# Results of local runs, and the console's copies of edited scenarios.
+# Results of local runs, the console's copies of edited scenarios, and the
+# copies the harness and sweep_seeds make while they run.
 results/
 console-runs/
+my-simulations/scenarios/.harness-tmp/
+my-simulations/scenarios/.sweep-seeds-tmp-*/
 
 # Regenerated inside the image by the build step.
 **/build/
