@@ -40,13 +40,13 @@ Usage
 -----
 Spread of one scenario across seeds 1-5::
 
-    python simulator/engine/resources/sweep_seeds.py scenarios/ETH_Course/WNMC_WiFi_Multistation.xml --seeds 5
+    python simulator/engine/resources/sweep_seeds.py my-simulations/scenarios/ETH_Course/WNMC_WiFi_Multistation.xml --seeds 5
 
 Compare two scenarios properly - the thing you actually want::
 
     python simulator/engine/resources/sweep_seeds.py \\
-        scenarios/ETH_Course/WNMC_WiFi_Multistation.xml \\
-        scenarios/ETH_Course/WNMC_WiFi_Multistation_CWMin.xml \\
+        my-simulations/scenarios/ETH_Course/WNMC_WiFi_Multistation.xml \\
+        my-simulations/scenarios/ETH_Course/WNMC_WiFi_Multistation_CWMin.xml \\
         --seeds 5
 
 Reading the output
@@ -72,7 +72,7 @@ import time
 from pathlib import Path
 
 RESOURCES_DIR = Path(__file__).resolve().parent
-# The project folder, where runs work (scenarios/ and results/ are there).
+# The project folder, where runs work (my-simulations/ and results/ are there).
 JEMULA802_DIR = RESOURCES_DIR.parents[2]
 ENGINE_LIB = RESOURCES_DIR.parent / "build" / "install" / "engine" / "lib"
 SCRATCH_RESULTS = "results_sweep_seeds_tmp_" + str(os.getpid())
@@ -126,9 +126,9 @@ def run_one(scenario: Path, seed: int, java: str, cp: str, timeout: int):
     # Two things about where this temp copy goes are load-bearing, and both
     # were learned the hard way here and in _project/golden_master:
     #
-    #   1. Depth. Scenarios live one level down (scenarios/<sub>/x.xml) and
+    #   1. Depth. Scenarios live one level down (my-simulations/scenarios/<sub>/x.xml) and
     #      reference their DTD as "../Jemula802XmlScenarioFileConstraints.dtd".
-    #      Putting the copy in scenarios/<sub>/.tmp/ makes that ".." resolve
+    #      Putting the copy in my-simulations/scenarios/<sub>/.tmp/ makes that ".." resolve
     #      one directory too deep and every run dies with "cannot find the
     #      DTD". The copy has to sit at the same depth as the original, i.e.
     #      as a sibling directory of <sub>.

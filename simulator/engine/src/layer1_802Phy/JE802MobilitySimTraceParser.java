@@ -86,7 +86,7 @@ public class JE802MobilitySimTraceParser extends JEmula implements JE802TracePar
 	 * developer's machine that existed nowhere else, so this fallback never
 	 * actually worked for anyone else (see _project/notes/inventory.md in
 	 * the modernization repo for how this was found). Now points at the
-	 * sample traces in {@code scenarios/traces/}, which every
+	 * sample traces in {@code my-simulations/scenarios/traces/}, which every
 	 * scenario run can already reach (that's the working directory Jemula
 	 * itself runs from).
 	 */
@@ -98,7 +98,7 @@ public class JE802MobilitySimTraceParser extends JEmula implements JE802TracePar
 		private int nextIndex = 0;
 
 		private TraceFiles() {
-			File folder = emulator.JE802Starter.resolveFile("scenarios" + File.separator + "traces");
+			File folder = emulator.JE802Starter.resolveFile("my-simulations" + File.separator + "scenarios" + File.separator + "traces");
 			File[] found = folder.listFiles((dir, name) -> name.endsWith(".txt"));
 			this.listOfFiles = (found != null) ? found : new File[0];
 		}
@@ -106,7 +106,7 @@ public class JE802MobilitySimTraceParser extends JEmula implements JE802TracePar
 		public String getRandomTraceFile() {
 			if (listOfFiles.length == 0) {
 				throw new IllegalStateException(
-						"No mobility trace files found under scenarios/traces/ - cannot supply a fallback trace.");
+						"No mobility trace files found under my-simulations/scenarios/traces/ - cannot supply a fallback trace.");
 			}
 			return listOfFiles[nextIndex++ % listOfFiles.length].getAbsolutePath();
 		}

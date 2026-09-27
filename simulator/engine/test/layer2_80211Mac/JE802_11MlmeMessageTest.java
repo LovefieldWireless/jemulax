@@ -43,7 +43,7 @@ class JE802_11MlmeMessageTest {
 
   @Test
   void says_where_to_put_the_file() {
-    assertTrue(MSG.contains("algorithms/layer2_802Algorithms/MYALG.java"), MSG);
+    assertTrue(MSG.contains("my-simulations/algorithms/layer2_802Algorithms/MYALG.java"), MSG);
   }
 
   @Test

@@ -1,15 +1,16 @@
 # Jemula (modernization base)
 
 This directory holds the Jemula 802.11 discrete-event simulator, as one
-Gradle project. What you work with is at the top; the simulator's code is in
-its own block:
+Gradle project. Everything you edit is in one folder, `my-simulations/`; the
+simulator's code is in its own block:
 
 ```
-scenarios/     the scenario files (XML) you run and edit, their DTD, and mobility traces
-algorithms/    the MAC algorithms you write (layer2_802Algorithms/*.java)
-results/       what runs write: one folder per scenario (not in git)
-simulator/     the code - kernel/ (the DES scheduler, statistics) and engine/
-               (the 802.11 PHY/MAC, stations, the browser console and timeline)
+my-simulations/   what you edit:
+  scenarios/      the scenario files (XML) you run and change, their DTD, and mobility traces
+  algorithms/     the MAC algorithms you write (layer2_802Algorithms/*.java)
+results/          what runs write: one folder per scenario (not in git)
+simulator/        the code - kernel/ (the DES scheduler, statistics) and engine/
+                  (the 802.11 PHY/MAC, stations, the browser console and timeline)
 ```
 
 **Start here:** [`_project/GUIDE.md`](_project/GUIDE.md) (the rules this
@@ -30,9 +31,9 @@ jemula-docker    # with Docker Desktop instead of a JDK   (./jemula-docker.sh)
 ```
 
 Both open the same console. Natively it works in this folder: scenarios from
-`scenarios/`, results into `results/`. In Docker it works in the image's own
+`my-simulations/scenarios/`, results into `results/`. In Docker it works in the image's own
 copy, and the results panel's "Save to folder on this PC" and "Download all"
-bring the files out. When you press Run, the console compiles `algorithms/`
+bring the files out. When you press Run, the console compiles `my-simulations/algorithms/`
 first, so an algorithm you just edited is the one that runs; a compile error
 shows in the run's log. Only this machine can reach the console; to share it
 on your network, set `JEMULA_CONSOLE_HOST=0.0.0.0` (natively), or publish
@@ -48,8 +49,8 @@ plots as the console shows them.
 need no console, from the project folder:
 
 ```bash
-./gradlew run --args="scenarios/examples/Jemula802GettingStarted.xml"
-java -cp "simulator/engine/build/install/engine/lib/*" emulator.JE802Starter scenarios/examples/tcp.xml
+./gradlew run --args="my-simulations/scenarios/examples/Jemula802GettingStarted.xml"
+java -cp "simulator/engine/build/install/engine/lib/*" emulator.JE802Starter my-simulations/scenarios/examples/tcp.xml
 ./gradlew installDist   # builds what that java command uses
 ./gradlew test          # every test in both modules
 ```
@@ -167,8 +168,8 @@ session and spent hours fighting the next one for the same files.
 
 ## Adding a scenario
 
-Scenarios live in `scenarios/` and are picked up by the harness
-automatically (it globs `scenarios/**/*.xml`), so adding one has two steps.
+Scenarios live in `my-simulations/scenarios/` and are picked up by the harness
+automatically (it globs `my-simulations/scenarios/**/*.xml`), so adding one has two steps.
 
 **1. Write it.** Copy an existing scenario, or clone one with a different
 station count:
@@ -177,7 +178,7 @@ station count:
 python simulator/engine/resources/generate_scenario.py --stations 8
 ```
 
-Scenario XML is validated against `scenarios/Jemula802XmlScenarioFileConstraints.dtd`
+Scenario XML is validated against `my-simulations/scenarios/Jemula802XmlScenarioFileConstraints.dtd`
 on every run, and a violation now aborts with the offending line and column.
 Set `showGui="false"` unless you want the timeline opened in your browser when the run is done.
 
@@ -220,7 +221,7 @@ needed just to show the effect is non-zero.
 So sweep seeds instead of trusting one:
 
 ```bash
-python simulator/engine/resources/sweep_seeds.py scenarios/ETH_Course/WNMC_WiFi_Multistation.xml scenarios/ETH_Course/WNMC_WiFi_Multistation_CWMin.xml --seeds 5
+python simulator/engine/resources/sweep_seeds.py my-simulations/scenarios/ETH_Course/WNMC_WiFi_Multistation.xml my-simulations/scenarios/ETH_Course/WNMC_WiFi_Multistation_CWMin.xml --seeds 5
 ```
 
 It prints each seed's result and then says whether the difference is
@@ -353,7 +354,7 @@ If you enable channel switching, treat every number it produces as unverified.
 
 ## Layout
 
-- `scenarios/`, `algorithms/`, `results/` — what you run, write and get (see the top).
+- `my-simulations/` (scenarios, algorithms) and `results/` — what you edit and what runs write (see the top).
 - `simulator/kernel/` — the DES kernel (originally `jemula`, from Bitbucket).
 - `simulator/engine/` — the 802.11 engine, the console and the timeline page
   (originally `jemula802`, from Bitbucket).

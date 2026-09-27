@@ -105,6 +105,10 @@ public final class JE802WebConsole {
 	 */
 	static final String RESULTS_ROOT = "results";
 
+	/** The folder a user edits: the scenarios and the MAC algorithms, under one name. */
+	static final String SCENARIOS_DIR = "my-simulations/scenarios";
+	static final String ALGORITHMS_DIR = "my-simulations/algorithms";
+
 	private final Path baseDir;
 	private final Map<String, Run> runs = new ConcurrentHashMap<>();
 	private final AtomicInteger nextRunId = new AtomicInteger(1);
@@ -251,7 +255,7 @@ public final class JE802WebConsole {
 
 	/** Where the console reads scenarios from and whether it can be written to. */
 	private void handlePaths(HttpExchange exchange) throws IOException {
-		Path scenarios = this.baseDir.resolve("scenarios");
+		Path scenarios = this.baseDir.resolve(SCENARIOS_DIR);
 		sendJson(exchange, 200, "{\"scenarios\":" + jsonString(scenarios.toString())
 				+ ",\"uploads\":" + jsonString(scenarios.resolve("uploaded").toString())
 				+ ",\"writable\":" + Files.isWritable(scenarios)
@@ -268,8 +272,8 @@ public final class JE802WebConsole {
 	 * file to the server is the operation that actually does what "put my
 	 * scenario where the app can see it" means here.
 	 *
-	 * <p>Saved under {@code scenarios/uploaded/}, one level below
-	 * {@code scenarios/}, so each file's {@code ../Jemula802XmlScenarioFileConstraints.dtd}
+	 * <p>Saved under {@code my-simulations/scenarios/uploaded/}, one level below
+	 * {@code my-simulations/scenarios/}, so each file's {@code ../Jemula802XmlScenarioFileConstraints.dtd}
 	 * still resolves - the same constraint the run copies obey.
 	 */
 	private void handleUpload(HttpExchange exchange) throws IOException {
@@ -287,7 +291,7 @@ public final class JE802WebConsole {
 			sendJson(exchange, 400, "{\"error\":\"the file was empty\"}");
 			return;
 		}
-		Path dir = this.baseDir.resolve("scenarios").resolve("uploaded");
+		Path dir = this.baseDir.resolve(SCENARIOS_DIR).resolve("uploaded");
 		try {
 			Files.createDirectories(dir);
 			Path target = dir.resolve(name);
@@ -541,9 +545,9 @@ public final class JE802WebConsole {
 		return emptyTimelineCache;
 	}
 
-	/** Every scenario under scenarios/, so the console never guesses a path. */
+	/** Every scenario under my-simulations/scenarios/, so the console never guesses a path. */
 	private void handleScenarios(HttpExchange exchange) throws IOException {
-		Path scenarios = this.baseDir.resolve("scenarios");
+		Path scenarios = this.baseDir.resolve(SCENARIOS_DIR);
 		List<String> found = new ArrayList<>();
 		if (Files.isDirectory(scenarios)) {
 			try (Stream<Path> walk = Files.walk(scenarios)) {
@@ -782,7 +786,7 @@ public final class JE802WebConsole {
 	private static final Path COMPILE_FAILED = Paths.get("");
 
 	/**
-	 * Compiles the project's algorithms/ before a run, so an algorithm just
+	 * Compiles the project's my-simulations/algorithms/ before a run, so an algorithm just
 	 * edited there is the one that runs, with no build step in between. The
 	 * classes go in front of the engine's own on the run's classpath, so they
 	 * replace the ones it was built with.
@@ -792,7 +796,7 @@ public final class JE802WebConsole {
 	 *         {@link #COMPILE_FAILED}, with the compiler's messages in the log
 	 */
 	private Path compileAlgorithms(Run run) throws IOException {
-		Path sources = this.baseDir.resolve("algorithms");
+		Path sources = this.baseDir.resolve(ALGORITHMS_DIR);
 		List<String> files = new ArrayList<>();
 		if (Files.isDirectory(sources)) {
 			try (Stream<Path> walk = Files.walk(sources)) {
@@ -815,7 +819,7 @@ public final class JE802WebConsole {
 		java.io.ByteArrayOutputStream messages = new java.io.ByteArrayOutputStream();
 		int exit = javac.run(null, messages, messages, args.toArray(new String[0]));
 		if (exit != 0) {
-			run.append("The algorithms in algorithms/ do not compile, so nothing ran:");
+			run.append("The algorithms in " + ALGORITHMS_DIR + "/ do not compile, so nothing ran:");
 			run.append(messages.toString(StandardCharsets.UTF_8).replace(this.baseDir.toString() + java.io.File.separator, ""));
 			return COMPILE_FAILED;
 		}

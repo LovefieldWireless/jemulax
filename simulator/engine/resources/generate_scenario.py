@@ -21,7 +21,7 @@ Usage
 From the project folder:
 
     python simulator/engine/resources/generate_scenario.py --stations 8
-    python simulator/engine/resources/generate_scenario.py --stations 8 --template scenarios/examples/HelloWorld_FourStations.xml -o scenarios/examples/my_scenario.xml
+    python simulator/engine/resources/generate_scenario.py --stations 8 --template my-simulations/scenarios/examples/HelloWorld_FourStations.xml -o my-simulations/scenarios/examples/my_scenario.xml
 
 The template must contain at least one receiving station (the lowest MAC
 address, which every sender targets) and at least one sending station; the
@@ -44,7 +44,7 @@ import re
 import sys
 from pathlib import Path
 
-DEFAULT_TEMPLATE = Path(__file__).resolve().parents[3] / "scenarios" / "examples" / "HelloWorld_FourStations.xml"
+DEFAULT_TEMPLATE = Path(__file__).resolve().parents[3] / "my-simulations" / "scenarios" / "examples" / "HelloWorld_FourStations.xml"
 
 STATION_BLOCK = re.compile(r"[ \t]*<JE802Station\b.*?</JE802Station>\s*", re.DOTALL)
 MAC_ATTR = re.compile(r'(dot11MACAddress=")(\d+)(")')

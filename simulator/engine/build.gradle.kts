@@ -11,9 +11,9 @@ application {
     mainClass.set("emulator.JE802Starter")
 }
 
-// Runs work in the project folder, where scenarios/ and results/ are - the
+// Runs work in the project folder, where my-simulations/ and results/ are - the
 // same place the console and the Docker image run from:
-// ./gradlew run --args="scenarios/examples/HelloWorld_TwoStations.xml"
+// ./gradlew run --args="my-simulations/scenarios/examples/HelloWorld_TwoStations.xml"
 tasks.named<JavaExec>("run") {
     workingDir = rootDir
 }
@@ -34,8 +34,8 @@ tasks.register<JavaExec>("console") {
 sourceSets {
     main {
         // The algorithms are the part students write, so they live at the top
-        // of the project (algorithms/), but they compile with the engine.
-        java.setSrcDirs(listOf("src", "../../algorithms"))
+        // of the project (my-simulations/algorithms/), but they compile with the engine.
+        java.setSrcDirs(listOf("src", "../../my-simulations/algorithms"))
         // The browser timeline viewer ships inside the jar rather than being
         // read from the source tree at runtime: JE802TimelineRecorder copies
         // it out next to each run's results, and that has to work from an

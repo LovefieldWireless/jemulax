@@ -100,7 +100,7 @@
 		<JE802Mobility isMobile="true" xLocation="0"
 			yLocation="0" zLocation="0" offsetTime_ms="00.0"
 			interpolationInterval_ms="100"
-			traceFile="scenarios/traces/trace_PID_0to500m_back_and_forth.txt" />
+			traceFile="my-simulations/scenarios/traces/trace_PID_0to500m_back_and_forth.txt" />
 
 		<JE802SME />
 			<!--not much defined so far -->

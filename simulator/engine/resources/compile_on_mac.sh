@@ -15,7 +15,7 @@ javac -g:none \
   simulator/engine/src/layer1_80211Phy/*.java \
   simulator/engine/src/layer2_802Mac/*.java \
   simulator/engine/src/layer2_80211Mac/*.java \
-  algorithms/layer2_802Algorithms/*.java \
+  my-simulations/algorithms/layer2_802Algorithms/*.java \
   simulator/engine/src/layer3_network/*.java \
   simulator/engine/src/layer5_application/*.java \
   simulator/engine/src/layer4_transport/*.java \

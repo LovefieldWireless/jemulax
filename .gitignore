@@ -13,8 +13,8 @@ console-runs/
 
 # Throwaway scenario copies written by _project/golden_master/run_harness.py
 # and sweep_seeds.py next to the real ones (so their ../DTD still resolves).
-scenarios/.harness-tmp/
-scenarios/.sweep-seeds-tmp-*/
+my-simulations/scenarios/.harness-tmp/
+my-simulations/scenarios/.sweep-seeds-tmp-*/
 
 # Local logs and scratch
 *.log

@@ -398,7 +398,7 @@ public class JE802TCPSender extends JEEventHandler {
 		//      setTimer() restarts the retransmission timer each time.
 		//
 		// So the first firing of a timer corrupted its own event and a second
-		// firing was handed the wreckage. Over scenarios/examples/tcp.xml:
+		// firing was handed the wreckage. Over my-simulations/scenarios/examples/tcp.xml:
 		// 4367 timeout events constructed, all with one element; 694 delivered
 		// with one; exactly one delivered with four, matching a construction
 		// record by identity. On that one the workaround's else branch read
@@ -430,7 +430,7 @@ public class JE802TCPSender extends JEEventHandler {
 				// so every timeout RAISED ssthresh to double the present
 				// window and the sender never backed off at all. Each
 				// slow-start restart began higher than the last, and a
-				// student plotting cwnd from scenarios/examples/tcp.xml saw
+				// student plotting cwnd from my-simulations/scenarios/examples/tcp.xml saw
 				// the inverse of the textbook sawtooth. Avoiding congestion
 				// collapse is the one thing TCP congestion control exists to
 				// demonstrate, which made this the highest-value correctness

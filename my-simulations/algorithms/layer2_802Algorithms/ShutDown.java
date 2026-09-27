@@ -10,7 +10,7 @@ import layer2_80211Mac.JE802_11MacAlgorithm;
  * <p>Used to demonstrate what the medium does when a competitor leaves:
  * the remaining stations should absorb the freed airtime, and how quickly
  * they do is a property of the contention mechanism rather than of the
- * traffic. {@code scenarios/examples/shutdown.xml} is built around it.
+ * traffic. {@code my-simulations/scenarios/examples/shutdown.xml} is built around it.
  */
 public class ShutDown extends JE802_11MacAlgorithm {
 

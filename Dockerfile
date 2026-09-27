@@ -54,8 +54,7 @@ COPY simulator/engine/src simulator/engine/src
 COPY simulator/engine/test simulator/engine/test
 COPY simulator/engine/webui simulator/engine/webui
 COPY simulator/engine/resources simulator/engine/resources
-COPY algorithms/ algorithms/
-COPY scenarios/ scenarios/
+COPY my-simulations/ my-simulations/
 COPY _project/ _project/
 RUN ./gradlew :engine:installDist
 
@@ -77,9 +76,9 @@ EXPOSE 8080 8888
 #
 # Give it a scenario instead to run exactly that one and serve its timeline,
 # which is the scriptable form and the one to use in CI:
-#   docker run -p 8080:8080 jemula-dev scenarios/examples/interference.xml
+#   docker run -p 8080:8080 jemula-dev my-simulations/scenarios/examples/interference.xml
 #
-# Your own scenarios: mount a folder over scenarios/, keeping the .dtd at its
+# Your own scenarios: mount a folder over my-simulations/scenarios/, keeping the .dtd at its
 # top level so each file's ../Jemula802XmlScenarioFileConstraints.dtd still
 # resolves. The console lists whatever it finds there.
 #   docker run -p 8080:8080 -v "$PWD/scenarios:/workspace/scenarios" jemula-dev

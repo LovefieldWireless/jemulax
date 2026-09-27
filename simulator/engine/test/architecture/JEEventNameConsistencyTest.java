@@ -65,7 +65,7 @@ class JEEventNameConsistencyTest {
       Pattern.compile("\\.contains\\(\\s*\"([^\"]+)\"");
 
   /**
-   * The source trees - engine, kernel and the project's algorithms/ - found
+   * The source trees - engine, kernel and the project's my-simulations/algorithms/ - found
    * by walking up from the working directory to the project folder.
    *
    * <p>Fails rather than skips if they are not there. A check that quietly
@@ -78,13 +78,13 @@ class JEEventNameConsistencyTest {
     for (int up = 0; up < 5 && dir != null; up++, dir = dir.getParent()) {
       Path engine = dir.resolve("simulator").resolve("engine").resolve("src");
       Path kernel = dir.resolve("simulator").resolve("kernel").resolve("src");
-      Path algorithms = dir.resolve("algorithms");
+      Path algorithms = dir.resolve("my-simulations").resolve("algorithms");
       if (Files.isDirectory(engine) && Files.isDirectory(kernel) && Files.isDirectory(algorithms)) {
         return List.of(engine, kernel, algorithms);
       }
     }
     throw new IllegalStateException(
-        "Could not locate simulator/engine/src, simulator/kernel/src and algorithms/ from "
+        "Could not locate simulator/engine/src, simulator/kernel/src and my-simulations/algorithms/ from "
             + Path.of("").toAbsolutePath()
             + ". This test reads the source tree; it cannot run without it.");
   }

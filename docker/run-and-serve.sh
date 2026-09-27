@@ -26,7 +26,7 @@ SCENARIO="$1"
 if [ ! -f "$SCENARIO" ]; then
   echo "No such scenario: $SCENARIO" >&2
   echo "Available:" >&2
-  ls scenarios/examples/*.xml >&2
+  ls my-simulations/scenarios/examples/*.xml >&2
   exit 1
 fi
 

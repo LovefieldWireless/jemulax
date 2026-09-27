@@ -153,7 +153,7 @@ public class JE802_11Mlme extends JEEventHandler {
 		return "No MAC algorithm class '" + ALGORITHM_PACKAGE + "." + algorithmName
 				+ "' on the classpath (NameOfAlgorithm=\"" + algorithmName
 				+ "\" in the scenario XML)."
-				+ " Either write it - algorithms/" + ALGORITHM_PACKAGE + "/"
+				+ " Either write it - my-simulations/algorithms/" + ALGORITHM_PACKAGE + "/"
 				+ algorithmName + ".java, extending "
 				+ JE802_11MacAlgorithm.class.getName()
 				+ " with a public (String, JE802_11Mac) constructor - or point"

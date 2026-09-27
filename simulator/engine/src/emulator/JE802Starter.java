@@ -70,7 +70,7 @@ public class JE802Starter {
 	 * traces, the Google Earth models - to the project rather than to the
 	 * working directory. The working directory is not a reliable anchor: the
 	 * course notebooks start java from the folder holding the notebooks, with
-	 * the project one level below it, so a path like {@code scenarios/traces/..}
+	 * the project one level below it, so a path like {@code my-simulations/scenarios/traces/..}
 	 * resolves to nothing. The scenario file, by contrast, is always inside the
 	 * project, so walking up from it arrives.
 	 *
@@ -112,7 +112,7 @@ public class JE802Starter {
 			System.err.println("This is Jemula802. Argument missing. Please provide the XML scenario file.");
 			System.err.println("  usage: java -cp <classpath> emulator.JE802Starter <scenario.xml>");
 			System.err.println("  e.g.:  java -cp build/install/engine/lib/* emulator.JE802Starter "
-					+ "scenarios/examples/HelloWorld_FourStations.xml");
+					+ "my-simulations/scenarios/examples/HelloWorld_FourStations.xml");
 			// Exit non-zero, for the same reason parseDocument() does below on
 			// a missing file: a usage error is a failure, and `return` from
 			// main() exits 0. Anything driving the simulator by exit code - the

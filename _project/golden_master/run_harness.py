@@ -53,7 +53,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 JEMULA_DIR = REPO_ROOT / "simulator" / "kernel"
 JEMULA802_DIR = REPO_ROOT / "simulator" / "engine"
 # Runs work in the project folder, as the console and the Docker image do:
-# scenarios/ and results/ are there.
+# my-simulations/ and results/ are there.
 RUN_DIR = REPO_ROOT
 BASELINE_DIR = Path(__file__).resolve().parent / "baseline"
 import os
@@ -88,14 +88,14 @@ def _find_java() -> str:
 
 JAVA_EXE = _find_java()
 
-SCENARIOS_DIR = REPO_ROOT / "scenarios"
+SCENARIOS_DIR = REPO_ROOT / "my-simulations" / "scenarios"
 # Directory holding the throwaway headless-patched copy of whichever
 # scenario is currently running - see run_scenario() for the full rationale.
 # Its *location* is load-bearing in two ways, both verified against the tree:
-#   1. Real scenarios all live exactly one level down (scenarios/<sub>/x.xml)
+#   1. Real scenarios all live exactly one level down (my-simulations/scenarios/<sub>/x.xml)
 #      and reference their DTD as "../Jemula802XmlScenarioFileConstraints.dtd".
-#      Putting this dir at the same depth (scenarios/.harness-tmp/x.xml) makes
-#      that same relative path still resolve to scenarios/<the DTD>.
+#      Putting this dir at the same depth (my-simulations/scenarios/.harness-tmp/x.xml) makes
+#      that same relative path still resolve to my-simulations/scenarios/<the DTD>.
 #   2. The copy keeps the original *filename*, because Jemula names some of
 #      its own outputs after the scenario file (the results dir gets a
 #      <scenario>.kml and a copy of <scenario>.xml). Renaming the input would
