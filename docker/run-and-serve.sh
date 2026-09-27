@@ -36,10 +36,15 @@ echo "Running $SCENARIO ..."
 # serves the page instead.
 JAVA_OPTS="-Djava.awt.headless=true" /workspace/simulator/engine/build/install/engine/bin/engine "$SCENARIO"
 
-# The results folder is named from the scenario's <JE802StatEval Path2Results>,
-# so it is discovered rather than assumed - picking the most recently written
-# one is what "the run that just finished" means here.
-RESULTS="$(ls -dt results/*/ 2>/dev/null | head -n 1 || true)"
+# The results folder is the scenario's <JE802StatEval Path2Results>, which may
+# be nested (results/WiFi_Multistation/Base); without one, the most recently
+# written folder is the run that just finished.
+RESULTS="$(sed -n 's/.*Path2Results="\([^"]*\)".*/\1/p' "$SCENARIO" | head -n 1)"
+if [ -n "$RESULTS" ]; then
+  RESULTS="${RESULTS%/}/"
+else
+  RESULTS="$(ls -dt results/*/ 2>/dev/null | head -n 1 || true)"
+fi
 if [ -z "$RESULTS" ] || [ ! -f "${RESULTS}timeline.html" ]; then
   echo "The run produced no timeline to serve (looked in ${RESULTS:-<none>})." >&2
   exit 1

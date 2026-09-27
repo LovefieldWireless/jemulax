@@ -188,22 +188,22 @@ public class JE802Control extends JEmula {
 	private boolean showGui;
 
 	/**
-	 * Builds the run's timeline sink: the browser timeline, always. There is
-	 * no Java window any more: a scenario with {@code showGui="true"} gets its
-	 * {@code timeline.html} opened in the browser when the run is done (see
-	 * {@link #exportTimeline()}), the same page the web console shows.
+	 * Builds the run's page, {@code timeline.html}: one screen with the run's
+	 * Throughput and Delay, the plots its algorithms draw, and - when the
+	 * scenario sets {@code showGui="true"} - the packet timeline. There is no
+	 * Java window any more; the page opens in the browser when the run is done
+	 * (see {@link #exportTimeline()}), and it is the page the web console shows.
 	 *
-	 * <p>The recorder is unconditional on purpose. It needs no display, costs
-	 * a few hundred milliseconds at the end of a run, and it is the only way
-	 * to see the timeline of a {@code showGui="false"} scenario at all -
-	 * which is every scenario the golden-master harness runs, and every
-	 * scenario run inside a container.
+	 * <p>So showGui decides whether the packets are recorded: the recorder is
+	 * handed to the stations only then. Without it a run records no frames,
+	 * backoffs or NAVs, which also keeps it faster and its page small.
 	 */
 	protected JE802TimelineSink createGui(Element aRootElement) throws XPathExpressionException {
 		Element je802ControlElement = (Element) aRootElement.getElementsByTagName("JE802Control").item(0);
 		this.showGui = Boolean.valueOf(je802ControlElement.getAttribute("showGui"));
 		this.theTimelineRecorder = new JE802TimelineRecorder(this.theXmlScenario.getBaseURI());
-		return this.theTimelineRecorder;
+		this.theTimelineRecorder.setPackets(this.showGui);
+		return this.showGui ? this.theTimelineRecorder : null;
 	}
 
 	/**
@@ -223,11 +223,14 @@ public class JE802Control extends JEmula {
 		try {
 			java.io.File viewer = this.theTimelineRecorder.writeTo(new java.io.File(this.thePath2Results));
 			long skipped = this.theTimelineRecorder.skipped();
-			System.out.println(" JE802TimelineRecorder: " + this.theTimelineRecorder.size()
-					+ (skipped == 0 ? " timeline events written."
-							: " of " + (this.theTimelineRecorder.size() + skipped) + " timeline events written:"
-									+ " the timeline stops at " + Math.round(this.theTimelineRecorder.cutMs())
-									+ " ms, the rest is not displayed for performance reasons.")
+			System.out.println(" JE802TimelineRecorder: " + (!this.showGui
+					? (plot.JEPlots.algorithms().isEmpty() ? "Throughput and Delay" : "Throughput, Delay and the algorithms' plots")
+							+ " written, no packet timeline (showGui=\"false\")."
+					: this.theTimelineRecorder.size()
+							+ (skipped == 0 ? " timeline events written."
+									: " of " + (this.theTimelineRecorder.size() + skipped) + " timeline events written:"
+											+ " the timeline stops at " + Math.round(this.theTimelineRecorder.cutMs())
+											+ " ms, the rest is not displayed for performance reasons."))
 					+ " Open " + viewer.getPath() + " in a browser.");
 			// The algorithms' plots (ShowPlot="true") are on the same page. The
 			// statistics plots every run has there do not open it by themselves.
@@ -235,7 +238,7 @@ public class JE802Control extends JEmula {
 			if ((this.showGui || plots) && !Boolean.getBoolean("jemula.console")) {
 				System.out.println(" " + (this.showGui ? "showGui" : "ShowPlot") + "=\"true\": "
 						+ (Browser.open(viewer.toURI().toString())
-								? "opening the timeline" + (plots ? " and plots" : "") + " in your browser."
+								? "opening the run's page in your browser."
 								: Browser.switchedOff() ? "not opened (JEMULA_OPEN_BROWSER); open the file above."
 										: "no desktop here to open it on; open the file above."));
 			}

@@ -55,10 +55,13 @@ java -cp "simulator/engine/build/install/engine/lib/*" emulator.JE802Starter my-
 ./gradlew test          # every test in both modules
 ```
 
-A scenario with `showGui="true"` (or an algorithm with `ShowPlot="true"`)
-run like this opens its `timeline.html` in your browser when it is done;
-there is no Java window, and the command ends on its own. For batches, set
-`JEMULA_OPEN_BROWSER=0` so nothing opens.
+Every run writes `timeline.html` into its results folder: one page with the
+run's Throughput and Delay, the plots its algorithms draw (`ShowPlot="true"`),
+and - with `showGui="true"` - the packet timeline (frames, backoff, NAV). A run
+with `showGui="true"` or `ShowPlot="true"` opens that page in your browser when
+it is done; there is no Java window, and the command ends on its own. For
+batches, set `JEMULA_OPEN_BROWSER=0` so nothing opens. In the console, the
+"Show packet timeline" box starts from the scenario's `showGui`.
 
 See the [`Dockerfile`](Dockerfile) for what the image does and doesn't include
 (notably no Google Earth Pro - see the comments there for why and what to use
@@ -180,7 +183,7 @@ python simulator/engine/resources/generate_scenario.py --stations 8
 
 Scenario XML is validated against `my-simulations/scenarios/Jemula802XmlScenarioFileConstraints.dtd`
 on every run, and a violation now aborts with the offending line and column.
-Set `showGui="false"` unless you want the timeline opened in your browser when the run is done.
+Set `showGui="false"` unless you want the packet timeline recorded and opened in your browser when the run is done.
 
 **2. Give it a baseline.** Until it has one, `verify` reports
 `NO BASELINE FOUND` for it:

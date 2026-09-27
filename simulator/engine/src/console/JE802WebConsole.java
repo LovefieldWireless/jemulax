@@ -78,17 +78,18 @@ public final class JE802WebConsole {
 	/**
 	 * Attributes the console exposes: XML element, attribute, kind, label.
 	 *
-	 * <p>{@code showGui} is deliberately absent. This console exists to drive
-	 * the simulator from a browser, where there is no screen to put a Swing
-	 * window on - offering the choice would be offering something that cannot
-	 * happen. It is forced off for every run instead; see
-	 * {@link #writeAdjustedCopy}.
+	 * <p>{@code showGui} decides whether a run records its packet timeline, so
+	 * it is here as a checkbox, set from the scenario like everything else and
+	 * changeable without touching the file. The run's page opens in this
+	 * console either way; the subprocess never opens a browser of its own
+	 * ({@code -Djemula.console=true}).
 	 */
 	private static final String[][] SETTINGS = {
 			{ "JE802Control", "EmulationDuration_ms", "number", "Simulated duration (ms)" },
 			{ "JE802StatEval", "seed", "number", "Random seed" },
 			{ "JE802StatEval", "Path2Results", "text", "Results folder" },
 			{ "JE802StatEval", "EvaluationInterval_ms", "number", "Statistics interval (ms)" },
+			{ "JE802Control", "showGui", "bool", "Show packet timeline" },
 			{ "JE802Animation", "generateGoogleEarth", "bool", "Write Google Earth .kml" },
 	};
 
@@ -741,14 +742,6 @@ public final class JE802WebConsole {
 	 */
 	private Path writeAdjustedCopy(Path source, Map<String, String> form, String runId) throws Exception {
 		Document doc = parse(source);
-		// Always headless. A scenario carrying showGui="true" would otherwise
-		// reach JE802Control's no-display branch and log a warning about a
-		// window nobody asked for - noise in the console's log about a mode
-		// this screen does not offer.
-		Element control = firstElement(doc, "JE802Control");
-		if (control != null) {
-			control.setAttribute("showGui", "false");
-		}
 		for (String[] setting : SETTINGS) {
 			String submitted = form.get(setting[1]);
 			if (submitted == null) {

@@ -806,33 +806,34 @@ iframe { width: 100%; height: 100%; border: 0; display: block; background: var(-
     logEl.textContent = String(e.message || e);
   }
 
-  // The timeline's tabs - Packets and one per plot - are drawn here in the
-  // header. The frame reports them on every snapshot and shows the one picked.
+  // The timeline's tabs - Packets when the run records it, and one per plot -
+  // are drawn here in the header. The frame reports them on every snapshot and
+  // shows the one picked.
   var viewTabs = document.getElementById("viewTabs");
   var drawnTabs = "";
-  window.jemulaTabs = function (labels, shown) {
-    var key = JSON.stringify([labels, shown]);
+  window.jemulaTabs = function (labels, selected) {
+    var key = JSON.stringify([labels, selected]);
     if (key === drawnTabs) return;          // every snapshot reports; redraw only on change
     drawnTabs = key;
     var hadFocus = viewTabs.contains(document.activeElement);
-    viewTabs.hidden = labels.length === 0;
+    viewTabs.hidden = labels.length < 2;
     viewTabs.textContent = "";
-    ["Packets"].concat(labels).forEach(function (label, k) {
+    labels.forEach(function (label, k) {
       var tab = document.createElement("button");
       tab.type = "button";
       tab.className = "tab";
       tab.setAttribute("role", "tab");
-      tab.setAttribute("aria-selected", String(k - 1 === shown));
-      tab.tabIndex = k - 1 === shown ? 0 : -1;
+      tab.setAttribute("aria-selected", String(k === selected));
+      tab.tabIndex = k === selected ? 0 : -1;
       tab.textContent = label;
       tab.title = label;
-      tab.onclick = function () { selectView(k - 1); };
+      tab.onclick = function () { selectTab(k); };
       viewTabs.appendChild(tab);
-      if (hadFocus && k - 1 === shown) tab.focus();
+      if (hadFocus && k === selected) tab.focus();
     });
   };
-  function selectView(i) {
-    try { viewer.contentWindow.jemulaSelectView(i); } catch (notReady) { /* the next load reports again */ }
+  function selectTab(k) {
+    try { viewer.contentWindow.jemulaSelectTab(k); } catch (notReady) { /* the next load reports again */ }
   }
   // Left and right move between the tabs, as in any tab strip.
   viewTabs.addEventListener("keydown", function (e) {
@@ -842,7 +843,7 @@ iframe { width: 100%; height: 100%; border: 0; display: block; background: var(-
     if (at < 0) return;
     var next = Math.max(0, Math.min(tabs.length - 1, at + (e.key === "ArrowRight" ? 1 : -1)));
     e.preventDefault();
-    selectView(next - 1);
+    selectTab(next);
   });
 
   // The timeline owns the theme, for itself and for this page around it: one

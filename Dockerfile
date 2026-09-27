@@ -2,14 +2,14 @@
 # for the course notebooks that drive it. See _project/GUIDE.md rule 4: this
 # must stay free and easy - no paid services, works fully offline once built.
 #
-# Default behaviour: `docker run -p 8080:8080 jemula-dev` runs a scenario and
-# serves its timeline at http://localhost:8080/timeline.html. Nothing needs to
-# be installed on the host - no JDK, no Gradle, no X server - and the viewer is
-# a plain web page, so it works on a phone or tablet on the same network too.
+# Default behaviour: `docker run -p 127.0.0.1:8080:8080 jemula-dev` starts the
+# web console at http://localhost:8080. Nothing needs to be installed on the
+# host - no JDK, no Gradle, no X server - and the console is a plain web page.
 #
-# Timeline note: every run writes timeline.html next to its results, with the
-# algorithms' plots (ShowPlot="true") on the same page, and the console on
-# port 8080 shows it. There is no Java window, here or natively.
+# Timeline note: every run writes timeline.html next to its results: the run's
+# Throughput and Delay, the algorithms' plots (ShowPlot="true") and, with
+# showGui="true", the packet timeline. The console on port 8080 shows it.
+# There is no Java window, here or natively.
 #
 # Google Earth note: this image produces .kml files but does not (and should
 # not try to) bundle Google Earth Pro - it's a proprietary native desktop app
@@ -81,7 +81,7 @@ EXPOSE 8080 8888
 # Your own scenarios: mount a folder over my-simulations/scenarios/, keeping the .dtd at its
 # top level so each file's ../Jemula802XmlScenarioFileConstraints.dtd still
 # resolves. The console lists whatever it finds there.
-#   docker run -p 8080:8080 -v "$PWD/scenarios:/workspace/scenarios" jemula-dev
+#   docker run -p 8080:8080 -v "$PWD/scenarios:/workspace/my-simulations/scenarios" jemula-dev
 #
 # Results live inside the container unless you mount them out:
 #   -v "$PWD/out:/workspace/results"

@@ -100,7 +100,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   border-bottom: 2px solid transparent; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 #tabs .tab:hover { color: var(--ink); filter: none; }
 #tabs .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
-#app.plotView .packetsOnly, #app:not(.plotView) .plotOnly { display: none; }
+#app.plotView .packetsOnly, #app.noPackets .packetsOnly, #app:not(.plotView) .plotOnly { display: none; }
 #plots { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; }
 #tabs[hidden], #plots[hidden], #plot[hidden], #scroll[hidden] { display: none; }
 .plotCard { flex: 1 1 auto; min-height: 260px; display: flex; flex-direction: column;
@@ -159,7 +159,7 @@ dialog span { color: var(--muted); }
     <p><b>Pan</b><br><span>Drag the timeline, scroll the wheel, swipe on a touch screen, use the arrow keys, or the bar below the plot.</span></p>
     <p><b>Zoom</b><br><span>The + and &minus; buttons, the I and O keys, Ctrl+wheel, or pinch on a touch screen.</span></p>
     <p><b>Show and hide</b><br><span>Use the toolbar buttons, or their keys: F for the frames, B for the backoff, N for the NAV, C for the channel.</span></p>
-    <p><b>Plots</b><br><span>Throughput and Delay, next to Packets at the top, draw the run's statistics as they are written to its .csv files. Every plot the algorithms draw (ShowPlot="true") gets a tab of its own too. Click a name in a plot's legend to hide or show its line, double-click to show only that line. Save PNG saves the plot as an image, in the theme on screen.</span></p>
+    <p><b>Plots</b><br><span>Throughput and Delay, at the top next to Packets (a run records Packets with showGui="true"), draw the run's statistics as they are written to its .csv files. Every plot the algorithms draw (ShowPlot="true") gets a tab of its own too. Click a name in a plot's legend to hide or show its line, double-click to show only that line. Save PNG saves the plot as an image, in the theme on screen.</span></p>
     <p><b>Big runs</b><br><span>The timeline of a big run stops after its first 600,000 events, marked where it stops; the rest is not displayed for performance reasons. The results files always cover the whole run.</span></p>
     <p style="margin:0"><button id="helpClose">Close</button></p>
   </div>
@@ -291,6 +291,7 @@ dialog span { color: var(--muted); }
   function applyData(d) {
     if (!d) return;
     scenarioName = (d.scenario || "").split(/[\\/]/).pop().replace(/\.xml$/i, "");
+    hasPackets = d.packets !== false;
     FW = d.frameFields.length;
     BW = d.backoffFields.length;
     NW = d.navFields.length;
@@ -942,6 +943,9 @@ dialog span { color: var(--muted); }
   var plotsData = [];
   var wanted = null;   // the plot tab picked, by plotKeys(); null for Packets
   var shown = -1;      // the plot on screen, by index; -1 for Packets
+  // False when the run recorded no packet timeline (showGui="false"): then
+  // there is no Packets tab, and the first plot - Throughput - opens instead.
+  var hasPackets = true;
   var tabsBar = document.getElementById("tabs");
   var plotsView = document.getElementById("plots");
   var SERIES_COLORS = ["#4285f4", "#e8710a", "#12b5cb", "#e52592", "#9334e6", "#7cb342", "#f9ab00"];
@@ -978,34 +982,59 @@ dialog span { color: var(--muted); }
   // comes back as soon as it is there.
   function showView() {
     var i = wanted === null ? -1 : plotKeys().indexOf(wanted);
+    if (i < 0 && !hasPackets && plotsData.length) i = 0;
+    var nothing = i < 0 && !hasPackets;   // no packets and no plots at all
     var back = i < 0 && shown >= 0;
     shown = i;
-    document.getElementById("app").classList.toggle("plotView", i >= 0);
-    document.getElementById("plot").hidden = i >= 0;
-    document.getElementById("scroll").hidden = i >= 0;
-    plotsView.hidden = i < 0;
+    var app = document.getElementById("app");
+    app.classList.toggle("plotView", i >= 0);
+    app.classList.toggle("noPackets", !hasPackets);
+    document.getElementById("plot").hidden = i >= 0 || nothing;
+    document.getElementById("scroll").hidden = i >= 0 || nothing;
+    plotsView.hidden = i < 0 && !nothing;
     renderTabs();
-    if (i >= 0) renderPlot();
-    else if (back) resize();
+    if (i >= 0) {
+      renderPlot();
+    } else if (nothing) {
+      plotsView.textContent = "";
+      var note = document.createElement("div");
+      note.className = "plotCard";
+      note.textContent = "This run recorded no packet timeline (showGui=\"false\") and drew no plots.";
+      plotsView.appendChild(note);
+    } else if (back) {
+      resize();
+    }
   }
 
-  function renderTabs() {
+  /** The tabs: Packets when the run has a packet timeline, then one per plot. */
+  function tabLabels() {
     var labels = plotsData.map(function (plot, i) { return plot.title || ("Plot " + (i + 1)); });
+    return hasPackets ? ["Packets"].concat(labels) : labels;
+  }
+  /** Picks a tab by its position in tabLabels(). */
+  function selectTab(k) {
+    selectView(hasPackets ? k - 1 : k);
+  }
+  window.jemulaSelectTab = selectTab;
+
+  function renderTabs() {
+    var labels = tabLabels();
+    var selected = hasPackets ? shown + 1 : shown;
     if (hostTabs) {
       tabsBar.hidden = true;
-      try { window.parent.jemulaTabs(labels, shown); } catch (hostGone) { /* nothing to tell */ }
+      try { window.parent.jemulaTabs(labels, selected); } catch (hostGone) { /* nothing to tell */ }
       return;
     }
-    tabsBar.hidden = labels.length === 0;
+    tabsBar.hidden = labels.length < 2;
     tabsBar.textContent = "";
-    ["Packets"].concat(labels).forEach(function (label, k) {
+    labels.forEach(function (label, k) {
       var tab = document.createElement("button");
       tab.className = "tab";
       tab.setAttribute("role", "tab");
-      tab.setAttribute("aria-selected", String(k - 1 === shown));
+      tab.setAttribute("aria-selected", String(k === selected));
       tab.textContent = label;
       tab.title = label;
-      tab.onclick = function () { selectView(k - 1); };
+      tab.onclick = function () { selectTab(k); };
       tabsBar.appendChild(tab);
     });
   }

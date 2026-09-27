@@ -113,6 +113,21 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 		this.budget = maxEvents;
 	}
 
+	/**
+	 * Whether this run records its packet timeline - showGui="true". Without
+	 * it the page still carries the run's statistics and the algorithms'
+	 * plots; it just has no Packets tab.
+	 */
+	private volatile boolean packets = true;
+
+	public void setPackets(boolean aPackets) {
+		this.packets = aPackets;
+	}
+
+	public boolean hasPackets() {
+		return this.packets;
+	}
+
 	/** Whether an event starting at {@code tMs} is recorded: every one until the budget is used up, then none. */
 	private boolean take(double tMs) {
 		if (tMs > this.latestMs) {
@@ -311,6 +326,7 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 		out.write("window.JEMULA_TIMELINE = {\n");
 		out.write("\"scenario\":");
 		writeJsonString(out, this.scenarioName);
+		out.write(",\n\"packets\":" + this.packets);
 		out.write(",\n\"stations\":[");
 		boolean first = true;
 		for (Integer station : this.stationRows.keySet()) {

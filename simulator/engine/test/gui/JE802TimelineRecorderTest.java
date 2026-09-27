@@ -54,6 +54,15 @@ class JE802TimelineRecorderTest {
 	}
 
 	@Test
+	void the_page_says_whether_the_run_has_a_packet_timeline() throws IOException {
+		JE802TimelineRecorder recorder = new JE802TimelineRecorder("gui.xml");
+		assertTrue(this.payload(recorder).contains("\"packets\":true"), "showGui=\"true\" is the default");
+		recorder.setPackets(false);
+		assertFalse(recorder.hasPackets());
+		assertTrue(this.payload(recorder).contains("\"packets\":false"), "showGui=\"false\": no Packets tab");
+	}
+
+	@Test
 	void a_small_run_is_recorded_whole() throws IOException {
 		JE802TimelineRecorder recorder = new JE802TimelineRecorder("small.xml");
 		recorder.addFrame(ms(1), ms(0.2), 6, 1, "data 1", "54Mb/s", "DA:2", 6);
