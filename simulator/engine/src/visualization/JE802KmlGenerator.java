@@ -69,6 +69,19 @@ import station.JE802Station;
  */
 public abstract class JE802KmlGenerator extends JEmula {
 
+	/**
+	 * Folder prefix for every model, icon and texture referenced from a KML
+	 * document - always with a forward slash.
+	 *
+	 * <p>These sites used {@code "kml" + File.separator}, which is correct
+	 * for a path handed to {@code new File(...)} and wrong for KML: an
+	 * {@code <href>} is a URI reference, and URIs use {@code /} on every
+	 * platform. On Windows that emitted {@code kml\\Antenna.dae}, which is
+	 * not a valid URI reference, and it made the simulator's output differ
+	 * between Windows and the Linux container.
+	 */
+	public static final String KML_HREF_FOLDER = "kml/";
+
   protected final double earthRadius = 6367444.25;
 
   private final double circumEarth = 2 * this.earthRadius * Math.PI; 	// earths circumference

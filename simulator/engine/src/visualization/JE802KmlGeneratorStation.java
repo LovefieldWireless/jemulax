@@ -65,8 +65,8 @@ public abstract class JE802KmlGeneratorStation extends JE802KmlGenerator {
   public JE802KmlGeneratorStation(Document doc, List<JE802Station> stations, boolean useGreenRed) {
     super(doc, stations);
     this.useGreenRed = useGreenRed;
-    this.mobileIconPath =  "kml" + File.separator + "user.jpg";
-    this.antennaIconPath = "kml" + File.separator + "Antenna.png";
+    this.mobileIconPath = KML_HREF_FOLDER + "user.jpg";
+    this.antennaIconPath = KML_HREF_FOLDER + "Antenna.png";
   }
 
   /**

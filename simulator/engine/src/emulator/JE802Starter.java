@@ -63,6 +63,48 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 public class JE802Starter {
 
 	/**
+	 * The scenario this JVM was started with, absolute, or null when the
+	 * simulator is driven from a test rather than from main().
+	 *
+	 * <p>It anchors the files a scenario names by relative path - its mobility
+	 * traces, the Google Earth models - to the project rather than to the
+	 * working directory. The working directory is not a reliable anchor: the
+	 * course notebooks start java from the folder holding the notebooks, with
+	 * the project one level below it, so a path like {@code scenarios/traces/..}
+	 * resolves to nothing. The scenario file, by contrast, is always inside the
+	 * project, so walking up from it arrives.
+	 *
+	 * <p>One scenario per JVM, set once before anything reads it, which is
+	 * what makes a static defensible here rather than merely convenient.
+	 */
+	private static volatile File theScenarioFile;
+
+	/** Directory of the scenario this JVM was started with, or null. */
+	public static File scenarioDirectory() {
+		return theScenarioFile == null ? null : theScenarioFile.getParentFile();
+	}
+
+	/**
+	 * A file named by a relative path, where it is: relative to the working
+	 * directory, as always, or else relative to the scenario's folder or any
+	 * folder above it - which reaches the project folder whatever the working
+	 * directory. An absolute path, or one found nowhere, comes back as given.
+	 */
+	public static File resolveFile(String aPath) {
+		File file = new File(aPath);
+		if (file.isAbsolute() || file.exists()) {
+			return file;
+		}
+		for (File dir = scenarioDirectory(); dir != null; dir = dir.getParentFile()) {
+			File candidate = new File(dir, aPath);
+			if (candidate.exists()) {
+				return candidate;
+			}
+		}
+		return file;
+	}
+
+	/**
 	 * @param args
 	 */
 	public static void main(String[] args) {
@@ -79,11 +121,21 @@ public class JE802Starter {
 			System.exit(1);
 		}
 		String aScenarioFile = args[0];
-		JE802Control control = new JE802Control(parseDocument(aScenarioFile));
-		copyFile(aScenarioFile, control.getPath2Results());
-		control.emulate(); // run the show (by starting the scheduler)
-		control.visualize(); // create google earth animation, if required
-		control.exportTimeline(); // write the browser timeline viewer
+		theScenarioFile = new File(aScenarioFile).getAbsoluteFile();
+		try {
+			JE802Control control = new JE802Control(parseDocument(aScenarioFile));
+			copyFile(aScenarioFile, control.getPath2Results());
+			control.emulate(); // run the show (by starting the scheduler)
+			control.visualize(); // create google earth animation, if required
+			control.exportTimeline(); // write the browser timeline viewer
+		} catch (Throwable t) {
+			// Status 1 whatever else might still be running: whatever drives the
+			// simulator by exit code - a notebook cell, a batch script, the
+			// console, the harness - has to see a failed run as failed.
+			System.err.print("Exception in thread \"main\" ");
+			t.printStackTrace();
+			System.exit(1);
+		}
 		System.out.println(" This is Jemula802. All done.\n"); // end, all done, shutting down.
 	}
 

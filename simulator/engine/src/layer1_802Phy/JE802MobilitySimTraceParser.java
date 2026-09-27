@@ -35,7 +35,7 @@ public class JE802MobilitySimTraceParser extends JEmula implements JE802TracePar
 	private JETime startTime_ms;
 
 	public JE802MobilitySimTraceParser(String filename, JETime startTimeMs) {
-		txtFile = new File(filename);
+		txtFile = emulator.JE802Starter.resolveFile(filename);
 		if (!txtFile.exists()) {
 			txtFile = new File(TraceFiles.getInstance().getRandomTraceFile());
 			this.message("Mobility trace file '" + filename + "' not found; using bundled sample "
@@ -98,7 +98,7 @@ public class JE802MobilitySimTraceParser extends JEmula implements JE802TracePar
 		private int nextIndex = 0;
 
 		private TraceFiles() {
-			File folder = new File("scenarios/traces");
+			File folder = emulator.JE802Starter.resolveFile("scenarios" + File.separator + "traces");
 			File[] found = folder.listFiles((dir, name) -> name.endsWith(".txt"));
 			this.listOfFiles = (found != null) ? found : new File[0];
 		}

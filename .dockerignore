@@ -1,0 +1,18 @@
+# Keep the build context small and deterministic. Without this the daemon
+# receives the whole working tree - results of every local run included -
+# most of which the image must not contain anyway.
+
+# Results of local runs, and the console's copies of edited scenarios.
+results/
+console-runs/
+
+# Regenerated inside the image by the build step.
+**/build/
+.gradle/
+**/bin/
+
+# History and tooling that have no place in a container.
+**/.git/
+_project/tools/
+**/__pycache__/
+*.zip

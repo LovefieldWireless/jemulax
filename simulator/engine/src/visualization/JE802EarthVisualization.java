@@ -288,11 +288,11 @@ public class JE802EarthVisualization extends JEmula {
 		// backgrounds
 		List<JE802KmlGenerator> aListOfBackgrounds = new ArrayList<>();
 		aListOfBackgrounds.add(new JE802KmlGeneratorBackground(this.theKmlFile, this.theListOfStations,
-				"kml" + File.separator + "white.png", "White", 3000, this.theUniqueWirelessMedium, false));
+				JE802KmlGenerator.KML_HREF_FOLDER + "white.png", "White", 3000, this.theUniqueWirelessMedium, false));
 		aListOfBackgrounds.add(new JE802KmlGeneratorBackground(this.theKmlFile, this.theListOfStations,
-				"kml" + File.separator + "black.png", "Black", 3000, this.theUniqueWirelessMedium, false));
+				JE802KmlGenerator.KML_HREF_FOLDER + "black.png", "Black", 3000, this.theUniqueWirelessMedium, false));
 		aListOfBackgrounds.add(new JE802KmlGeneratorBackground(this.theKmlFile, this.theListOfStations,
-				"kml" + File.separator + "cobbles.png", "Cobbles", 400, this.theUniqueWirelessMedium, false));
+				JE802KmlGenerator.KML_HREF_FOLDER + "cobbles.png", "Cobbles", 400, this.theUniqueWirelessMedium, false));
 		Element backgroundFolder = this.createFolder(aListOfBackgrounds, "Backgrounds", false, true);
 		document.appendChild(backgroundFolder);
 
@@ -300,7 +300,7 @@ public class JE802EarthVisualization extends JEmula {
 		root.appendChild(document);
 
 		this.writeDOMtoFile();
-		this.createKMZArchive();
+		withUtcDefaultTimeZone(this::createKMZArchive);
 
 		JE802Starter.copyFile(
 				System.getProperty("user.dir") + File.separator + this.thePath2Results + File.separator + "kml"
@@ -371,14 +371,60 @@ public class JE802EarthVisualization extends JEmula {
 	private static final java.time.LocalDateTime FIXED_ZIP_ENTRY_TIME =
 			java.time.LocalDateTime.of(1980, 1, 1, 0, 0, 0);
 
-	private void createKMZArchive() {
-		// The models ship with the engine (simulator/engine/resources/models);
-		// runs work in the project folder, so that is where they are looked for.
-		File modelFolder = new File("simulator" + File.separator + "engine" + File.separator + "resources"
-				+ File.separator + "models");
-		if (!modelFolder.exists()) {
-			modelFolder = new File("resources" + File.separator + "models");
+	/**
+	 * Writes {@code body} with the JVM's default time zone forced to UTC,
+	 * restoring it afterwards.
+	 *
+	 * <p>A blunt instrument for a genuinely awkward problem. A ZIP entry
+	 * carries its modification time twice - the MS-DOS field, and the
+	 * Info-ZIP {@code UT} extended timestamp - and {@link ZipEntry} keeps one
+	 * value that it renders into both. Whichever setter is called last decides
+	 * the rendering, so there is no combination of {@code setTimeLocal} and
+	 * {@code setLastModifiedTime} that pins both: measured, in both orders.
+	 *
+	 * <p>Since both renderings go through the default zone, the only way to
+	 * make the archive byte-identical everywhere is to fix that zone while it
+	 * is written. Scoped and restored in a {@code finally}, and safe here
+	 * because visualisation runs once at the end of a simulation, on the
+	 * thread that is finishing it.
+	 *
+	 * <p>Why it matters: without this the same scenario produced .kmz files of
+	 * identical length whose entry headers differed by exactly 3600 between
+	 * Berlin and UTC, which made the golden-master baseline unusable on any
+	 * machine in another zone.
+	 */
+	private static void withUtcDefaultTimeZone(Runnable body) {
+		java.util.TimeZone previous = java.util.TimeZone.getDefault();
+		java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
+		try {
+			body.run();
+		} finally {
+			java.util.TimeZone.setDefault(previous);
 		}
+	}
+
+	/**
+	 * The folder of the KML models (the .dae meshes and .png textures a Google
+	 * Earth document references), which ship with the engine in
+	 * simulator/engine/resources/models.
+	 *
+	 * <p>Found through the scenario rather than the working directory, see
+	 * {@link emulator.JE802Starter#resolveFile}: the course notebooks start java
+	 * from the folder holding the notebooks, with the project one level below
+	 * it, where a path relative to the working directory finds nothing.
+	 */
+	private static File findModelFolder() {
+		File engineModels = emulator.JE802Starter.resolveFile("simulator" + File.separator + "engine"
+				+ File.separator + "resources" + File.separator + "models");
+		if (engineModels.isDirectory()) {
+			return engineModels;
+		}
+		File local = new File("resources" + File.separator + "models");
+		return local.isDirectory() ? local : engineModels;
+	}
+
+	private void createKMZArchive() {
+		File modelFolder = findModelFolder();
 		File filesFolder = new File(this.thePath2Results + File.separator + "kml");
 		// listFiles() returns null (not an empty array) when the directory is
 		// missing or unreadable, so an unguarded for-each over it is an NPE

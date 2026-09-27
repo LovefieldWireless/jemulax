@@ -145,7 +145,7 @@ public class JE802KmlGeneratorAntenna extends JE802KmlGenerator {
 		double headingRotation = -station.getMobility().getTraceHeading(currentTime);
 		if (!antenna.isDirectional()) {
 			return new ModelGeometry("1", "1", "0", "0", "0",
-					"kml" + File.separator + antennaSphereName);
+					KML_HREF_FOLDER + antennaSphereName);
 		}
 
 		Vector3d antennaDir = antenna.getDirection();
@@ -170,7 +170,7 @@ public class JE802KmlGeneratorAntenna extends JE802KmlGenerator {
 				Double.valueOf(headingRotation).toString(),
 				"0",
 				Double.valueOf(antennaDir.getLat()).toString(),
-				"kml" + File.separator + antennaConeName);
+				KML_HREF_FOLDER + antennaConeName);
 	}
 
 	private Element createAntennaPlacemark(final JE802Station station, final JETime currentTime,

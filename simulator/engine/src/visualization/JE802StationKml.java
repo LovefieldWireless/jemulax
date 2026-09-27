@@ -92,7 +92,11 @@ public class JE802StationKml extends JE802KmlGenerator {
         boolean isMobile = station.isMobile();
         String scaleFactor = isMobile ? "1" : ".4";
 
-        String path = "kml" + File.separator;
+        // A literal "/" and deliberately not File.separator: this string ends
+        // up inside the KML as a <href>, which is a URI reference rather than
+        // a filesystem path. File.separator emitted "kml\\name" on Windows -
+        // not a valid URI, and it made the output differ between platforms.
+        String path = JE802KmlGenerator.KML_HREF_FOLDER;
         path = path + (isMobile ? this.userModelName : this.antennaModelName);
 
         Element model = createModel(
