@@ -209,8 +209,8 @@ seeds on 2026-09-15:
 
 | comparison | spread across seeds | effect | verdict |
 |---|---|---|---|
-| `MobComp_assignment03`, 1000B vs 120B packets | 0.02% | −80% | sound from one run |
-| `MobComp_assignment04`, CWmin 5 vs 8 | 3.63% | +0.45% ± 1.51% | **not resolvable** |
+| `WNMC_MAC_Saturation`, 1000B vs 120B packets | 0.02% | −80% | sound from one run |
+| `WNMC_WiFi_Multistation`, CWmin 5 vs 8 | 3.63% | +0.45% ± 1.51% | **not resolvable** |
 
 The CWmin comparison is negative for two of six seeds — a student running the
 scenario as shipped concludes that raising CWmin increases throughput, and a
@@ -220,7 +220,7 @@ needed just to show the effect is non-zero.
 So sweep seeds instead of trusting one:
 
 ```bash
-python simulator/engine/resources/sweep_seeds.py scenarios/ETH_Course/MobComp_assignment04.xml scenarios/ETH_Course/MobComp_assignment04_modified_dot11EDCACWmin.xml --seeds 5
+python simulator/engine/resources/sweep_seeds.py scenarios/ETH_Course/WNMC_WiFi_Multistation.xml scenarios/ETH_Course/WNMC_WiFi_Multistation_CWMin.xml --seeds 5
 ```
 
 It prints each seed's result and then says whether the difference is
@@ -243,7 +243,7 @@ was left alone. Measured on 2026-09-15:
 |---|---|---|
 | `HelloWorld_FourStations` | 6 Mb/s | **none at all** |
 | `tcp` | 6 Mb/s | **none at all** |
-| `MobComp_assignment04` | 54 Mb/s | **−2.45%** |
+| `WNMC_WiFi_Multistation` | 54 Mb/s | **−2.45%** |
 
 The zeros are the feature working, not the feature failing: 6 Mb/s is itself
 the lowest basic rate, so the basic rate for a 6 Mb/s frame *is* 6 Mb/s and
@@ -291,7 +291,7 @@ found waits of up to **1260.3 ms** against the 1000 ms every scenario
 declares, so frames really were outliving their configured lifetime. Enforcing
 it moved two scenarios, and what it did is worth knowing before you read them:
 
-| | `MobComp_assignment07` | `HelloWorld_FourStations_routing` |
+| | `WNMC_Moving_Stations` | `HelloWorld_FourStations_routing` |
 |---|---|---|
 | frames expired | 16,601 | 31 |
 | packets delivered | **−1** | unchanged |
@@ -301,8 +301,8 @@ Sixteen thousand frames discarded and one fewer delivered is not a
 contradiction — it is the mechanism working. The queue is saturated, so
 discarding a stale frame frees a slot a fresh one immediately takes. **An MSDU
 lifetime changes which frames are dropped, not how many get through**: it
-bounds latency, it does not buy throughput. `MobComp_assignment01` (839 ms
-worst wait) and `MobComp_assignment04` (122 ms) expire nothing at all.
+bounds latency, it does not buy throughput. `WNMC_Introduction` (839 ms
+worst wait) and `WNMC_WiFi_Multistation` (122 ms) expire nothing at all.
 
 Note what it bounds: residency in *one MAC transmit queue*. End-to-end delay
 also includes TCP and routing queues, so it is not capped at 1000 ms by this —

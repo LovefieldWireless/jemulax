@@ -78,7 +78,7 @@ final class JE802_11TransmitQueue {
 	 * been pending this long is discarded rather than transmitted. Until
 	 * 2026-09-16 the attribute was parsed from every scenario and read by
 	 * nothing, so frames waited indefinitely - measured at up to 1260 ms of
-	 * queue residency in {@code MobComp_assignment07} against the 1000 ms
+	 * queue residency in {@code WNMC_Moving_Stations} against the 1000 ms
 	 * every scenario declares.
 	 *
 	 * <p><b>Why a prefix scan is enough.</b> This is a strict FIFO and the

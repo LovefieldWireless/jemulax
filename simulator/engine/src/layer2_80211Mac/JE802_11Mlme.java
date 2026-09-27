@@ -135,7 +135,7 @@ public class JE802_11Mlme extends JEEventHandler {
 	 * <p>Worth its own method for one reason: the previous wording ended
 	 * "Check NameOfAlgorithm in the scenario XML", which tells the reader to
 	 * edit the scenario. For the most common way to reach this message that
-	 * is precisely the wrong move. {@code MobComp_assignment08.xml} ships
+	 * is precisely the wrong move. {@code WNMC_Resource_Sharing.xml} ships
 	 * pointing at {@code MYALG}/{@code YOURALG} on purpose - the assignment
 	 * is to write that class - so a student hits this on their first run,
 	 * before they have written anything, and the old message invited them to

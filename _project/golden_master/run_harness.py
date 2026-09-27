@@ -26,7 +26,7 @@ Usage:
   python run_harness.py verify [--quick] [--no-rebuild]
   python run_harness.py --self-test    # check the comparison logic itself
 
---quick skips MobComp_assignment04_long.xml (37 stations, 400s simulated -
+--quick skips WNMC_WiFi_Multistation_Long.xml (37 stations, 400s simulated -
 by far the slowest scenario, ~5-8 minutes of the run's ~10 total) for fast
 iteration while developing a change. Always run a full pass (no --quick)
 before considering a change verified - GUIDE.md rule 2.
@@ -111,7 +111,7 @@ SCENARIOS = sorted(
 )
 
 EXPECTED_TO_FAIL = {
-    # MobComp_assignment08.xml uses NameOfAlgorithm="MYALG"/"YOURALG", which
+    # WNMC_Resource_Sharing.xml uses NameOfAlgorithm="MYALG"/"YOURALG", which
     # don't exist anywhere in this repo (only "WNMC_MYALG.java" in the
     # separate, not-yet-folded-in "Jemula Changes" overlay does). This USED
     # TO silently substitute a no-op "None" algorithm and "succeed" with
@@ -121,9 +121,9 @@ EXPECTED_TO_FAIL = {
     # handlers now call error() (-> JEmulaFatalException) instead of
     # silently falling back, so this scenario now correctly fails until the
     # "Jemula Changes" overlay is folded in. Expected, not a regression.
-    "MobComp_assignment08.xml",
+    "WNMC_Resource_Sharing.xml",
 }
-# MobComp_assignment07.xml's mobility-trace-fallback crash (bug #1 in
+# WNMC_Moving_Stations.xml's mobility-trace-fallback crash (bug #1 in
 # inventory.md - a hardcoded personal path, "H:/MobilitySim/Ugur_test/
 # Filter_0", that existed nowhere but the original developer's machine) is
 # FIXED as of Phase 2: JE802MobilitySimTraceParser now falls back to the
@@ -274,7 +274,7 @@ def force_headless(xml_text: str) -> str:
     - JE802Control@showGui: the live per-station packet timeline window.
     - JE802Mlme@ShowPlot (one per station, can differ per station): a
       JFreeChart plot of that station's algorithm parameters, wired up
-      independently of showGui. MobComp_assignment07.xml has showGui="false"
+      independently of showGui. WNMC_Moving_Stations.xml has showGui="false"
       but one station's ShowPlot="true" - that alone was enough to spawn a
       Swing/JFreeChart window and keep the JVM alive forever (a non-daemon
       AWT thread), which looked like a hang and cost real debugging time
@@ -409,7 +409,7 @@ def compare_dirs(baseline_dir: Path, current_dir: Path) -> list[str]:
     return problems
 
 
-QUICK_SKIP = {"MobComp_assignment04_long.xml"}  # 37 stations, 400s simulated - by far the slowest
+QUICK_SKIP = {"WNMC_WiFi_Multistation_Long.xml"}  # 37 stations, 400s simulated - by far the slowest
 
 
 def rebuild():

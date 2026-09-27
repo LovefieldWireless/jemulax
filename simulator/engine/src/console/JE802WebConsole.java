@@ -359,7 +359,7 @@ public final class JE802WebConsole {
 		if (cleaned.isEmpty() || folderNameProblem(cleaned) != null) {
 			return RESULTS_ROOT + "/run";
 		}
-		return RESULTS_ROOT + "/" + cleaned;
+		return RESULTS_ROOT + "/" + cleaned.replace('\\', '/');
 	}
 
 	/**
@@ -369,14 +369,22 @@ public final class JE802WebConsole {
 		if (requested == null || requested.trim().isEmpty()) {
 			return "Give the folder a name.";
 		}
-		String name = requested.trim();
-		if (name.indexOf('/') >= 0 || name.indexOf('\\') >= 0 || name.contains("..")) {
-			return "This is a folder name, not a path - no slashes. Results always go "
-					+ "next to the simulator; use \u201cOpen file location\u201d or "
-					+ "\u201cSave to folder on this PC\u201d to get at them.";
-		}
+		String name = requested.trim().replace('\\', '/');
 		if (name.length() > 1 && Character.isLetter(name.charAt(0)) && name.charAt(1) == ':') {
 			return "A drive letter cannot be used here - this is a folder name, not a path.";
+		}
+		// Sub-folders are fine - the course scenarios group their results, as
+		// in WiFi_Multistation/Base - but only below results/: nothing that
+		// starts at the top of a drive, climbs out, or leaves a name empty.
+		boolean inside = !name.startsWith("/") && !name.endsWith("/");
+		for (String part : name.split("/", -1)) {
+			inside &= !part.isEmpty() && !part.equals(".") && !part.equals("..");
+		}
+		if (!inside) {
+			return "This is a folder name, not a path - sub-folders like WiFi_Multistation/Base "
+					+ "are fine, but it always stays inside results/. Results always go "
+					+ "next to the simulator; use \u201cOpen file location\u201d or "
+					+ "\u201cSave to folder on this PC\u201d to get at them.";
 		}
 		return null;
 	}

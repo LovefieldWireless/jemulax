@@ -6,7 +6,7 @@
 		<JE802StatEval seed="1" EvalThrpPerAC="false"
 			EvalDelayPerAC="false" EvalOfferPerAC="false"
 			EvaluationStarttime_ms="0" EvaluationInterval_ms="500"
-			Path2Results="results/MobComp_A07" EvalTotalOffer="true"
+			Path2Results="results/Moving_Stations" EvalTotalOffer="true"
 			EvalTotalThrp="true" EvalTotalDelay="false" HistogramMax_ms="100"
 			HistogramNumOfBins="100" />
 			<!--JE802StatEval defines the parameters needed for statistical analysis 
@@ -66,7 +66,7 @@
 			dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16"
 			dot11WepEncryption="false">
 
-			<JE802Mlme NameOfAlgorithm="MobComp_Assignment07"
+			<JE802Mlme NameOfAlgorithm="WNMC_PID"
 				ComputingInterval_ms="1000" ShowPlot="true"/>
 				<!-- // MLME = MAC Layer Management Entity -->
 				<!-- // "NameOfAlgorithm" determines the actual algorithm used for dynamically 

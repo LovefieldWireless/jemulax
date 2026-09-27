@@ -78,7 +78,7 @@ public class JEWirelessMedium extends JEEventHandler {
   // Lookup table for attenuation factors, indexed [txMacAddress][rxMacAddress].
   //
   // This was a Map<Integer, Map<Integer, Double>>, and profiling (JFR, 3743
-  // execution samples over a full MobComp_assignment04 run) showed that one
+  // execution samples over a full WNMC_WiFi_Multistation run) showed that one
   // data structure was the single hottest thing in the simulator:
   // HashMap.getNode alone accounted for ~15% of all self time, and 421 of
   // those 570 samples came from getPathloss() below. Every lookup meant two
@@ -521,7 +521,7 @@ public class JEWirelessMedium extends JEEventHandler {
    * {@code distance > 1.0}, so it is also taken at {@code distance == 0} -
    * a station's path loss to <em>itself</em>, which the attenuation matrix
    * holds for every station. Instrumenting one run of
-   * {@code MobComp_assignment04} counted <b>796,629</b> hits, all at
+   * {@code WNMC_WiFi_Multistation} counted <b>796,629</b> hits, all at
    * distance 0.
    *
    * <p>So this correction required a re-baseline, and got one. Note what the
@@ -949,7 +949,7 @@ public class JEWirelessMedium extends JEEventHandler {
      *
      * <p><b>Measured, not assumed.</b> Both maps were briefly {@code TreeMap}s
      * - correct, and the obvious way to get a specified order - which cost
-     * <b>+9.7% wall time</b> on {@code MobComp_assignment04} (74.3s against
+     * <b>+9.7% wall time</b> on {@code WNMC_WiFi_Multistation} (74.3s against
      * 67.7s, medians of three). That is the O(log n) landing in the
      * per-receiver loop that this file's own notes call the inherent hot
      * path. Holding the order beside the data instead gets both.

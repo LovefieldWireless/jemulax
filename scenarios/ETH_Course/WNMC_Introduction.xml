@@ -4,7 +4,7 @@
 	<JE802Control showGui="true" EmulationDuration_ms="101000">
 		<JE802StatEval seed="1" EvalThrpPerAC="true"
 			EvalDelayPerAC="true" EvalOfferPerAC="true" EvaluationStarttime_ms="0"
-			EvaluationInterval_ms="500" Path2Results="results/MobComp_A01"
+			EvaluationInterval_ms="500" Path2Results="results/Introduction"
 			EvalTotalOffer="true" EvalTotalThrp="true" EvalTotalDelay="true"
 			HistogramMax_ms="100" HistogramNumOfBins="100" />
 			<!--JE802StatEval defines the parameters needed for statistical analysis 

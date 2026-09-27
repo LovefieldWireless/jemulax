@@ -4,7 +4,7 @@
 	<JE802Control showGui="false" EmulationDuration_ms="1000001">
 		<JE802StatEval seed="11" EvalThrpPerAC="true" EvalDelayPerAC="true"
 			EvalOfferPerAC="true" EvaluationStarttime_ms="0"
-			EvaluationInterval_ms="1000" Path2Results="results/GettingStarted"
+			EvaluationInterval_ms="1000" Path2Results="results/Jemula802_GettingStarted"
 			EvalTotalOffer="true" EvalTotalThrp="true" EvalTotalDelay="true"
 			HistogramMax_ms="50" HistogramNumOfBins="100" />
 
