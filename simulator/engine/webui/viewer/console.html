@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jemula802 console</title>
+<!-- Set before the timeline frame loads: it then leaves its tabs to this page's header. -->
+<script>window.jemulaHostsTabs = true;</script>
+<style>
+/* Same palette as the timeline viewer. */
+:root {
+  --bg: #181a22; --panel: #1e212b; --ink: #e8eaf2; --muted: #9aa0b4;
+  --accent: #4285f4; --line: #2c3040; --ok: #00c85a; --bad: #e0574f;
+}
+:root[data-theme="light"] {
+  --bg: #ececf4; --panel: #f6f6fb; --ink: #1a1c24; --muted: #5d6273;
+  --accent: #4285f4; --line: #c4c8d6; --ok: #00a048; --bad: #c4322c;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+  font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+#app { display: flex; flex-direction: column; height: 100%; }
+/* Two columns, like the page below: the name and state over the settings,
+   the tabs over the timeline they switch. */
+header { display: flex; background: var(--panel); flex: none; }
+#brand { display: flex; align-items: center; gap: 12px; padding: 12px 16px; flex: none;
+  width: min(420px, 42vw); border-right: 1px solid var(--line); }
+header h1 { font-size: 15px; margin: 0; font-weight: 700; }
+/* The timeline's views: Packets, and a tab for each plot the algorithms draw.
+   They run the full height of the header, underlined when picked, and start
+   in line with the timeline's toolbar. */
+#viewTabs { display: flex; min-width: 0; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+#viewTabs::-webkit-scrollbar { display: none; }
+#viewTabs .tab { background: transparent; border-radius: 0; padding: 0 14px; font-size: 13px;
+  color: var(--muted); border-top: 2px solid transparent; border-bottom: 2px solid transparent;
+  white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; flex: none; }
+#viewTabs .tab:hover { color: var(--ink); filter: none; }
+#viewTabs .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+#viewTabs .tab:focus-visible { outline-offset: -4px; }
+main { flex: 1 1 auto; min-height: 0; display: flex; }
+#setup { width: min(420px, 42vw); padding: 16px; overflow: auto; border-right: 1px solid var(--line); }
+#output { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+@media (max-width: 760px) {
+  main { flex-direction: column; }
+  #setup { width: auto; border-right: 0; border-bottom: 1px solid var(--line); max-height: 52vh; }
+  #brand { width: auto; border-right: 0; }
+  #viewTabs { padding: 0; }
+}
+label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: 12px; }
+label small { display: block; font-weight: 400; color: var(--muted); }
+select, input[type=text], input[type=number] {
+  width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); font: inherit;
+}
+.check { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.check span { font-weight: 600; font-size: 12px; }
+/* Same button language as the timeline viewer, so the two halves of the app
+   do not look like they were built by different people. */
+button { font: inherit; font-weight: 600; color: var(--ink); border: 0; border-radius: 16px;
+  padding: 9px 16px; cursor: pointer; background: color-mix(in srgb, var(--ink) 10%, var(--panel)); }
+button:hover { filter: brightness(1.14); }
+button:active { filter: brightness(0.9); }
+button.primary { background: var(--accent); color: #fff; }
+button:disabled { color: var(--muted); cursor: default; filter: none; }
+/* Keyboard users get a ring; mouse users do not. */
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+select:focus, input[type=text]:focus, input[type=number]:focus {
+  border-color: var(--accent); outline: none; }
+#runRow { display: flex; gap: 10px; align-items: center; margin-top: 18px; }
+#state { font-size: 12px; font-weight: 600; color: var(--muted); border-radius: 16px;
+  padding: 4px 10px; background: color-mix(in srgb, var(--ink) 8%, var(--panel)); }
+#state.running { color: var(--accent); }
+#state.done { color: var(--ok); } #state.failed { color: var(--bad); }
+#log { flex: none; height: 34%; margin: 0; padding: 12px 16px; overflow: auto;
+  background: var(--panel); font: 12px/1.45 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap; border-top: 1px solid var(--line); }
+#viewerWrap { flex: 1 1 auto; min-height: 0; position: relative; }
+/* Default scrollbars are bright white against a dark panel and break the
+   illusion more than anything else on the page. */
+#setup, #log { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#setup::-webkit-scrollbar, #log::-webkit-scrollbar { width: 10px; height: 10px; }
+#setup::-webkit-scrollbar-thumb, #log::-webkit-scrollbar-thumb {
+  background: var(--line); border-radius: 8px; border: 2px solid transparent;
+  background-clip: content-box; }
+#setup::-webkit-scrollbar-track, #log::-webkit-scrollbar-track { background: transparent; }
+iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
+#placeholder { position: absolute; inset: 0; display: flex; align-items: center;
+  justify-content: center; color: var(--muted); text-align: center; padding: 24px;
+  /* Never interactive. It sits on top of the timeline, so if it is ever
+     visible when it should not be, it must still not swallow the drags,
+     wheels and clicks meant for the canvas underneath. */
+  pointer-events: none; }
+/* Load-bearing, not tidiness: every `el.hidden = true` in this page is
+   defeated without it. The HTML hidden attribute works through a UA rule
+   ([hidden] { display: none }), and ANY author rule setting display - the
+   flex on #placeholder, the block on iframe - outranks it. The placeholder
+   therefore stayed painted over the finished timeline and, being a full-size
+   absolutely-positioned box, intercepted every pointer event: panning,
+   zooming and clicking all silently did nothing. */
+[hidden] { display: none !important; }
+.hint { color: var(--muted); font-size: 12px; margin: 14px 0 0; }
+/* Where the files actually are. The single most common question about a
+   tool like this is "where do I put my file / where did my output go", and
+   the honest answer is a path, shown. */
+.path { font: 11px/1.5 ui-monospace, Consolas, monospace; color: var(--muted);
+  margin-top: 6px; word-break: break-all; }
+#scenarioDrop { margin-top: 8px; padding: 10px; border: 1px dashed var(--line);
+  border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#scenarioDrop .hint { margin: 0; }
+#scenarioDrop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+#scenarioDrop button { padding: 7px 12px; font-size: 12px; }
+#results { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
+#results h2 { font-size: 13px; margin: 0 0 6px; }
+#resultsActions { margin-top: 10px; }
+#resultsActions button { padding: 7px 12px; font-size: 12px; }
+#resultsList { list-style: none; margin: 10px 0 0; padding: 0; max-height: 190px; overflow: auto; }
+#resultsList li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0;
+  font-size: 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+#resultsList a { color: var(--accent); text-decoration: none; word-break: break-all; }
+#resultsList a:hover { text-decoration: underline; }
+#resultsList span { color: var(--muted); white-space: nowrap; }
+#resultsList .dl { color: var(--muted); text-decoration: none; }
+/* The resolved destination, and a warning when it is not where you meant. */
+#resultsResolved { margin-top: 6px; }
+#resultsWarning { margin-top: 8px; padding: 9px 11px; border-radius: 10px; font-size: 12px;
+  background: color-mix(in srgb, var(--bad) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent); color: var(--ink); }
+#whereNote { margin-top: 8px; padding: 9px 11px; border-radius: 10px; font-size: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ink); }
+#whereNote code { font: 11px/1.5 ui-monospace, Consolas, monospace; word-break: break-all; }
+#pathRow { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+#pathRow input { flex: 1 1 auto; min-width: 0; }
+#pathRow button { padding: 8px 12px; font-size: 12px; white-space: nowrap; }
+#progressWrap { margin-top: 12px; }
+#progressBar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#progressFill { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+#progressText { margin-top: 6px; }
+#state.stopped { color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div id="brand">
+      <h1>Jemula802</h1>
+      <span id="state">idle</span>
+    </div>
+    <div id="viewTabs" role="tablist" aria-label="View" hidden></div>
+  </header>
+  <main>
+    <section id="setup">
+      <label for="scenario">Scenario</label>
+      <select id="scenario"></select>
+      <div id="scenarioDrop">
+        <button id="addBtn">Add scenario file…</button>
+        <span class="hint">or drop .xml files here</span>
+        <div id="scenarioPath" class="path"></div>
+      </div>
+      <input id="fileInput" type="file" accept=".xml" multiple hidden>
+
+      <div id="settings"></div>
+
+      <div id="runRow">
+        <button id="runBtn" class="primary">Run</button>
+        <button id="stopBtn" hidden>Stop</button>
+        <span id="hint" class="hint"></span>
+      </div>
+      <div id="progressWrap" hidden>
+        <div id="progressBar"><span id="progressFill"></span></div>
+        <div id="progressText" class="hint"></div>
+      </div>
+      <p class="hint">Your changes run against a copy. The scenario file you picked is never modified.
+        Browse chooses a folder on the machine running the simulation; to get results onto
+        this computer, use the results panel once the run finishes.</p>
+
+      <div id="results" hidden>
+        <h2>Results</h2>
+        <div id="resultsPath" class="path"></div>
+        <div id="resultsActions">
+          <button id="saveToFolder" class="primary" hidden>Save to folder on this PC…</button>
+          <button id="openResults" hidden>Open file location</button>
+          <button id="downloadAll">Download all (.zip)</button>
+        </div>
+        <div id="saveStatus" class="hint"></div>
+        <ul id="resultsList"></ul>
+      </div>
+    </section>
+
+    <section id="output">
+      <div id="viewerWrap">
+        <iframe id="viewer" title="Timeline" src="/viewer/timeline.html"></iframe>
+        <div id="placeholder" hidden></div>
+      </div>
+      <pre id="log">No run yet.</pre>
+    </section>
+  </main>
+</div>
+
+
+<script>
+(function () {
+  "use strict";
+
+  var scenarioSelect = document.getElementById("scenario");
+  var settingsBox = document.getElementById("settings");
+  var runBtn = document.getElementById("runBtn");
+  var stateEl = document.getElementById("state");
+  var logEl = document.getElementById("log");
+  var viewer = document.getElementById("viewer");
+  var placeholder = document.getElementById("placeholder");
+  var hint = document.getElementById("hint");
+  var stopBtn = document.getElementById("stopBtn");
+  var progressWrap = document.getElementById("progressWrap");
+  var progressFill = document.getElementById("progressFill");
+  var progressText = document.getElementById("progressText");
+  var currentRun = null, poll = null;
+  // Which snapshot the frame is currently showing, and how many polls in a
+  // row have failed. Both reset when a run starts.
+  var shownPercent = -1, pollFailures = 0;
+  // A snapshot of a long run is tens of megabytes. Loading a new one before
+  // the last has finished parsing cancels it, so a naive "reload on every
+  // boundary" never finishes a single load and the frame stays blank for the
+  // whole run. Load one at a time and keep only the newest request waiting.
+  var loadingTimeline = false, pendingTag = null;
+
+  function api(url, options) {
+    return fetch(url, options).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) {
+        throw new Error(j.error || (r.status + " " + r.statusText));
+      });
+      return r.json();
+    });
+  }
+
+  // ---- scenarios --------------------------------------------------------
+  var scenarioDrop = document.getElementById("scenarioDrop");
+  var scenarioPath = document.getElementById("scenarioPath");
+  var fileInput = document.getElementById("fileInput");
+
+  // Answer "where do these come from" on screen rather than in a README.
+  api("/api/paths").then(function (paths) {
+    scenarioPath.textContent = "Scanned: " + paths.scenarios
+      + (paths.writable ? "" : "  (read-only - uploads will fail)");
+  }).catch(function () { /* the dropdown still works without the path */ });
+
+  function loadScenarios(selectPath) {
+    return api("/api/scenarios").then(function (data) {
+      scenarioSelect.textContent = "";
+      data.scenarios.forEach(function (path) {
+        var opt = document.createElement("option");
+        opt.value = path;
+        opt.textContent = path.replace(/^my-simulations\/scenarios\//, "");
+        scenarioSelect.appendChild(opt);
+      });
+      var wanted = selectPath
+        ? data.scenarios.indexOf(selectPath)
+        // Prefer a headless example as the default pick - it is the one that
+        // behaves identically everywhere.
+        : data.scenarios.indexOf("my-simulations/scenarios/examples/Jemula802GettingStarted.xml");
+      scenarioSelect.selectedIndex = wanted >= 0 ? wanted : 0;
+      loadSettings();
+    });
+  }
+  loadScenarios().catch(showError);
+
+  /**
+   * Uploading, rather than an "open the folder" button.
+   *
+   * A web page cannot open a native folder, and when this runs in a container
+   * the folder it reads is inside that container - not one you could drop a
+   * file into from your desktop anyway. Sending the file is what "put my
+   * scenario where the app can see it" actually means here.
+   */
+  function uploadFiles(files) {
+    var queue = Array.prototype.slice.call(files).filter(function (f) {
+      return /\.xml$/i.test(f.name);
+    });
+    if (queue.length === 0) {
+      hint.textContent = "Scenarios are .xml files.";
+      return;
+    }
+    hint.textContent = "Adding " + queue.length + " file(s)\u2026";
+    var lastPath = null;
+    var chain = Promise.resolve();
+    queue.forEach(function (file) {
+      chain = chain.then(function () {
+        return file.text().then(function (text) {
+          return api("/api/upload?name=" + encodeURIComponent(file.name),
+                     { method: "POST", body: text })
+            .then(function (r) { lastPath = r.path; });
+        });
+      });
+    });
+    chain.then(function () {
+      hint.textContent = "Added.";
+      return loadScenarios(lastPath);
+    }).catch(function (e) { hint.textContent = ""; showError(e); });
+  }
+
+  document.getElementById("addBtn").addEventListener("click", function () { fileInput.click(); });
+  fileInput.addEventListener("change", function () { uploadFiles(fileInput.files); fileInput.value = ""; });
+
+  ["dragenter", "dragover"].forEach(function (type) {
+    scenarioDrop.addEventListener(type, function (e) {
+      e.preventDefault();
+      scenarioDrop.classList.add("over");
+    });
+  });
+  ["dragleave", "drop"].forEach(function (type) {
+    scenarioDrop.addEventListener(type, function (e) {
+      e.preventDefault();
+      scenarioDrop.classList.remove("over");
+    });
+  });
+  scenarioDrop.addEventListener("drop", function (e) {
+    if (e.dataTransfer && e.dataTransfer.files) uploadFiles(e.dataTransfer.files);
+  });
+  // A file dropped anywhere else would otherwise navigate the tab to it,
+  // losing the page - a confusing way to fail at "I dropped it on the app".
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { e.preventDefault(); });
+
+  scenarioSelect.addEventListener("change", loadSettings);
+
+  function loadSettings() {
+    settingsBox.textContent = "";
+    api("/api/scenario?path=" + encodeURIComponent(scenarioSelect.value))
+      .then(function (data) {
+        data.settings.forEach(function (s) {
+          if (!s.present) return;   // not every scenario has every element
+          settingsBox.appendChild(s.kind === "bool" ? boolField(s) : textField(s));
+        });
+      }).catch(showError);
+  }
+
+  function boolField(s) {
+    var wrap = document.createElement("div");
+    wrap.className = "check";
+    var input = document.createElement("input");
+    input.type = "checkbox";
+    input.id = "f_" + s.name;
+    input.checked = String(s.value).toLowerCase() === "true";
+    input.dataset.name = s.name;
+    input.dataset.kind = "bool";
+    var span = document.createElement("span");
+    span.textContent = s.label;
+    wrap.appendChild(input);
+    wrap.appendChild(span);
+    return wrap;
+  }
+
+  /**
+   * The results folder is a name, not a path - plus a way to actually find it.
+   *
+   * <p>It used to be free text with a folder browser bolted on. Both were
+   * wrong: the browser dialog listed folders inside the container, which is
+   * not where the user lives, and free text let a Windows path through that
+   * silently created a folder literally named "C:\Users\...". A name cannot
+   * go wrong, and "where did it go" is answered by the two buttons instead.
+   */
+  function decorateResultsField(input) {
+    var row = document.createElement("div");
+    row.id = "pathRow";
+    input.parentNode.insertBefore(row, input);
+    row.appendChild(input);
+
+    var openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.id = "openLocation";
+    openBtn.textContent = "Open file location";
+    openBtn.addEventListener("click", function () {
+      if (openBtn.dataset.mode === "copy") {
+        var path = openBtn.dataset.hostPath || "";
+        navigator.clipboard.writeText(path).then(function () {
+          hint.textContent = "Copied " + path;
+        }, function () {
+          hint.textContent = path;   // clipboard refused; show it to copy by hand
+        });
+        return;
+      }
+      openLocation(input.value);
+    });
+    row.appendChild(openBtn);
+
+    var resolved = document.createElement("div");
+    resolved.id = "resultsResolved";
+    resolved.className = "path";
+    row.parentNode.insertBefore(resolved, row.nextSibling);
+    var warning = document.createElement("div");
+    warning.id = "resultsWarning";
+    warning.hidden = true;
+    resolved.parentNode.insertBefore(warning, resolved.nextSibling);
+    var where = document.createElement("div");
+    where.id = "whereNote";
+    where.hidden = true;
+    warning.parentNode.insertBefore(where, warning.nextSibling);
+
+    function refreshResolved() {
+      api("/api/resolve?path=" + encodeURIComponent(input.value)).then(function (r) {
+        resolved.textContent = "Writes to: " + r.absolute;
+        warning.textContent = r.problem || "";
+        warning.hidden = !r.problem;
+        // Disabled rather than left to fail on click: inside a container there
+        // is no desktop to open a window on, and a button that always errors
+        // teaches people to distrust the ones that work.
+        // Three states, because the button can do three different amounts of
+        // good. Running natively it opens the file manager. In a container
+        // with the host folder known, it cannot open anything - but it can
+        // hand over the path to paste into Explorer, which is most of the
+        // value. With neither, it stays disabled rather than pretending.
+        openBtn.disabled = !!r.problem || (!r.canOpen && !r.hostHint);
+        if (r.canOpen) {
+          openBtn.textContent = "Open file location";
+          openBtn.title = "Show this folder in your file manager";
+          openBtn.dataset.mode = "open";
+        } else if (r.hostHint) {
+          openBtn.textContent = "Copy path";
+          openBtn.title = "Copy the Windows path so you can paste it into Explorer";
+          openBtn.dataset.mode = "copy";
+          openBtn.dataset.hostPath = joinHostPath(r.hostHint, input.value);
+        } else {
+          openBtn.textContent = "Open file location";
+          openBtn.title = "Not available from a container - see below";
+          openBtn.dataset.mode = "none";
+        }
+        // "/workspace" means nothing on the user's own machine, so say what it
+        // is rather than printing it and hoping.
+        if (r.inContainer) {
+          where.innerHTML = r.hostHint
+            ? "On this computer that folder is <code>"
+              + escapeHtml(joinHostPath(r.hostHint, input.value))
+              + "</code> - the files appear there as the run writes them."
+            : "That path is <b>inside the container</b>. To get the files onto this "
+              + "computer: <b>Save to folder on this PC</b> or <b>Download all</b> after a "
+              + "run, or mount a folder of yours once and every run lands there "
+              + "automatically:<br><code>docker run -p 8080:8080 "
+              + "-v \"C:\\your\\folder:/workspace/results\" jemula-dev</code>";
+          where.hidden = false;
+        } else {
+          where.hidden = true;
+        }
+      }).catch(function () { resolved.textContent = ""; });
+    }
+    input.addEventListener("input", debounce(refreshResolved, 300));
+    refreshResolved();
+    return refreshResolved;
+  }
+
+  /** Host root + folder name, in the host's own separator style. */
+  function joinHostPath(root, name) {
+    var sep = root.indexOf("\\") >= 0 ? "\\" : "/";
+    return root.replace(/[\\/]+$/, "") + sep + (name || "");
+  }
+
+  function escapeHtml(text) {
+    var d = document.createElement("div");
+    d.textContent = String(text);
+    return d.innerHTML;
+  }
+
+  function debounce(fn, ms) {
+    var timer = null;
+    return function () {
+      clearTimeout(timer);
+      timer = setTimeout(fn, ms);
+    };
+  }
+
+  /**
+   * Opens the folder in the operating system's own file manager - Explorer,
+   * Finder, whatever the desktop uses - which is the thing people mean by
+   * "open file location". Only the machine actually running the console has a
+   * desktop to open it on; in a container the server says so and the message
+   * points at the route that does work.
+   */
+  function openLocation(name) {
+    api("/api/open?path=" + encodeURIComponent(name))
+      .then(function () { hint.textContent = "Opened in your file manager."; })
+      .catch(function (e) { hint.textContent = ""; showError(e); });
+  }
+
+  function textField(s) {
+    var frag = document.createDocumentFragment();
+    var label = document.createElement("label");
+    label.setAttribute("for", "f_" + s.name);
+    label.textContent = s.label;
+    var small = document.createElement("small");
+    small.textContent = s.element + " @ " + s.name;
+    label.appendChild(small);
+    var input = document.createElement("input");
+    input.type = s.kind === "number" ? "number" : "text";
+    input.id = "f_" + s.name;
+    input.value = s.value;
+    input.dataset.name = s.name;
+    frag.appendChild(label);
+    frag.appendChild(input);
+    if (s.name === "Path2Results") {
+      // Decorated after it is in the document, so the Browse button and the
+      // resolved-path line can be inserted around it.
+      setTimeout(function () { decorateResultsField(input); }, 0);
+    }
+    return frag;
+  }
+
+  // ---- running ----------------------------------------------------------
+  runBtn.addEventListener("click", function () {
+    var body = new URLSearchParams();
+    body.set("path", scenarioSelect.value);
+    settingsBox.querySelectorAll("input").forEach(function (input) {
+      if (!input.dataset.name) return;
+      body.set(input.dataset.name,
+        input.dataset.kind === "bool" ? String(input.checked) : input.value);
+    });
+
+    setState("running");
+    // A new run means the previous one's view is irrelevant: open the new
+    // run at its start again, even if the user had panned away.
+    try {
+      var vw = viewer.contentWindow;
+      if (vw && typeof vw.jemulaReset === "function") vw.jemulaReset();
+    } catch (notReady) { /* a fresh frame opens at the start anyway */ }
+    runBtn.disabled = true;
+    stopBtn.hidden = false;
+    progressWrap.hidden = false;
+    progressFill.style.width = "0%";
+    progressText.textContent = "starting\u2026";
+
+    logEl.textContent = "";
+    hint.textContent = "";
+
+    shownPercent = -1;
+    pollFailures = 0;
+    loadingTimeline = false;
+    pendingTag = null;
+
+    api("/api/run", { method: "POST", body: body })
+      .then(function (data) {
+        currentRun = data.id;
+        poll = setInterval(check, 700);
+        check();
+      }).catch(function (e) { showError(e); runBtn.disabled = false; });
+  });
+
+  function check() {
+    api("/api/run?id=" + encodeURIComponent(currentRun)).then(function (data) {
+      // Follow the tail only if the reader is already there. Forcing the
+      // scroll every poll makes it impossible to read anything further up
+      // while a run is going.
+      var pinned = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 4;
+      logEl.textContent = data.log;
+      if (pinned) {
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+      progressFill.style.width = (data.percent || 0) + "%";
+      progressText.textContent = (data.percent || 0) + "% \u00b7 " + formatElapsed(data.elapsedMs);
+      if (data.state === "running") {
+        // The engine writes a fresh timeline on every ten-percent boundary, so
+        // reload only when one has actually landed. Reloading resets pan and
+        // zoom, which is the price of watching it fill in as it runs.
+        // Load at nought too: the engine writes an empty timeline before the
+        // first event, so the frame shows the axes immediately and fills in,
+        // rather than sitting on a placeholder until ten percent has elapsed.
+        var pct = data.percent || 0;
+        if (pct !== shownPercent) {
+          shownPercent = pct;
+          showTimeline(pct);
+        }
+        return;
+      }
+      clearInterval(poll);
+      runBtn.disabled = false;
+      stopBtn.hidden = true;
+      setState(data.state);
+      if (data.state === "done" && data.results) {
+        showTimeline("done");
+        showResults();
+        // Hand the timeline the keyboard as soon as it loads. Key events go
+        // to the focused document, and an embedded frame does not have focus
+        // until something inside it is clicked - so I, O and the arrow keys
+        // would appear dead until the user happened to click the canvas,
+        // with nothing on screen explaining why.
+        viewer.addEventListener("load", function focusOnce() {
+          viewer.removeEventListener("load", focusOnce);
+          try { viewer.contentWindow.focus(); } catch (crossOrigin) { /* same origin here */ }
+        });
+      } else if (data.state === "stopped") {
+        hint.textContent = "Stopped early - the timeline shows what had run by then.";
+      } else {
+        // These go beside the Run button rather than over the plot: the timeline
+        // is always on screen now, and covering it to explain itself would hide
+        // the very thing being explained.
+        hint.textContent = data.state === "done"
+          ? "The run finished but wrote no timeline."
+          : "The run failed - see the log below.";
+      }
+    }).catch(function (e) {
+      // A dropped poll is not a dead run - the simulation carries on regardless.
+      // Giving up on the first failure reported healthy runs as failed and never
+      // recovered, so allow a few blips before believing it.
+      pollFailures += 1;
+      if (pollFailures < 5) {
+        return;
+      }
+      clearInterval(poll);
+      runBtn.disabled = false;
+      showError(e);
+    });
+  }
+
+  // Points the frame at the run's timeline. The query string is a cache-buster:
+  // each snapshot overwrites the same URL, so without it the browser would keep
+  // showing the first one it fetched.
+  // Fetch the snapshot and hand it to the viewer already on screen. Pointing
+  // the frame at a new URL reloads the whole document, which blanks the canvas
+  // and throws away the pan and zoom - once per ten percent, that reads as the
+  // timeline blinking. The viewer exposes jemulaApply for exactly this.
+  function showTimeline(tag) {
+    if (loadingTimeline) {
+      pendingTag = tag;          // newest wins; intermediate snapshots are skipped
+      return;
+    }
+    loadingTimeline = true;
+    var url = "/runs/" + currentRun + "/timeline.js?snapshot=" + encodeURIComponent(tag);
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("timeline " + r.status);
+      return r.text();
+    }).then(function (js) {
+      var w = viewer.contentWindow;
+      if (!w || typeof w.jemulaApply !== "function") {
+        // The frame is not ready to be fed yet (first paint, or it was
+        // navigated). Load it the slow way this once; it will be ready next time.
+        viewer.src = "/runs/" + currentRun + "/timeline.html?snapshot=" + encodeURIComponent(tag);
+        return;
+      }
+      // The payload is a plain assignment to window.JEMULA_TIMELINE.
+      w.eval(js);
+      w.jemulaApply(w.JEMULA_TIMELINE);
+    }).catch(function () {
+      // A snapshot that is not there yet is not an error worth showing; the
+      // next boundary will bring another.
+    }).then(function () {
+      loadingTimeline = false;
+      if (pendingTag !== null) {
+        var next = pendingTag;
+        pendingTag = null;
+        showTimeline(next);
+      }
+    });
+  }
+
+  stopBtn.addEventListener("click", function () {
+    if (!currentRun) return;
+    stopBtn.disabled = true;
+    progressText.textContent = "stopping\u2026";
+    api("/api/stop?id=" + encodeURIComponent(currentRun))
+      .catch(showError)
+      .then(function () { stopBtn.disabled = false; });
+  });
+
+  function formatElapsed(ms) {
+    var total = Math.round((ms || 0) / 1000);
+    var mins = Math.floor(total / 60), secs = total % 60;
+    return mins > 0 ? mins + "m " + secs + "s" : secs + "s";
+  }
+
+  /**
+   * Lists what the run wrote, with a download for each and one for the lot.
+   *
+   * <p>There is no "open the results folder" button for the same reason there
+   * is no "open the scenarios folder" one: the folder is inside the container.
+   * A download is the operation that gets a file onto the machine you are
+   * sitting at - and the browser's own save dialog is the folder picker,
+   * so you can put it wherever you like.
+   */
+  function showResults() {
+    api("/api/results?id=" + encodeURIComponent(currentRun)).then(function (data) {
+      var box = document.getElementById("results");
+      var list = document.getElementById("resultsList");
+      document.getElementById("resultsPath").textContent = "Written to: " + data.path;
+      list.textContent = "";
+      data.files.forEach(function (file) {
+        var li = document.createElement("li");
+        // Clicking the name opens the file - timeline.html renders, .csv and
+        // .m show as text. The separate arrow downloads it. Forcing every
+        // click to download made looking at a result harder than it is on a
+        // desktop, which is the opposite of the point.
+        var a = document.createElement("a");
+        a.href = "/runs/" + currentRun + "/" + encodeURIComponent(file.name);
+        a.textContent = file.name;
+        a.target = "_blank";
+        a.rel = "noopener";
+        var right = document.createElement("span");
+        var size = document.createElement("span");
+        size.textContent = formatSize(file.size);
+        var dl = document.createElement("a");
+        dl.href = a.href;
+        dl.className = "dl";
+        dl.setAttribute("download", file.name);
+        dl.textContent = " \u2193";
+        dl.title = "Download " + file.name;
+        right.appendChild(size);
+        right.appendChild(dl);
+        li.appendChild(a);
+        li.appendChild(right);
+        list.appendChild(li);
+      });
+      document.getElementById("downloadAll").onclick = function () {
+        window.location.href = "/runs/" + currentRun + "/all.zip";
+      };
+      var openHere = document.getElementById("openResults");
+      // Only offered where it can work: a container has no desktop to open a
+      // window on, and a button that always fails is worse than no button.
+      openHere.hidden = !data.canOpen;
+      openHere.onclick = function () {
+        api("/api/open?path=" + encodeURIComponent(data.path)).then(function () {
+          document.getElementById("saveStatus").textContent = "Opened in your file manager.";
+        }).catch(showError);
+      };
+      wireSaveToFolder(data.files);
+      box.hidden = false;
+    }).catch(function () { /* a run with no results simply shows no panel */ });
+  }
+
+  /**
+   * Writes the run's results straight into a real folder on the user's own
+   * machine, through the browser's native folder chooser.
+   *
+   * <p>This is the one place a native dialog genuinely fits. The picker next
+   * to the results *field* has to choose a folder on the machine doing the
+   * writing - the container - and no browser API can name a folder there. The
+   * File System Access API chooses a folder on *this* computer and hands back
+   * a writable handle, which is exactly right for getting output out: no zip
+   * to unpack, no volume mount decided in advance, and the files land where
+   * you point.
+   *
+   * <p>Chromium-only, and only in a secure context (localhost qualifies).
+   * Everywhere else the button stays hidden and the .zip download - which
+   * opens the browser's own save dialog - remains the way out.
+   */
+  function wireSaveToFolder(files) {
+    var button = document.getElementById("saveToFolder");
+    var status = document.getElementById("saveStatus");
+    if (typeof window.showDirectoryPicker !== "function") {
+      button.hidden = true;
+      status.textContent = "";
+      return;
+    }
+    button.hidden = false;
+    status.textContent = "";
+    button.onclick = function () {
+      // Must be called straight from the click: the API refuses a picker that
+      // is not tied to a user gesture, and an await before it loses that.
+      window.showDirectoryPicker({ mode: "readwrite" }).then(function (dir) {
+        status.textContent = "Saving\u2026";
+        button.disabled = true;
+        var written = 0;
+        // Sequential on purpose. Writing forty handles at once is no faster
+        // over localhost and makes a partial failure much harder to report.
+        var chain = Promise.resolve();
+        files.forEach(function (file) {
+          chain = chain.then(function () {
+            return fetch("/runs/" + currentRun + "/" + encodeURIComponent(file.name))
+              .then(function (r) {
+                if (!r.ok) throw new Error(file.name + ": " + r.status);
+                return r.blob();
+              })
+              .then(function (blob) { return dir.getFileHandle(file.name, { create: true })
+                .then(function (handle) { return handle.createWritable(); })
+                .then(function (writable) {
+                  return writable.write(blob).then(function () { return writable.close(); });
+                }); })
+              .then(function () {
+                written++;
+                status.textContent = "Saving\u2026 " + written + " of " + files.length;
+              });
+          });
+        });
+        return chain.then(function () {
+          status.textContent = "Saved " + written + " files to " + dir.name + ".";
+          button.disabled = false;
+        });
+      }).catch(function (e) {
+        button.disabled = false;
+        // Closing the chooser is a normal thing to do, not an error to report.
+        status.textContent = (e && e.name === "AbortError") ? "" : "Could not save: " + (e.message || e);
+      });
+    };
+  }
+
+  function formatSize(bytes) {
+    if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + " MB";
+    if (bytes >= 1024) return Math.round(bytes / 1024) + " KB";
+    return bytes + " B";
+  }
+
+  function setState(state) {
+    stateEl.textContent = state;
+    stateEl.className = state;
+  }
+
+  function showError(e) {
+    setState("failed");
+    logEl.textContent = String(e.message || e);
+  }
+
+  // The timeline's tabs - Packets when the run records it, and one per plot -
+  // are drawn here in the header. The frame reports them on every snapshot and
+  // shows the one picked.
+  var viewTabs = document.getElementById("viewTabs");
+  var drawnTabs = "";
+  window.jemulaTabs = function (labels, selected) {
+    var key = JSON.stringify([labels, selected]);
+    if (key === drawnTabs) return;          // every snapshot reports; redraw only on change
+    drawnTabs = key;
+    var hadFocus = viewTabs.contains(document.activeElement);
+    viewTabs.hidden = labels.length < 2;
+    viewTabs.textContent = "";
+    labels.forEach(function (label, k) {
+      var tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "tab";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(k === selected));
+      tab.tabIndex = k === selected ? 0 : -1;
+      tab.textContent = label;
+      tab.title = label;
+      tab.onclick = function () { selectTab(k); };
+      viewTabs.appendChild(tab);
+      if (hadFocus && k === selected) tab.focus();
+    });
+  };
+  function selectTab(k) {
+    try { viewer.contentWindow.jemulaSelectTab(k); } catch (notReady) { /* the next load reports again */ }
+  }
+  // Left and right move between the tabs, as in any tab strip.
+  viewTabs.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    var tabs = Array.prototype.slice.call(viewTabs.children);
+    var at = tabs.indexOf(document.activeElement);
+    if (at < 0) return;
+    var next = Math.max(0, Math.min(tabs.length - 1, at + (e.key === "ArrowRight" ? 1 : -1)));
+    e.preventDefault();
+    selectTab(next);
+  });
+
+  // The timeline owns the theme, for itself and for this page around it: one
+  // toggle, in the toolbar it belongs to.
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.jemulaTheme) {
+      document.documentElement.setAttribute("data-theme", e.data.jemulaTheme);
+    }
+  });
+})();
+</script>
+</body>
+</html>

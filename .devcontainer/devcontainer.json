@@ -4,8 +4,9 @@
     "dockerfile": "../Dockerfile",
     "context": ".."
   },
-  "forwardPorts": [8888],
+  "forwardPorts": [8080, 8888],
   "portsAttributes": {
+    "8080": { "label": "Jemula802 console", "onAutoForward": "openBrowser" },
     "8888": { "label": "JupyterLab", "onAutoForward": "openBrowser" }
   },
   "customizations": {

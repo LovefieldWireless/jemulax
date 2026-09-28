@@ -1,0 +1,1328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jemula802 timeline</title>
+<style>
+/* Palette mirrors JE802GuiContext so the browser and the Swing window agree.
+   Change one, change the other. */
+:root {
+  --bg: #181a22;
+  --panel: #12141b;
+  --toolbar: #1e212b;
+  --ink: #e8eaf2;
+  --muted: #9aa0b4;
+  --accent: #4285f4;
+  --grid: #2c3040;
+  --frame-fill: #ddc073;
+  --frame-line: #5a5a64;
+  --nav: #00c85a;
+  --backoff-window: #2f4a7a;
+  --backoff-elapsed: #6f9be8;
+}
+:root[data-theme="light"] {
+  --bg: #ececf4;
+  --panel: #f6f6fb;
+  --toolbar: #e2e4ee;
+  --ink: #1a1c24;
+  --muted: #5d6273;
+  --accent: #4285f4;
+  --grid: #c4c8d6;
+  --frame-fill: #ddc073;
+  --frame-line: #787884;
+  --nav: #00a048;
+  --backoff-window: #a8bde4;
+  --backoff-elapsed: #4d78c8;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font: 13px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+#app { display: flex; flex-direction: column; height: 100%; }
+
+/* Toolbar: same split as the desktop window - what is drawn on the left,
+   how it looks on the right - and it wraps instead of hiding controls. */
+#toolbar {
+  display: flex; flex-wrap: wrap; gap: 8px 10px;
+  align-items: center; padding: 10px 12px;
+  background: var(--toolbar); flex: none;
+}
+#toolbar .spacer { flex: 1 1 auto; min-width: 0; }
+button {
+  font: inherit; font-weight: 600; color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 10%, var(--toolbar));
+  border: 0; border-radius: 16px; padding: 9px 16px; cursor: pointer;
+  white-space: nowrap; touch-action: manipulation;
+}
+button:hover { filter: brightness(1.14); }
+button:active { filter: brightness(0.9); }
+button.on { background: var(--accent); color: #fff; }
+button.icon { padding: 9px 12px; }
+button[disabled] { color: var(--muted); cursor: default; filter: none; }
+
+#plot { position: relative; flex: 1 1 auto; min-height: 0; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+/* Floating zoom card, as on the desktop window. Fixed width so the readout
+   changing never resizes it. */
+#zoom {
+  position: absolute; right: 14px; bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: 16px;
+  background: color-mix(in srgb, var(--toolbar) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+#zoomText { width: 116px; text-align: center; font-weight: 600; font-size: 12px; }
+#zoomText small { display: block; font-weight: 400; color: var(--muted); }
+
+#inspect { position: absolute; z-index: 5; min-width: 190px; padding: 10px 12px;
+  border-radius: 14px; background: var(--toolbar); color: var(--ink);
+  box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 12px; line-height: 1.55;
+  border: 1px solid var(--line); }
+#inspect h4 { margin: 0 0 6px; font-size: 12px; }
+#inspect table { border-collapse: collapse; }
+#inspect td { padding: 1px 0; }
+#inspect td.k { color: var(--muted); padding-right: 12px; white-space: nowrap; }
+#inspect td.v { font-variant-numeric: tabular-nums; }
+#inspectClose { position: absolute; top: 6px; right: 8px; padding: 2px 7px; border-radius: 10px;
+  font-size: 12px; line-height: 1.4; }
+#scroll { flex: none; padding: 0; background: var(--toolbar); }
+/* Packets, and a tab for each plot. Inside the console its header carries
+   these tabs and this bar stays hidden. */
+#tabs { display: flex; flex: none; padding: 0 12px; overflow-x: auto; scrollbar-width: none;
+  background: var(--toolbar); border-bottom: 1px solid var(--line); }
+#tabs::-webkit-scrollbar { display: none; }
+#tabs .tab { background: transparent; border-radius: 0; padding: 10px 14px 8px; color: var(--muted);
+  border-bottom: 2px solid transparent; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+#tabs .tab:hover { color: var(--ink); filter: none; }
+#tabs .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+#app.plotView .packetsOnly, #app.noPackets .packetsOnly, #app:not(.plotView) .plotOnly { display: none; }
+#plots { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; }
+#tabs[hidden], #plots[hidden], #plot[hidden], #scroll[hidden] { display: none; }
+.plotCard { flex: 1 1 auto; min-height: 260px; display: flex; flex-direction: column;
+  background: var(--panel); border-radius: 14px; padding: 10px 12px 6px; }
+.plotCard h3 { margin: 0 0 4px; font-size: 13px; }
+.plotCard .note, .plotCard .hint { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.plotCard canvas { display: block; width: 100%; flex: 1 1 0; min-height: 180px; }
+#scroll input { width: 100%; margin: 0; display: block; accent-color: var(--accent); }
+
+dialog {
+  border: 0; border-radius: 14px; padding: 0; color: var(--ink);
+  background: var(--panel); max-width: min(440px, 92vw);
+}
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog h2 { margin: 0; padding: 12px 16px; background: var(--accent); color: #fff; font-size: 14px; }
+dialog .body { padding: 14px 16px 18px; }
+dialog p { margin: 0 0 10px; }
+dialog span { color: var(--muted); }
+#empty {
+  position: absolute; inset: 0; display: none;
+  align-items: center; justify-content: center; color: var(--muted); padding: 24px;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="tabs" role="tablist" aria-label="View" hidden></div>
+  <div id="toolbar">
+    <button id="backoffBtn" class="on packetsOnly">Backoff</button>
+    <button id="navBtn" class="on packetsOnly">NAV</button>
+    <button id="channelBtn" class="packetsOnly">Channel: all</button>
+    <button id="pngBtn" class="plotOnly" title="Save this plot as a PNG image, as it looks now">Save PNG</button>
+    <span class="spacer"></span>
+    <button id="framesBtn" class="on packetsOnly">Frames: filled</button>
+    <button id="themeBtn">Theme: Dark</button>
+    <button id="infoBtn" class="icon" aria-label="How to navigate">?</button>
+  </div>
+  <div id="plot">
+    <canvas id="canvas"></canvas>
+<div id="inspect" hidden></div>
+    <div id="empty"></div>
+    <div id="zoom">
+      <button id="zoomOut" class="icon" aria-label="Zoom out">&minus;</button>
+      <div id="zoomText" title="How much simulated time the view shows">&ndash;<small>0 &ndash; 0 ms</small></div>
+      <button id="zoomIn" class="icon" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+  <div id="plots" hidden></div>
+  <div id="scroll"><input id="scrollbar" type="range" min="0" max="100000" value="0" step="1" aria-label="Pan"></div>
+</div>
+
+<dialog id="help">
+  <h2>Navigating the timeline</h2>
+  <div class="body">
+    <p><b>Pan</b><br><span>Drag the timeline, scroll the wheel, swipe on a touch screen, use the arrow keys, or the bar below the plot.</span></p>
+    <p><b>Zoom</b><br><span>The + and &minus; buttons, the I and O keys, Ctrl+wheel, or pinch on a touch screen.</span></p>
+    <p><b>Show and hide</b><br><span>Use the toolbar buttons, or their keys: F for the frames, B for the backoff, N for the NAV, C for the channel.</span></p>
+    <p><b>Plots</b><br><span>Throughput and Delay, at the top next to Packets (a run records Packets with showGui="true"), draw the run's statistics as they are written to its .csv files. Every plot the algorithms draw (ShowPlot="true") gets a tab of its own too. Click a name in a plot's legend to hide or show its line, double-click to show only that line. Save PNG saves the plot as an image, in the theme on screen.</span></p>
+    <p><b>Big runs</b><br><span>The timeline of a big run stops after its first 600,000 events, marked where it stops; the rest is not displayed for performance reasons. The results files always cover the whole run.</span></p>
+    <p style="margin:0"><button id="helpClose">Close</button></p>
+  </div>
+</dialog>
+
+<script src="timeline.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var data = window.JEMULA_TIMELINE;
+  var canvas = document.getElementById("canvas");
+  var ctx = canvas.getContext("2d");
+
+  // Geometry, copied from the desktop renderer rather than approximated.
+  // Every number here has a counterpart in the Java: GUTTER is
+  // JE802GuiContext.LEFT_GUTTER_PX, STATION_H/STATION_GAP are
+  // thePixel_per_Station / thePixel_between_Stations, and the band maths
+  // below is JE802Drawable.bandTop/bandBottom.
+  //
+  // The first version of this viewer invented its own proportions, which is
+  // why the blocks, arrows and backoff bars all sat differently: it drew one
+  // row per station, where the desktop divides each station's lane into four
+  // access-category bands and places NAV and backoff inside the band for
+  // their own AC.
+  var GUTTER = 84;
+  var STATION_H = 50;
+  var STATION_GAP = 10;
+  var LANE = STATION_H + STATION_GAP;
+  var TOP = 44;             // room for the time axis
+  var LABEL_ZOOM_MIN = 20;  // thePixel_per_ms_LABELS
+  var MIN_WIDTH_FOR_ANY_LABEL = 45;
+  var MIN_WIDTH_FOR_END_TIME_LABEL = 100;
+  var MIN_WIDTH_TO_DRAW_BAR = 10;
+
+  // JE802GuiTimePanel.CHANNEL_PALETTE - frames are coloured by their RF
+  // channel, not by a single fixed fill.
+  var CHANNEL_PALETTE = [
+    [120, 170, 214], [100, 188, 178], [220, 136, 150], [140, 184, 116],
+    [170, 156, 214], [224, 146, 96], [216, 184, 92], [128, 134, 208],
+    [196, 146, 200]
+  ];
+
+  var view = { t0: 0, pxPerMs: 10, initialPxPerMs: 10 };
+  var show = { backoff: true, nav: true, framesFilled: true, channel: 0 };
+  var span = { min: 0, max: 0 };
+
+  if (!data) {
+    document.getElementById("empty").style.display = "flex";
+    document.getElementById("empty").textContent =
+      "timeline.js was not loaded. Keep it in the same folder as this page.";
+    return;
+  }
+
+  // ---- the columnar payload, kept flat ---------------------------------
+  //
+  // Deliberately NOT unpacked into one array per record. A four-station run
+  // is 1.3 million records; turning those into 1.3 million little arrays
+  // costs hundreds of megabytes and buys nothing, since every read here is
+  // already by index.
+  //
+  // Each kind also gets a start-time index and its longest duration, which
+  // is what makes drawing cheap: the records arrive in simulation order, so
+  // the first one that can touch the viewport is a binary search away and
+  // the loop stops as soon as it runs past the right-hand edge. Scanning all
+  // 1.3 million every frame took 1.3 seconds per redraw - panning was
+  // impossible.
+  function Track(flat, width) {
+    this.a = flat || [];
+    this.w = width;
+    this.n = Math.floor(this.a.length / width);
+    this.starts = new Float64Array(this.n);
+    this.maxDur = 0;
+    var monotonic = true;
+    for (var i = 0; i < this.n; i++) {
+      var t = this.a[i * width];
+      this.starts[i] = t;
+      if (i > 0 && t < this.starts[i - 1]) monotonic = false;
+      var d = width > 1 ? this.a[i * width + 1] : 0;
+      if (d > this.maxDur) this.maxDur = d;
+    }
+    // The binary search below assumes sorted starts. The simulation emits in
+    // time order so this holds, but if a future change ever breaks that the
+    // symptom would be silently missing drawables rather than an error -
+    // fall back to a full scan instead.
+    this.sorted = monotonic;
+  }
+
+  /** Index of the first record that can still be visible at time t0. */
+  Track.prototype.from = function (t0) {
+    if (!this.sorted) return 0;
+    var target = t0 - this.maxDur, lo = 0, hi = this.n;
+    while (lo < hi) {
+      var mid = (lo + hi) >> 1;
+      if (this.starts[mid] < target) lo = mid + 1; else hi = mid;
+    }
+    return lo;
+  };
+
+  var FW, BW, NW, frames, backoffs, navs, labels, stations, channels;
+  var cutMs = null, lastMs = 0;
+  // Scrollbar positions: fine enough that dragging moves smoothly even zoomed
+  // in on a long run (1000 steps jumped 100 ms at a time over 100 s).
+  var SCROLL_STEPS = 100000;
+  var everApplied = false;
+  /**
+   * Whether the view should follow the newest data, like tailing a log.
+   *
+   * <p>A live run hands over a trailing window of events - 26-40s, then
+   * 66-80s, then 106-120s. Holding the viewport still while that happens
+   * means every snapshot after the first lands outside the visible range, so
+   * the canvas sits empty and the run looks frozen until the final file
+   * arrives. Following the tail is what makes watching a run mean anything.
+   *
+   * <p>It stops the moment the user pans or zooms: they have said where they
+   * want to look, and yanking the view away from them would be worse than
+   * not following at all.
+   *
+   * <p>Off by default: the view opens at the start of the run and stays
+   * there, and a live snapshot holds the start of the run (the oldest rows)
+   * for that reason. A host can still switch it on with jemulaFollow(true).
+   */
+  var followLive = false;
+
+  // Swapping the data in place, rather than reloading the page around it, is
+  // what keeps a live run from blinking: the host fetches the next snapshot
+  // and hands it here, and the view - where the user has panned and zoomed to
+  // - is left exactly where they put it.
+  function applyData(d) {
+    if (!d) return;
+    scenarioName = (d.scenario || "").split(/[\\/]/).pop().replace(/\.xml$/i, "");
+    hasPackets = d.packets !== false;
+    FW = d.frameFields.length;
+    BW = d.backoffFields.length;
+    NW = d.navFields.length;
+    frames   = new Track(d.frames,   FW);
+    backoffs = new Track(d.backoffs, BW);
+    navs     = new Track(d.navs,     NW);
+    labels   = d.labels || [];
+    stations = d.stations || [];
+    channels = (d.channels || []).slice().sort(function (a, b) { return a - b; });
+    // A big run is recorded from its start up to a limit; cutMs is where the
+    // timeline stops, and the page says so there rather than going on blank.
+    cutMs = typeof d.cutMs === "number" ? d.cutMs : null;
+    lastMs = d.lastMs || 0;
+    computeSpan();
+    // "Hidden" and "none exist" must not look the same - the same honesty the
+    // desktop window's NAV button has.
+    var navButton = document.getElementById("navBtn");
+    if (navButton) {
+      var none = navs.n === 0;
+      navButton.disabled = none;
+      navButton.textContent = none ? "NAV: none" : "NAV";
+      if (none) {
+        show.nav = false;
+        navButton.classList.remove("on");
+      } else {
+        navButton.classList.toggle("on", show.nav);
+      }
+    }
+    if (!everApplied) {
+      // The first snapshot of a run is written before its first event, so it
+      // is empty; the opening zoom is chosen from the first one with frames.
+      if (frames.n > 0) {
+        everApplied = true;
+        chooseOpeningZoom();
+      }
+    } else if (followLive) {
+      // Keep the right-hand edge on the newest event, preserving the zoom the
+      // user is at (or the opening one).
+      view.t0 = Math.max(0, span.max - visibleMs());
+    }
+    if (typeof setPlots === "function") setPlots(d.plots);
+    if (typeof resize === "function") resize();
+    if (typeof refresh === "function") refresh();
+    else if (typeof draw === "function") draw();
+  }
+  window.jemulaApply = applyData;
+  /** Lets the host re-arm following when it starts a new run. */
+  window.jemulaFollow = function (on) { followLive = !!on; };
+  /** Lets the host start a new run's view afresh: its opening zoom, at its start. */
+  window.jemulaReset = function () { everApplied = false; };
+
+  function computeSpan() {
+    var max = 0, min = Infinity;
+    [frames, backoffs, navs].forEach(function (track) {
+      for (var i = 0; i < track.n; i++) {
+        var t = track.a[i * track.w], d = track.a[i * track.w + 1];
+        if (t + d > max) max = t + d;
+        if (t < min) min = t;
+      }
+    });
+    // A cut-off timeline ends where it was cut: the scrollbar covers what is
+    // shown, and the cut itself is marked (drawCut).
+    span.max = Math.max(max, cutMs || 0) || 1;
+    span.min = isFinite(min) ? min : 0;
+  }
+
+  /**
+   * Marks where a big run's timeline stops: hatched from the cut on, with
+   * the reason. Nothing is drawn past it - no partial or made-up entries.
+   * Drawn under the shapes, so a frame that started before the cut stays whole.
+   */
+  function drawCut(w, h) {
+    if (cutMs === null) return;
+    var x0 = Math.max(GUTTER, timeToX(cutMs));
+    if (x0 >= w) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, TOP - 18, w - x0, h - TOP + 18);
+    ctx.clip();
+    ctx.strokeStyle = css("--grid");
+    ctx.lineWidth = 1;
+    for (var x = x0 - h; x < w; x += 14) {
+      ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + h, 0); ctx.stroke();
+    }
+    if (w - x0 > 150) {
+      ctx.fillStyle = css("--muted");
+      ctx.font = "600 13px " + getComputedStyle(document.body).fontFamily;
+      var lines = ["Not displayed for performance reasons.",
+        "The timeline stops at " + formatMs(cutMs) + " ms of " + formatMs(lastMs) + " ms;",
+        "the results cover the whole run."];
+      lines.forEach(function (text, i) { ctx.fillText(text, x0 + 14, TOP + 8 + i * 18); });
+    }
+    ctx.restore();
+  }
+
+  // Opening zoom is derived from how long a frame actually is in THIS
+  // scenario, not from the run's length. A 41-second run whose frames are
+  // 0.09ms long renders every one of them sub-pixel at any zoom that fits
+  // the whole run on screen - the first version opened on an apparently
+  // empty timeline for exactly that reason. Aim for a typical frame about
+  // 14px wide; the median ignores the outliers (RTS/CTS/ACK are far shorter
+  // than a data frame).
+  function chooseOpeningZoom() {
+    var target = 14;
+    var durations = [];
+    for (var i = 0; i < frames.n; i++) durations.push(frames.a[i * FW + 1]);
+    durations.sort(function (a, b) { return a - b; });
+    var median = durations.length ? durations[Math.floor(durations.length / 2)] : 0;
+    view.pxPerMs = median > 0
+      ? Math.max(1e-6, Math.min(100000, target / median))
+      : Math.max(0.0005, Math.min(10, 900 / Math.max(1, Math.min(span.max, 120))));
+    view.initialPxPerMs = view.pxPerMs;
+    // Start at the first event, not at t=0. Nothing says a run begins at
+    // zero - this one's first frame is at 2.17ms, so opening at the origin
+    // showed an empty screen and looked broken.
+    view.t0 = Math.max(0, span.min - 0.05 * plotWidth() / view.pxPerMs);
+  }
+
+  // ---- drawing ----------------------------------------------------------
+  function css(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function resize() {
+    var dpr = window.devicePixelRatio || 1;
+    var r = canvas.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.round(r.width * dpr));
+    canvas.height = Math.max(1, Math.round(r.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // refresh(), not draw(): the visible time range is derived from the plot
+    // width, so a resize changes the readout as well as the picture. Calling
+    // draw() alone left the card showing the range computed while the width
+    // was still zero - "0 - 0 ms" beside an axis reading 2.1-3.0 ms, which is
+    // worse than showing nothing.
+    refresh();
+  }
+
+  function plotWidth() { return canvas.getBoundingClientRect().width - GUTTER; }
+  function timeToX(ms) { return GUTTER + (ms - view.t0) * view.pxPerMs; }
+  function xToTime(x)  { return view.t0 + (x - GUTTER) / view.pxPerMs; }
+  /** JE802Frame.boxFor: the block spans its station's whole lane. */
+  function frameTop(sta) { return TOP + 2 + sta * LANE; }
+  function frameHeight() { return STATION_H - 4; }
+
+  /** JE802Drawable.bandHeight: a quarter-lane, floored at 12px. */
+  function bandHeight() { return Math.max(12, STATION_H / 4); }
+
+  /** JE802Drawable.bandTop/bandBottom: the middle 60% of the AC's quarter. */
+  function bandEdge(sta, ac, fraction) {
+    var h = bandHeight();
+    return TOP + fraction * h + (ac - 1) * h + sta * LANE;
+  }
+
+  function channelColor(rf) {
+    var c = CHANNEL_PALETTE[((rf % CHANNEL_PALETTE.length) + CHANNEL_PALETTE.length) % CHANNEL_PALETTE.length];
+    return "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+  }
+
+  /**
+   * JE802GuiTimePanel.contrastingTextColor - black or white, whichever
+   * actually contrasts better, by WCAG contrast ratio rather than by a
+   * threshold on a weighted RGB average.
+   */
+  function contrastingText(rf) {
+    var c = CHANNEL_PALETTE[((rf % CHANNEL_PALETTE.length) + CHANNEL_PALETTE.length) % CHANNEL_PALETTE.length];
+    function channel(v) {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+    var lum = 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
+    var againstBlack = (lum + 0.05) / 0.05;
+    var againstWhite = 1.05 / (lum + 0.05);
+    return againstBlack >= againstWhite ? "#000" : "#fff";
+  }
+
+  /** JETime.toString() */
+  function formatTime(ms) { return ms.toFixed(3) + " ms"; }
+  function visibleMs() { return plotWidth() / view.pxPerMs; }
+
+  function niceStep(targetPx) {
+    var raw = targetPx / view.pxPerMs;              // ms per gridline
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var norm = raw / mag;
+    var step = norm >= 5 ? 5 : norm >= 2 ? 2 : 1;
+    return step * mag;
+  }
+
+  /** The next 1-2-5 tier above this one: 0.2 -> 0.5 -> 1 -> 2 -> 5 -> 10. */
+  function nextNiceStep(step) {
+    var mag = Math.pow(10, Math.floor(Math.log10(step)));
+    var norm = Math.round(step / mag);
+    if (norm < 2) return 2 * mag;
+    if (norm < 5) return 5 * mag;
+    return 10 * mag;
+  }
+
+  /** Enough decimals to tell one tick from the next, and no more. */
+  function axisDecimalsFor(step) {
+    return Math.max(0, Math.min(4, Math.ceil(-Math.log10(step))));
+  }
+
+  function visible(t, dur, ch) {
+    if (show.channel !== 0 && ch !== show.channel) return false;
+    return t + dur >= view.t0 && t <= view.t0 + visibleMs();
+  }
+
+  function draw() {
+    var w = canvas.getBoundingClientRect().width;
+    var h = canvas.getBoundingClientRect().height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = css("--bg");
+    ctx.fillRect(0, 0, w, h);
+
+    // Nothing applied yet. Painting the background and stopping is correct
+    // here, and the guard is load-bearing rather than defensive: draw() is
+    // reached from resize(), which the browser can fire before the first
+    // payload arrives. Reading frames.n on that path threw, and because the
+    // throw escaped the init sequence the data was never applied at all -
+    // leaving every toolbar button calling a draw() that failed the same way,
+    // so the whole toolbar looked dead.
+    if (!frames) {
+      return;
+    }
+
+    // time axis
+    // Tick spacing and label precision are chosen together, because each
+    // depends on the other: more decimals means a wider label, which needs a
+    // bigger gap, which may need fewer decimals. Settle it by measuring the
+    // widest label this step would actually produce and widening the step
+    // until it fits.
+    //
+    // Decimals come from the gap between ticks, never from the magnitude of
+    // the numbers. Rounding by magnitude printed "4760 ms, 4760 ms, 4761 ms,
+    // 4761 ms" once ticks were a fraction of a millisecond apart - adjacent
+    // labels collapsing onto one value, which makes the axis actively
+    // misleading rather than merely coarse.
+    ctx.font = "600 12px " + getComputedStyle(document.body).fontFamily;
+    var step = niceStep(110);
+    var axisDecimals = axisDecimalsFor(step);
+    // Climb to the next nice tier until the labels fit, rather than nudging
+    // the target pixel gap: a small nudge re-snaps to the same 1/2/5 tier and
+    // the loop spins without ever widening anything, which is how the labels
+    // stayed overlapped the first time round.
+    for (var attempt = 0; attempt < 8; attempt++) {
+      var sample = (view.t0 + visibleMs()).toFixed(axisDecimals) + " ms";
+      if (step * view.pxPerMs >= ctx.measureText(sample).width + 18) break;
+      step = nextNiceStep(step);
+      axisDecimals = axisDecimalsFor(step);
+    }
+    var first = Math.ceil(view.t0 / step) * step;
+    ctx.strokeStyle = css("--grid");
+    ctx.fillStyle = css("--muted");
+    ctx.lineWidth = 1;
+    ctx.font = "600 12px " + getComputedStyle(document.body).fontFamily;
+    for (var t = first; t <= view.t0 + visibleMs(); t += step) {
+      var x = Math.round(timeToX(t)) + 0.5;
+      if (x < GUTTER) continue;
+      ctx.beginPath(); ctx.moveTo(x, TOP - 18); ctx.lineTo(x, h); ctx.stroke();
+      ctx.fillText(t.toFixed(axisDecimals) + " ms", x + 6, 22);
+    }
+
+    drawCut(w, h);
+
+    // Shapes in the desktop's own order, then all text - see
+    // drawFrameLabels() for why the text is a separate pass.
+    drawFrames();
+    drawBackoffs();
+    if (show.nav) drawNavs();
+    drawFrameLabels();
+    drawStationLabels(w);
+  }
+
+  function drawFrames() {
+    var end = view.t0 + visibleMs();
+    var a = frames.a, outline = css("--frame-line");
+    var h = frameHeight();
+    ctx.lineWidth = 1;
+    for (var i = frames.from(view.t0); i < frames.n; i++) {
+      var o = i * FW, t = a[o];
+      if (t > end) break;
+      if (!visible(t, a[o + 1], a[o + 4])) continue;
+      var x = timeToX(t);
+      var wpx = Math.max(1, Math.round(a[o + 1] * view.pxPerMs));
+      var y = frameTop(a[o + 2]);
+      // Rounded 4px box filled in the RF channel's colour, outlined - the
+      // shape JE802Frame.drawBlock produces.
+      roundRect(x, y, wpx, h, 4);
+      if (show.framesFilled) {
+        ctx.fillStyle = channelColor(a[o + 3]);
+        ctx.fill();
+      }
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+    }
+  }
+
+  /**
+   * Frame text, in a pass of its own after every shape is drawn.
+   *
+   * <p>Not a stylistic choice: JE802Drawable explains that drawables paint in
+   * time order, so a later shape paints over an earlier one. That is correct
+   * for shapes - a NAV really does lie across the backoff beneath it - and
+   * ruinous for text, which stops being readable the moment anything crosses
+   * it. Shapes first, then all labels, so text uniformly wins.
+   */
+  function drawFrameLabels() {
+    if (view.pxPerMs <= LABEL_ZOOM_MIN) return;
+    var end = view.t0 + visibleMs();
+    var a = frames.a;
+    var lineHeight = 12;          // bold 10px, matching the Java FontMetrics
+    var ascent = 9;
+    ctx.font = "bold 10px " + getComputedStyle(document.body).fontFamily;
+    var maxLines = Math.max(0, Math.floor((frameHeight() - 2) / lineHeight));
+    for (var i = frames.from(view.t0); i < frames.n; i++) {
+      var o = i * FW, t = a[o];
+      if (t > end) break;
+      if (!visible(t, a[o + 1], a[o + 4])) continue;
+      var wpx = Math.max(1, Math.round(a[o + 1] * view.pxPerMs));
+      if (wpx < MIN_WIDTH_FOR_ANY_LABEL) continue;
+      var x = timeToX(t), y = frameTop(a[o + 2]);
+      // Priority order is the Java's: what the frame is, who it is for, how
+      // fast it went, when it started.
+      var seq = FW > 8 ? a[o + 8] : -1;
+      var type = labels[a[o + 5]] || "";
+      var lines = [seq >= 0 ? type + " " + seq : type, labels[a[o + 7]] || "",
+                   labels[a[o + 6]] || "", formatTime(t)];
+      var toDraw = Math.min(maxLines, lines.length);
+      ctx.fillStyle = contrastingText(a[o + 3]);
+      var ty = y + ascent;
+      for (var k = 0; k < toDraw; k++) {
+        // Text wider than the block it belongs to reads as if it belonged to the
+        // next one along. Click the block for the values that did not fit.
+        if (ctx.measureText(lines[k]).width + 4 <= wpx) {
+          ctx.fillText(lines[k], x + 2, ty);
+        }
+        ty += lineHeight;
+      }
+      // The end time only means anything next to the start time, so it waits
+      // until the start time (lowest priority) has made the cut.
+      if (toDraw === lines.length && wpx >= MIN_WIDTH_FOR_END_TIME_LABEL) {
+        var endLabel = formatTime(t + a[o + 1]);
+        ctx.fillText(endLabel, x + wpx - ctx.measureText(endLabel).width - 2, y + ascent);
+      }
+    }
+  }
+
+  function drawBackoffs() {
+    if (!show.backoff) return;
+    // Two bars from the same instant filling the AC's band: the whole
+    // contention window first, then how much of it has elapsed on top.
+    // Independent durations - the window may be the wider - so neither can
+    // be derived from the other. JE802Backoff.draw, and it skips bars under
+    // 10px because a sliver is noise rather than information.
+    var win = css("--backoff-window"), el = css("--backoff-elapsed");
+    var end = view.t0 + visibleMs(), a = backoffs.a;
+    for (var i = backoffs.from(view.t0); i < backoffs.n; i++) {
+      var o = i * BW, t = a[o];
+      if (t > end) break;
+      var elapsed = a[o + 1], cwTime = a[o + 5], ac = a[o + 3], sta = a[o + 2];
+      if (!visible(t, Math.max(elapsed, cwTime), a[o + 6])) continue;
+      var x = timeToX(t);
+      var yTop = bandEdge(sta, ac, 0.2);
+      var hpx = bandEdge(sta, ac, 0.8) - yTop;
+      var wWin = Math.round(Math.max(1, cwTime * view.pxPerMs));
+      var wEl = Math.round(Math.max(1, elapsed * view.pxPerMs));
+      if (wWin > MIN_WIDTH_TO_DRAW_BAR) { ctx.fillStyle = win; ctx.fillRect(x, yTop, wWin, hpx); }
+      if (wEl > MIN_WIDTH_TO_DRAW_BAR)  { ctx.fillStyle = el;  ctx.fillRect(x, yTop, wEl, hpx); }
+    }
+  }
+
+  function drawNavs() {
+    // A left-hand upright with two diagonals meeting at the far end: an
+    // arrow, not a block, because a NAV is a station choosing to stay silent
+    // and must not look like airtime being used. Drawn inside the AC's own
+    // band so it lines up with that category's backoff bar.
+    ctx.strokeStyle = css("--nav");
+    ctx.lineWidth = 2;
+    var viewEnd = view.t0 + visibleMs(), a = navs.a;
+    for (var i = navs.from(view.t0); i < navs.n; i++) {
+      var o = i * NW, t = a[o];
+      if (t > viewEnd) break;
+      if (!visible(t, a[o + 1], a[o + 4])) continue;
+      var sta = a[o + 2], ac = a[o + 3];
+      var x = timeToX(t);
+      var tip = x + Math.max(1, a[o + 1] * view.pxPerMs);
+      var top = bandEdge(sta, ac, 0.2), bot = bandEdge(sta, ac, 0.8);
+      var mid = bot + (top - bot) / 2;
+      ctx.beginPath();
+      ctx.moveTo(x, bot); ctx.lineTo(x, top);
+      ctx.moveTo(x, bot); ctx.lineTo(tip, mid);
+      ctx.moveTo(x, top); ctx.lineTo(tip, mid);
+      ctx.stroke();
+    }
+  }
+
+  function drawStationLabels(w) {
+    ctx.fillStyle = css("--toolbar");
+    ctx.fillRect(0, TOP - 24, GUTTER - 6, canvas.getBoundingClientRect().height);
+    ctx.font = "600 12px " + getComputedStyle(document.body).fontFamily;
+    for (var r = 0; r < stations.length; r++) {
+      var y = frameTop(r) + frameHeight() / 2;
+      ctx.fillStyle = css("--accent");
+      roundRect(8, y - 11, 64, 22, 11);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.fillText("Station " + stations[r], 14, y + 4);
+    }
+  }
+
+  /** Builds a rounded-rect path; the caller fills and/or strokes it. */
+  function roundRect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function formatMs(ms) {
+    return Math.abs(ms) >= 100 ? Math.round(ms).toString() : (Math.round(ms * 10) / 10).toString();
+  }
+
+  // ---- view control ------------------------------------------------------
+  function clamp() {
+    if (view.t0 < 0) view.t0 = 0;
+    var maxStart = Math.max(0, span.max - visibleMs() * 0.2);
+    if (view.t0 > maxStart) view.t0 = maxStart;
+  }
+
+  /** The user has chosen where to look; stop dragging the view around. */
+  function stopFollowing() {
+    followLive = false;
+  }
+
+  function zoomAt(factor, anchorX) {
+    stopFollowing();
+    var anchorT = xToTime(anchorX);
+    view.pxPerMs = Math.min(100000, Math.max(1e-8, view.pxPerMs * factor));
+    view.t0 = anchorT - (anchorX - GUTTER) / view.pxPerMs;
+    refresh();
+  }
+
+  function refresh() {
+    clamp();
+    document.getElementById("zoomText").innerHTML =
+      formatZoom() + "<small>" + formatMs(view.t0) + " &ndash; " +
+      formatMs(view.t0 + visibleMs()) + " ms</small>";
+    var bar = document.getElementById("scrollbar");
+    bar.value = String(Math.round(SCROLL_STEPS * view.t0 / Math.max(1e-9, span.max)));
+    draw();
+  }
+
+  /**
+   * The zoom as the simulated time the view is wide - "60 ms", "2.5 s" - which
+   * says what is on screen, where a percentage of the opening zoom did not.
+   */
+  function formatZoom() {
+    var ms = visibleMs();
+    if (ms >= 1000) return (ms / 1000).toFixed(ms >= 10000 ? 0 : 1) + " s";
+    if (ms >= 1) return ms.toFixed(ms >= 100 ? 0 : 1) + " ms";
+    return (ms * 1000).toFixed(ms >= 0.1 ? 0 : 1) + " µs";
+  }
+
+  // ---- inspector ----------------------------------------------------------
+  var inspect = document.getElementById("inspect");
+
+  function frameAt(px, py) {
+    var a = frames.a, h = frameHeight(), found = -1;
+    for (var i = frames.from(view.t0); i < frames.n; i++) {
+      var o = i * FW, t = a[o];
+      if (timeToX(t) > px) break;
+      if (!visible(t, a[o + 1], a[o + 4])) continue;
+      var x = timeToX(t), w = Math.max(2, a[o + 1] * view.pxPerMs), y = frameTop(a[o + 2]);
+      // Keep looking: later rows are drawn on top, so the last hit is the one
+      // the eye considers clicked.
+      if (px >= x && px <= x + w && py >= y && py <= y + h) found = o;
+    }
+    return found;
+  }
+
+  function row(k, v) {
+    return '<tr><td class="k">' + k + '</td><td class="v">' + v + "</td></tr>";
+  }
+
+  function inspectAt(e) {
+    var r = canvas.getBoundingClientRect();
+    var o = frameAt(e.clientX - r.left, e.clientY - r.top);
+    if (o < 0) { inspect.hidden = true; return; }
+    var a = frames.a;
+    var start = a[o], dur = a[o + 1], seq = FW > 8 ? a[o + 8] : -1;
+    var html = "<h4>" + (labels[a[o + 5]] || "frame") +
+      (seq >= 0 ? " <span style='color:var(--muted)'>#" + seq + "</span>" : "") + "</h4><table>";
+    html += row("station", stations[a[o + 2]]);
+    html += row("destination", labels[a[o + 7]] || "-");
+    html += row("rate", labels[a[o + 6]] || "-");
+    html += row("start", formatTime(start));
+    html += row("end", formatTime(start + dur));
+    html += row("duration", formatTime(dur));
+    html += row("channel", a[o + 4]);
+    html += "</table><button id='inspectClose' title='Close'>x</button>";
+    inspect.innerHTML = html;
+    inspect.hidden = false;
+    // Place it near the click but never off-screen.
+    var w = inspect.offsetWidth, h = inspect.offsetHeight;
+    var left = Math.min(e.clientX - r.left + 12, r.width - w - 8);
+    var top = Math.min(e.clientY - r.top + 12, r.height - h - 8);
+    inspect.style.left = Math.max(8, left) + "px";
+    inspect.style.top = Math.max(8, top) + "px";
+    document.getElementById("inspectClose").onclick = function () { inspect.hidden = true; };
+  }
+
+  // ---- input -------------------------------------------------------------
+  var dragging = false, lastX = 0, pointers = new Map(), pinchDist = 0;
+
+  var pressX = 0, pressY = 0;
+  canvas.addEventListener("pointerdown", function (e) {
+    // Record where the press landed before anything that can throw. Pointer
+    // capture is a nicety - losing it costs a smooth drag - but if it throws
+    // first, the press origin is never recorded and every subsequent click is
+    // measured against 0,0, so nothing is ever treated as a click at all.
+    pressX = e.clientX; pressY = e.clientY;
+    pointers.set(e.pointerId, e.clientX);
+    dragging = true; lastX = e.clientX;
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (captureUnavailable) { /* drag still works without it */ }
+  });
+  canvas.addEventListener("pointermove", function (e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, e.clientX);
+    if (pointers.size === 2) {
+      var xs = Array.from(pointers.values());
+      var d = Math.abs(xs[0] - xs[1]);
+      if (pinchDist) zoomAt(d / pinchDist, (xs[0] + xs[1]) / 2);
+      pinchDist = d;
+      return;
+    }
+    if (!dragging) return;
+    stopFollowing();
+    view.t0 -= (e.clientX - lastX) / view.pxPerMs;
+    lastX = e.clientX;
+    refresh();
+  });
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchDist = 0;
+    if (pointers.size === 0) dragging = false;
+  }
+  canvas.addEventListener("pointerup", function (e) {
+    // A click is a press that did not travel - anything further is a pan, and
+    // opening a panel at the end of a drag would be infuriating.
+    if (Math.abs(e.clientX - pressX) < 4 && Math.abs(e.clientY - pressY) < 4) {
+      inspectAt(e);
+    }
+    endPointer(e);
+  });
+  canvas.addEventListener("pointercancel", endPointer);
+
+  canvas.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    // deltaY is fractional on a trackpad; using its sign only would jump.
+    if (e.ctrlKey) zoomAt(Math.pow(1.2, -e.deltaY / 100), e.offsetX);
+    else { stopFollowing(); view.t0 += (e.deltaX || e.deltaY) / view.pxPerMs; refresh(); }
+  }, { passive: false });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.target.tagName === "INPUT" || document.getElementById("help").open) return;
+    var mid = GUTTER + plotWidth() / 2;
+    var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    // F, B, N and C are the old Java window's keys, which the Jemula Guide
+    // teaches: here they press the toolbar button that took each one over.
+    var toggles = { f: "framesBtn", b: "backoffBtn", n: "navBtn", c: "channelBtn" };
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (key === "i" || key === "+" || key === "=") zoomAt(1.2, mid);
+    else if (key === "o" || key === "-") zoomAt(1 / 1.2, mid);
+    else if (key === "ArrowLeft")  { stopFollowing(); view.t0 -= 40 / view.pxPerMs; refresh(); }
+    else if (key === "ArrowRight") { stopFollowing(); view.t0 += 40 / view.pxPerMs; refresh(); }
+    else if (toggles[key] && shown < 0) {
+      var button = document.getElementById(toggles[key]);
+      if (button.disabled) return;
+      button.click();
+    }
+    else return;
+    e.preventDefault();
+  });
+
+  document.getElementById("scrollbar").addEventListener("input", function (e) {
+    stopFollowing();
+    view.t0 = span.max * (Number(e.target.value) / SCROLL_STEPS);
+    refresh();
+  });
+
+  document.getElementById("zoomIn").onclick  = function () { zoomAt(1.2, GUTTER + plotWidth() / 2); };
+  document.getElementById("zoomOut").onclick = function () { zoomAt(1 / 1.2, GUTTER + plotWidth() / 2); };
+
+  // ---- toolbar -----------------------------------------------------------
+  var navBtn = document.getElementById("navBtn");
+  // Deliberately no data inspected here. Wiring runs before the first payload
+  // arrives, so reading navs.n at this point threw - and because the throw
+  // escaped before a single onclick was assigned, every button on the toolbar
+  // went dead, not just this one. Whether a run has NAVs is decided in
+  // applyData, where the data actually exists.
+  navBtn.onclick = function () {
+    show.nav = !show.nav; navBtn.classList.toggle("on", show.nav); draw();
+  };
+  var backoffBtn = document.getElementById("backoffBtn");
+  backoffBtn.onclick = function () {
+    show.backoff = !show.backoff; backoffBtn.classList.toggle("on", show.backoff); draw();
+  };
+  var framesBtn = document.getElementById("framesBtn");
+  framesBtn.onclick = function () {
+    show.framesFilled = !show.framesFilled;
+    framesBtn.textContent = "Frames: " + (show.framesFilled ? "filled" : "outline");
+    framesBtn.classList.toggle("on", show.framesFilled);
+    draw();
+  };
+  var channelBtn = document.getElementById("channelBtn");
+  channelBtn.onclick = function () {
+    // all -> each channel in turn -> all again
+    var i = show.channel === 0 ? -1 : channels.indexOf(show.channel);
+    show.channel = i + 1 < channels.length ? channels[i + 1] : 0;
+    channelBtn.textContent = "Channel: " + (show.channel === 0 ? "all" : show.channel);
+    channelBtn.classList.toggle("on", show.channel !== 0);
+    draw();
+  };
+  var themeBtn = document.getElementById("themeBtn");
+  themeBtn.onclick = function () {
+    var light = document.documentElement.getAttribute("data-theme") === "light";
+    var mode = light ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", mode);
+    themeBtn.textContent = "Theme: " + (light ? "Dark" : "Light");
+    themeBtn.classList.toggle("on", light);
+    draw();
+    if (shown >= 0) renderPlot();
+    // Embedded, this toolbar is the only theme control on screen, so the page
+    // around it follows rather than carrying a second toggle of its own.
+    if (window.self !== window.top) {
+      try { window.parent.postMessage({ jemulaTheme: mode }, "*"); } catch (noHost) { /* fine */ }
+    }
+  };
+  // ---- plots ------------------------------------------------------------------
+  // The algorithms' plots (ShowPlot="true"), drawn here instead of in windows
+  // of their own, one at a time: each plot has a tab next to Packets. Inside
+  // the console the tabs are in its header; anywhere else - opened on its own,
+  // or embedded in a notebook - this page shows them in a bar of its own.
+  var plotsData = [];
+  var wanted = null;   // the plot tab picked, by plotKeys(); null for Packets
+  var shown = -1;      // the plot on screen, by index; -1 for Packets
+  // False when the run recorded no packet timeline (showGui="false"): then
+  // there is no Packets tab, and the first plot - Throughput - opens instead.
+  var hasPackets = true;
+  var tabsBar = document.getElementById("tabs");
+  var plotsView = document.getElementById("plots");
+  var SERIES_COLORS = ["#4285f4", "#e8710a", "#12b5cb", "#e52592", "#9334e6", "#7cb342", "#f9ab00"];
+  var hostTabs = false;
+  try {
+    hostTabs = window.parent !== window && window.parent.jemulaHostsTabs === true;
+  } catch (otherOrigin) { /* not the console */ }
+
+  function setPlots(plots) {
+    plotsData = plots || [];
+    showView();
+  }
+  window.jemulaSetPlots = setPlots;
+
+  /** What a tab stands for across snapshots and runs: the title, and which one of that title. */
+  function plotKeys() {
+    var seen = {};
+    return plotsData.map(function (plot) {
+      var title = plot.title || "";
+      seen[title] = (seen[title] || 0) + 1;
+      return title + "\u0000" + seen[title];
+    });
+  }
+
+  /** Picks a tab: -1 for Packets, otherwise the index of a plot. */
+  function selectView(i) {
+    wanted = i >= 0 && i < plotsData.length ? plotKeys()[i] : null;
+    showView();
+  }
+  window.jemulaSelectView = selectView;
+
+  // A picked plot stays picked through new snapshots and new runs. While it is
+  // missing - a new run that has not plotted yet - Packets shows, and the plot
+  // comes back as soon as it is there.
+  function showView() {
+    var i = wanted === null ? -1 : plotKeys().indexOf(wanted);
+    if (i < 0 && !hasPackets && plotsData.length) i = 0;
+    var nothing = i < 0 && !hasPackets;   // no packets and no plots at all
+    var back = i < 0 && shown >= 0;
+    shown = i;
+    var app = document.getElementById("app");
+    app.classList.toggle("plotView", i >= 0);
+    app.classList.toggle("noPackets", !hasPackets);
+    document.getElementById("plot").hidden = i >= 0 || nothing;
+    document.getElementById("scroll").hidden = i >= 0 || nothing;
+    plotsView.hidden = i < 0 && !nothing;
+    renderTabs();
+    if (i >= 0) {
+      renderPlot();
+    } else if (nothing) {
+      plotsView.textContent = "";
+      var note = document.createElement("div");
+      note.className = "plotCard";
+      note.textContent = "This run recorded no packet timeline (showGui=\"false\") and drew no plots.";
+      plotsView.appendChild(note);
+    } else if (back) {
+      resize();
+    }
+  }
+
+  /** The tabs: Packets when the run has a packet timeline, then one per plot. */
+  function tabLabels() {
+    var labels = plotsData.map(function (plot, i) { return plot.title || ("Plot " + (i + 1)); });
+    return hasPackets ? ["Packets"].concat(labels) : labels;
+  }
+  /** Picks a tab by its position in tabLabels(). */
+  function selectTab(k) {
+    selectView(hasPackets ? k - 1 : k);
+  }
+  window.jemulaSelectTab = selectTab;
+
+  function renderTabs() {
+    var labels = tabLabels();
+    var selected = hasPackets ? shown + 1 : shown;
+    if (hostTabs) {
+      tabsBar.hidden = true;
+      try { window.parent.jemulaTabs(labels, selected); } catch (hostGone) { /* nothing to tell */ }
+      return;
+    }
+    tabsBar.hidden = labels.length < 2;
+    tabsBar.textContent = "";
+    labels.forEach(function (label, k) {
+      var tab = document.createElement("button");
+      tab.className = "tab";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(k === selected));
+      tab.textContent = label;
+      tab.title = label;
+      tab.onclick = function () { selectTab(k); };
+      tabsBar.appendChild(tab);
+    });
+  }
+
+  function renderPlot() {
+    // Rebuilt each time: cheap next to the drawing, and a live run replaces the data.
+    var plot = plotsData[shown];
+    plotsView.textContent = "";
+    var card = document.createElement("div");
+    card.className = "plotCard";
+    var title = document.createElement("h3");
+    title.textContent = plot.title || ("Plot " + (shown + 1));
+    card.appendChild(title);
+    var cut = plot.series.filter(function (s) { return s.cut; }).map(function (s) { return s.name; });
+    if (cut.length) {
+      var note = document.createElement("div");
+      note.className = "note";
+      note.textContent = "Not displayed past 200,000 points for performance reasons: " + cut.join(", ") + ".";
+      card.appendChild(note);
+    }
+    if (plot.legend && plot.series.length > 1) {
+      var hint = document.createElement("div");
+      hint.className = "hint";
+      hint.textContent = "Click a name in the legend to hide or show its line; double-click it to show only that line.";
+      card.appendChild(hint);
+    }
+    var c = document.createElement("canvas");
+    card.appendChild(c);
+    plotsView.appendChild(card);
+    drawPlot(c, plot);
+    // The legend is the switch for its lines. The same canvas is redrawn, not
+    // rebuilt: a double-click has to land on the element its two clicks did.
+    c.onclick = function (e) {
+      var name = legendHit(c, e);
+      if (name === null) return;
+      var key = lineKey(plotsData[shown], name);
+      hiddenLines[key] = !hiddenLines[key];
+      drawPlot(c, plotsData[shown]);
+    };
+    c.ondblclick = function (e) {
+      var name = legendHit(c, e);
+      if (name === null) return;
+      var p = plotsData[shown];
+      var alone = p.series.every(function (s) { return s.name === name || hiddenLines[lineKey(p, s.name)]; });
+      p.series.forEach(function (s) { hiddenLines[lineKey(p, s.name)] = !alone && s.name !== name; });
+      drawPlot(c, p);
+    };
+    c.onmousemove = function (e) { c.style.cursor = legendHit(c, e) === null ? "" : "pointer"; };
+  }
+
+  // Lines hidden from their plot's legend, kept through snapshots and runs.
+  var hiddenLines = {};
+  function lineKey(plot, name) { return (plot.title || "") + "\u0000" + name; }
+
+  function legendHit(c, e) {
+    var r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    var boxes = c.legendBoxes || [];
+    for (var i = 0; i < boxes.length; i++) {
+      var b = boxes[i];
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.name;
+    }
+    return null;
+  }
+
+  // The order a plot's lines are drawn and listed in. The run's statistics
+  // (built-in plots) list the totals first, then the station pairs by number;
+  // an algorithm's plot keeps the order its series were added in.
+  function seriesOrder(plot) {
+    var order = plot.series.map(function (s, i) { return i; });
+    if (!plot.builtIn) return order;
+    function rank(name) { return name === "total" ? 0 : name.indexOf("(total)") >= 0 ? 1 : 2; }
+    return order.sort(function (i, j) {
+      var a = plot.series[i].name, b = plot.series[j].name;
+      return rank(a) - rank(b) || naturalCompare(a, b);
+    });
+  }
+  function naturalCompare(a, b) {
+    var ax = a.match(/\d+|\D+/g) || [], bx = b.match(/\d+|\D+/g) || [];
+    for (var i = 0; i < Math.min(ax.length, bx.length); i++) {
+      if (ax[i] === bx[i]) continue;
+      if (/^\d/.test(ax[i]) && /^\d/.test(bx[i])) return Number(ax[i]) - Number(bx[i]);
+      return ax[i] < bx[i] ? -1 : 1;
+    }
+    return ax.length - bx.length;
+  }
+  // Seven fixed colours; past seven lines, evenly spread hues, so 36 stations
+  // are still told apart.
+  function seriesColor(pos, count) {
+    if (count <= SERIES_COLORS.length) return SERIES_COLORS[pos];
+    return "hsl(" + Math.round((217 + pos * 137.508) % 360) + ", 70%, 55%)";
+  }
+
+  // The plot on screen as a PNG, with its title (and any cut-off note) on top,
+  // in the theme on screen - switch to Light first for a report. Drawn afresh
+  // at twice the screen's resolution at least, so it stays sharp in a
+  // document. The browser saves it with its other downloads.
+  var scenarioName = "";
+  document.getElementById("pngBtn").onclick = function () {
+    var plot = plotsData[shown];
+    var onScreen = plotsView.querySelector("canvas");
+    if (!plot || !onScreen || !onScreen.clientWidth) return;
+    var dpr = Math.max(2, window.devicePixelRatio || 1);
+    var c = document.createElement("canvas");
+    drawPlot(c, plot, { w: onScreen.clientWidth, h: onScreen.clientHeight, dpr: dpr });
+    var title = plot.title || ("Plot " + (shown + 1));
+    var note = plotsView.querySelector(".note");
+    var band = Math.round((note ? 52 : 34) * dpr);
+    var out = document.createElement("canvas");
+    out.width = c.width;
+    out.height = c.height + band;
+    var g = out.getContext("2d");
+    var font = getComputedStyle(document.body).fontFamily;
+    g.fillStyle = css("--bg");
+    g.fillRect(0, 0, out.width, out.height);
+    g.textBaseline = "middle";
+    g.fillStyle = css("--ink");
+    g.font = "600 " + Math.round(14 * dpr) + "px " + font;
+    g.fillText(title, Math.round(14 * dpr), Math.round(17 * dpr));
+    if (note) {
+      g.fillStyle = css("--muted");
+      g.font = Math.round(12 * dpr) + "px " + font;
+      g.fillText(note.textContent, Math.round(14 * dpr), Math.round(38 * dpr));
+    }
+    g.drawImage(c, 0, band);
+    var name = [scenarioName, title].filter(Boolean).join(" ")
+      .replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "plot";
+    out.toBlob(function (blob) {
+      if (!blob) return;
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name + ".png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+    }, "image/png");
+  };
+
+  function niceTicks(lo, hi, count) {
+    if (!isFinite(lo) || !isFinite(hi)) return [];
+    if (!(hi > lo)) return [lo];
+    var raw = (hi - lo) / Math.max(1, count);
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var step = [1, 2, 2.5, 5, 10].map(function (m) { return m * mag; })
+      .filter(function (s) { return s >= raw; })[0] || 10 * mag;
+    // Each tick from its index: adding up steps stalls on ranges a few rounding steps wide.
+    var first = Math.ceil(lo / step), n = Math.floor(hi / step + 1e-9) - first;
+    if (!(n >= 0 && n <= 1000) || Math.abs(first) > Math.pow(2, 52)) return [lo, hi];
+    var ticks = [];
+    for (var k = 0; k <= n; k++) {
+      var v = (first + k) * step;
+      ticks.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+    }
+    return ticks;
+  }
+  function tickText(v) {
+    var a = Math.abs(v);
+    return a !== 0 && (a >= 1e5 || a < 1e-3) ? v.toExponential(1) : String(Math.round(v * 1e4) / 1e4);
+  }
+
+  /** Draws at the canvas's size on screen, or at size {w, h, dpr} for an image. */
+  function drawPlot(c, plot, size) {
+    var dpr = size ? size.dpr : window.devicePixelRatio || 1;
+    var w = size ? size.w : c.clientWidth, h = size ? size.h : c.clientHeight;
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    var g = c.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var font = getComputedStyle(document.body).fontFamily;
+    g.fillStyle = css("--bg");
+    g.fillRect(0, 0, w, h);
+    var order = seriesOrder(plot), count = order.length;
+    function hidden(s) { return !!hiddenLines[lineKey(plot, s.name)]; }
+    var legend = plot.legend && count > 0;
+    var L = 70, R = 14, B = 42;
+
+    // The legend first: as many rows as its names need, and the plot below them.
+    var entries = [];
+    if (legend) {
+      g.font = "600 12px " + font;
+      var ex = L, row = 0;
+      order.forEach(function (k, pos) {
+        var s = plot.series[k], width = 22 + g.measureText(s.name).width;
+        if (ex > L && ex + width > w - R) { ex = L; row++; }
+        entries.push({ s: s, pos: pos, x: ex, row: row, width: width });
+        ex += width + 18;
+      });
+    }
+    var T = legend ? 12 + (entries[entries.length - 1].row + 1) * 18 : 12;
+    var pw = w - L - R, ph = h - T - B;
+    if (pw < 20 || ph < 20) return;
+
+    var xMin = 0, xMax = plot.duration > 0 ? plot.duration : 0, yMin = Infinity, yMax = -Infinity;
+    plot.series.forEach(function (s) {
+      var shownLine = !hidden(s);
+      for (var i = 0; i < s.x.length; i++) {
+        if (!(plot.duration > 0) && s.x[i] > xMax) xMax = s.x[i];
+        if (!shownLine) continue;
+        var y = s.y[i];
+        if (y === null || !isFinite(y)) continue;
+        if (y < yMin) yMin = y;
+        if (y > yMax) yMax = y;
+      }
+    });
+    if (plot.fixedY) { yMin = plot.yMin; yMax = plot.yMax; }
+    else if (!isFinite(yMin)) { yMin = 0; yMax = 1; }
+    else if (yMax - yMin <= Math.abs(yMax) * 1e-9) {
+      var d = yMax !== 0 ? Math.abs(yMax) * 0.1 : 1;   // constant: centre it
+      yMin -= d; yMax += d;
+    } else {
+      var pad = (yMax - yMin) * 0.05;
+      yMin -= pad; yMax += pad;
+    }
+    if (!(xMax > xMin)) xMax = xMin + 1;
+    function X(v) { return L + (v - xMin) / (xMax - xMin) * pw; }
+    function Y(v) { return T + ph - (v - yMin) / (yMax - yMin) * ph; }
+
+    g.strokeStyle = css("--grid");
+    g.fillStyle = css("--muted");
+    g.lineWidth = 1;
+    g.font = "12px " + font;
+    niceTicks(yMin, yMax, Math.max(2, Math.floor(ph / 45))).forEach(function (v) {
+      var y = Math.round(Y(v)) + 0.5, t = tickText(v);
+      g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke();
+      g.fillText(t, L - 8 - g.measureText(t).width, y + 4);
+    });
+    niceTicks(xMin, xMax, Math.max(2, Math.floor(pw / 90))).forEach(function (v) {
+      var x = Math.round(X(v)) + 0.5, t = tickText(v);
+      g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke();
+      g.fillText(t, x - g.measureText(t).width / 2, T + ph + 16);
+    });
+    g.fillStyle = css("--ink");
+    g.font = "600 12px " + font;
+    var xl = plot.xLabel || "", yl = plot.yLabel || "";
+    g.fillText(xl, L + pw / 2 - g.measureText(xl).width / 2, h - 6);
+    g.save();
+    g.translate(16, T + ph / 2);
+    g.rotate(-Math.PI / 2);
+    g.fillText(yl, -g.measureText(yl).width / 2, 0);
+    g.restore();
+
+    g.save();
+    g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+    g.lineWidth = 1.5;
+    order.forEach(function (k, pos) {
+      var s = plot.series[k];
+      if (hidden(s)) return;
+      g.strokeStyle = seriesColor(pos, count);
+      g.beginPath();
+      var pen = false;
+      for (var i = 0; i < s.x.length; i++) {
+        var y = s.y[i];
+        if (y === null || !isFinite(y)) { pen = false; continue; }
+        var px = X(s.x[i]), py = Y(y);
+        if (pen) g.lineTo(px, py); else { g.moveTo(px, py); pen = true; }
+      }
+      g.stroke();
+    });
+    g.restore();
+
+    // A hidden line keeps its name in the legend, dimmed, so it can be shown again.
+    g.font = "600 12px " + font;
+    c.legendBoxes = [];
+    entries.forEach(function (e) {
+      var top = 12 + e.row * 18, off = hidden(e.s);
+      g.globalAlpha = off ? 0.35 : 1;
+      g.fillStyle = seriesColor(e.pos, count);
+      g.fillRect(e.x, top, 16, 4);
+      g.fillStyle = css(off ? "--muted" : "--ink");
+      g.fillText(e.s.name, e.x + 22, top + 6);
+      g.globalAlpha = 1;
+      c.legendBoxes.push({ name: e.s.name, x: e.x - 4, y: top - 8, w: e.width + 8, h: 18 });
+    });
+  }
+  window.addEventListener("resize", function () { if (shown >= 0) renderPlot(); });
+
+  var help = document.getElementById("help");
+  document.getElementById("infoBtn").onclick = function () { help.showModal(); };
+  document.getElementById("helpClose").onclick = function () { help.close(); };
+
+  document.title = "Jemula802 timeline · " + (data.scenario || "").split(/[\\/]/).pop();
+
+  window.addEventListener("resize", resize);
+  // Data first, then geometry: applyData computes the span and opening zoom
+  // that resize() and refresh() lay out against.
+  applyData(data);
+  resize();
+})();
+</script>
+</body>
+</html>

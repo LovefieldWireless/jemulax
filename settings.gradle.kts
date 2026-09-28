@@ -1,11 +1,11 @@
 rootProject.name = "jemula-modern"
 
-// jemula and jemula802 stay independent git repos (cloned from Lovefield
-// Wireless's Bitbucket, which this project does not push to).
-// This build unifies them without touching version control: Gradle just
-// treats each existing directory as a subproject.
+// The simulator's code lives under simulator/: the kernel (the DES scheduler
+// and statistics) and the 802.11 engine. What a student changes lives in
+// my-simulations/: the scenarios, and the algorithms (compiled as part of the
+// engine). Runs write into results/.
 include(":kernel")
 include(":engine")
 
-project(":kernel").projectDir = file("jemula")
-project(":engine").projectDir = file("jemula802")
+project(":kernel").projectDir = file("simulator/kernel")
+project(":engine").projectDir = file("simulator/engine")

@@ -1,23 +1,21 @@
 # Keep the build context small and deterministic. Without this the daemon
-# receives the whole 606 MB working tree, most of which the image must not
-# contain anyway.
+# receives the whole working tree - results of every local run included -
+# most of which the image must not contain anyway.
 
-# A manually downloaded Gradle 8.7 plus its zip (271 MB). The wrapper fetches
-# its own distribution from services.gradle.org - nothing in the build refers
-# to this directory.
-_project/tools/
-
-# Results of previous local runs (140 MB). Every scenario rewrites its own
-# directory, and the accepted copies live in the golden-master baseline.
-jemula802/results_*/
+# Results of local runs, the console's copies of edited scenarios, and the
+# copies the harness and sweep_seeds make while they run.
+results/
+console-runs/
+my-simulations/scenarios/.harness-tmp/
+my-simulations/scenarios/.sweep-seeds-tmp-*/
 
 # Regenerated inside the image by the build step.
 **/build/
 .gradle/
 **/bin/
 
-# Upstream history: useful in the source bundle, pointless in a container.
+# History and tooling that have no place in a container.
 **/.git/
-
+_project/tools/
 **/__pycache__/
 *.zip

@@ -1,12 +1,15 @@
 # Jemula dev/run environment - JDK for building the simulator, Python/Jupyter
-# for the course notebooks that drive it. This
+# for the course notebooks that drive it. See _project/GUIDE.md rule 4: this
 # must stay free and easy - no paid services, works fully offline once built.
 #
-# GUI note: JE802Control's showGui="true" opens a Swing window, and an
-# algorithm's ShowPlot="true" opens plot windows; both need a display this
-# (headless) container doesn't have. Such scenarios still run here: the
-# windows are skipped with a warning, and the result files are identical. If
-# you need the live GUI, run natively instead of in this container.
+# Default behaviour: `docker run -p 127.0.0.1:8080:8080 jemula-dev` starts the
+# web console at http://localhost:8080. Nothing needs to be installed on the
+# host - no JDK, no Gradle, no X server - and the console is a plain web page.
+#
+# Timeline note: every run writes timeline.html next to its results: the run's
+# Throughput and Delay, the algorithms' plots (ShowPlot="true") and, with
+# showGui="true", the packet timeline. The console on port 8080 shows it.
+# There is no Java window, here or natively.
 #
 # Google Earth note: this image produces .kml files but does not (and should
 # not try to) bundle Google Earth Pro - it's a proprietary native desktop app
@@ -28,61 +31,63 @@ WORKDIR /workspace
 # cached in its own image layer (only invalidated when build files change,
 # not on every source edit).
 COPY gradlew gradlew.bat settings.gradle.kts build.gradle.kts ./
-COPY jemula/build.gradle.kts jemula/build.gradle.kts
-COPY jemula802/build.gradle.kts jemula802/build.gradle.kts
+COPY simulator/kernel/build.gradle.kts simulator/kernel/build.gradle.kts
+COPY simulator/engine/build.gradle.kts simulator/engine/build.gradle.kts
 COPY gradle/ gradle/
-
-# Not redundant with the archive setting this bit. A build context can come
-# from anywhere - a zip unpacked on Windows, a checkout with core.fileMode
-# off, a copy over a filesystem with no permission bits - and `./gradlew`
-# fails with "Permission denied" in every one of those. Making the image
-# independent of how the source arrived costs one line.
+# chmod because the executable bit does not survive a COPY from a Windows
+# host - without it every ./gradlew below fails with "permission denied", and
+# only for people building on Windows.
 RUN chmod +x gradlew && ./gradlew --version
 
 # Now the actual source, then build once so the image ships ready-to-run.
-COPY jemula/src jemula/src
-COPY jemula802/src jemula802/src
-COPY jemula802/scenarios jemula802/scenarios
-COPY jemula802/resources jemula802/resources
-
-# The tests. Earlier versions of this file left them out, and that failed in
-# the worst available way: with no test sources Gradle reports `test NO-SOURCE`
-# and prints BUILD SUCCESSFUL, so `./gradlew test` inside the container looked
-# like 500-odd passing tests and was actually zero.
-COPY jemula/test jemula/test
-COPY jemula802/test jemula802/test
-COPY README.md ./
-
+#
+# The test trees are copied deliberately, not as an afterthought: without them
+# `./gradlew test` finds no test sources, runs nothing, and reports BUILD
+# SUCCESSFUL. An image whose job is verification that silently verifies
+# nothing is worse than one that cannot verify at all. `_project/` comes along
+# for the same reason - it holds the golden-master harness the README tells
+# you to run. `webui/` holds the browser timeline viewer, which is packaged
+# into the engine jar as a resource.
+COPY simulator/kernel/src simulator/kernel/src
+COPY simulator/kernel/test simulator/kernel/test
+COPY simulator/engine/src simulator/engine/src
+COPY simulator/engine/test simulator/engine/test
+COPY simulator/engine/webui simulator/engine/webui
+COPY simulator/engine/resources simulator/engine/resources
+COPY my-simulations/ my-simulations/
+COPY _project/ _project/
 RUN ./gradlew :engine:installDist
 
-# Run the tests during the build, which does two jobs at once.
-#
-# It caches the *whole* test classpath, making the image genuinely offline.
-# Compiling the tests was tried first and is not enough: junit-platform-launcher
-# and the jupiter engine are `testRuntimeOnly`, so compileTestJava never
-# resolves them and `./gradlew test --offline` still failed with
-# "No cached version of org.junit.platform:junit-platform-launcher".
-#
-# And it means a broken build cannot produce an image. The tests take about
-# 13 seconds here, which is a small price for the image never shipping with a
-# red suite.
-RUN ./gradlew test
+COPY docker/run-and-serve.sh /usr/local/bin/run-and-serve
+RUN chmod +x /usr/local/bin/run-and-serve
 
 # Course notebooks (a separate repo) get mounted at runtime, not baked into
 # the image - see .devcontainer/devcontainer.json's `mounts`, or just
 # `docker run -v /path/to/notebooks:/workspace/notebooks ...`.
 
-EXPOSE 8888
+# 8080 serves the timeline viewer, 8888 Jupyter for the notebooks.
+EXPOSE 8080 8888
 
-# A fixed token rather than the random one Jupyter generates per start, so the
-# URL is predictable and the launcher scripts can open it directly:
+# Default: the web console. One command, one URL, and everything else -
+# choosing a scenario, changing its settings, running it, reading the
+# timeline - happens in the browser. 127.0.0.1 keeps it to this machine;
+# -p 8080:8080 would publish it to the network, with no password:
+#   docker run -p 127.0.0.1:8080:8080 jemula-dev
 #
-#     http://localhost:8888/lab?token=jemula
+# Give it a scenario instead to run exactly that one and serve its timeline,
+# which is the scriptable form and the one to use in CI:
+#   docker run -p 8080:8080 jemula-dev my-simulations/scenarios/examples/interference.xml
 #
-# This is a deliberate trade and worth understanding before you change the run
-# command. A fixed, published token is no secret - it is a guard against
-# something on the machine wandering in, not against an attacker. That is
-# adequate *because* the documented run command publishes the port to
-# 127.0.0.1 only. Bind it to 0.0.0.0 on a shared network and you have handed
-# anyone who can reach the port a root shell in the container, via a notebook.
-CMD ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser",      "--allow-root", "--ServerApp.token=jemula", "--ServerApp.root_dir=/workspace"]
+# Your own scenarios: mount a folder over my-simulations/scenarios/, keeping the .dtd at its
+# top level so each file's ../Jemula802XmlScenarioFileConstraints.dtd still
+# resolves. The console lists whatever it finds there.
+#   docker run -p 8080:8080 -v "$PWD/scenarios:/workspace/my-simulations/scenarios" jemula-dev
+#
+# Results live inside the container unless you mount them out:
+#   -v "$PWD/out:/workspace/results"
+#
+# Anything else in the image is still reachable by replacing the entrypoint:
+#   docker run -p 8888:8888 --entrypoint jupyter jemula-dev lab --ip=0.0.0.0 --allow-root
+#   docker run --entrypoint ./gradlew jemula-dev test
+ENTRYPOINT ["run-and-serve"]
+CMD []

@@ -15,21 +15,21 @@ subprojects {
     apply(plugin = "java")
 
     java {
-        // Pinned to the JDK actually installed on the reference dev/CI
-        // machine (18) rather than an arbitrary LTS, so Gradle never needs to
-        // auto-provision a second JDK just to build this project. Bump this
-        // deliberately (and re-run the full golden-master `verify`) if the
-        // team standardizes on a different JDK later.
+        // No toolchain pin. There used to be one, at exactly 18, and it made
+        // the project unbuildable for anyone who did not happen to have that
+        // JDK: Gradle matches a toolchain exactly, 18 is a non-LTS that went
+        // end-of-life in 2023, and Assignment 01 tells students to install
+        // "the newest JDK" - which is never 18. The container has 18, this
+        // machine has 17, a student has 21 or 25, and only one of those could
+        // build. `options.release` below pins the bytecode level instead, so
+        // any JDK from 17 up produces identical output.
         //
-        // This pin is NOT load-bearing for reproducibility any more. It used
-        // to be, accidentally: simulation output depended on HashMap
-        // iteration order for Integer keys, so a JDK change could have moved
-        // every published number silently. Those maps are TreeMaps now and
-        // the order is specified, so a `verify` difference after a bump would
-        // be a real regression rather than expected noise.
-        toolchain {
-            languageVersion.set(JavaLanguageVersion.of(18))
-        }
+        // The old pin was NOT load-bearing for reproducibility. It used to be,
+        // accidentally: simulation output depended on HashMap iteration order
+        // for Integer keys, so a JDK change could have moved every published
+        // number silently. Those maps are TreeMaps now and the order is
+        // specified, so a `verify` difference is a real regression rather than
+        // expected noise.
     }
 
     // Test stack is declared once here rather than per-module: both :kernel
@@ -62,14 +62,16 @@ subprojects {
         // bad trade for a teaching codebase a student may build years from
         // now. Visible-but-not-fatal keeps the signal without the hazard.
         options.compilerArgs.add("-Xlint:all")
+        // Bytecode level, independent of which JDK is doing the compiling: the
+        // same class files whether built on 17 here, 18 in the container, or
+        // whatever a student installed.
+        options.release.set(17)
     }
 
     tasks.withType<Test> {
         useJUnitPlatform()
-        // Some engine classes under test are Swing-adjacent (the timeline
-        // panel's static color helpers). Headless keeps them safe to run on
-        // a machine with no display, and keeps a stray test from ever
-        // popping a window.
+        // Nothing under test opens a window, and a test that runs a
+        // showGui scenario must not open its timeline in a browser either.
         systemProperty("java.awt.headless", "true")
         testLogging {
             events("passed", "skipped", "failed")
