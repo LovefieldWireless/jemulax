@@ -2,9 +2,9 @@ This is Jemula802++
 ===================
 
 > **Note:** this repo is now built as part of a unified Gradle multi-module
-> project alongside `jemula` — see the root [`README.md`](../README.md) for
+> project alongside the kernel — see the root [user guide](../../USER_GUIDE.md) for
 > current setup/run instructions. You no longer need to clone `jemula`
-> separately; it's expected as a sibling directory (`../jemula`) and wired
+> separately; it lives in `simulator/kernel/` and is wired
 > in by the root `settings.gradle.kts`. The rest of this file is kept as
 > the original upstream description of what Jemula802 does.
 

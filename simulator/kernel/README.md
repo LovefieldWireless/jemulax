@@ -2,7 +2,7 @@ This is Jemula++
 ================
 
 > **Note:** this repo is now built as part of a unified Gradle multi-module
-> project alongside `jemula802` — see the root [`README.md`](../README.md)
+> project alongside the wireless engine — see the root [user guide](../../USER_GUIDE.md)
 > for current setup/run instructions. The rest of this file is kept as the
 > original upstream description.
 
