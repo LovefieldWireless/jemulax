@@ -80,7 +80,8 @@ public class JE802KmlGeneratorTrafficBlocks extends JE802KmlGeneratorStation {
 			int source = station.getMac().getMacAddress();
 			for (JE802TrafficGen gen : gens) {
 				if (gen != null && gen.isEvaluatingThrp()
-						&& gen.isEvaluatingOffer() && gen.is_active()) {
+						&& gen.isEvaluatingOffer() && gen.is_active()
+                        && gen.getThrpResults() != null && gen.getOffer() != null) {
 					ArrayList<JE802HopInfo> hops = gen.getHopAddresses();
 					// start and stop index of evaluation of this traffic gen
 					int start = gen.getEvaluationStartTimeStep();

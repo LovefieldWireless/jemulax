@@ -11,11 +11,9 @@
 # showGui="true", the packet timeline. The console on port 8080 shows it.
 # There is no Java window, here or natively.
 #
-# Google Earth note: this image produces .kml files but does not (and should
-# not try to) bundle Google Earth Pro - it's a proprietary native desktop app
-# that doesn't containerize. View the .kml at https://earth.google.com (drag
-# the file into the browser tab) - no install needed, works from any OS.
-
+# Google Earth Web: exports are self-contained .kml / .kmz files with native
+# polygon devices, beams and heatmaps. Import at https://earth.google.com.
+# No desktop client, COLLADA models or external textures are required.
 FROM eclipse-temurin:18-jdk-jammy
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

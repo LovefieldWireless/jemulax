@@ -34,3 +34,7 @@ Thumbs.db
 __pycache__/
 *.pyc
 *.code-workspace
+node_modules/
+
+# Local project notes and regression artifacts.
+/_project/

@@ -1,0 +1,70 @@
+package visualization;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import javax.xml.parsers.DocumentBuilderFactory;
+import kernel.JETime;
+import layer0_medium.JEWirelessMedium;
+import layer1_802Phy.JEAntenna;
+import layer1_802Phy.JE802Mobility;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+
+class JE802TrajectoryExportTest {
+    @TempDir Path results;
+    @Test void kmlTimestampsPositionsAndViewerAllUseTheSimulationMobility() throws Exception {
+        String xml="<JE802><JE802Animation baseLatitude='46.9481' baseLongitude='7.4474' showHeatmaps='false' snapshotTime_ms='300000' trajectoryInterval_ms='10000' trajectoryEpoch='2026-12-05T12:00:00Z'/>"
+                +"<JE802Station earthModel='satellite' earthScale_m='20000'><MIB802.11-1999 dot11MACAddress='2'/>"
+                +"<JE802Mobility isMobile='true' xLocation='0' yLocation='0' zLocation='550000' interpolationInterval_ms='1000'>"
+                +"<Waypoint time_ms='0' latitude='28.9481' longitude='7.4474' altitude_m='550000'/>"
+                +"<Waypoint time_ms='300123' latitude='46.9481' longitude='7.4474' altitude_m='550000'/>"
+                +"<Waypoint time_ms='600000' latitude='64.9481' longitude='7.4474' altitude_m='550000'/></JE802Mobility></JE802Station></JE802>";
+        Document input=DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new java.io.ByteArrayInputStream(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        Element animation=(Element)input.getElementsByTagName("JE802Animation").item(0);
+        JE802Mobility mobility=new JE802Mobility(input.getElementsByTagName("JE802Mobility").item(0),7.4474,46.9481);
+        var station=mock(station.JE802Station.class,RETURNS_DEEP_STUBS);
+        when(station.isMobile()).thenReturn(true);when(station.getMac().getMacAddress()).thenReturn(2);
+        when(station.getMobility()).thenReturn(mobility);
+        when(station.getXLocation(any())).thenAnswer(a->mobility.getXLocation(a.getArgument(0)));
+        when(station.getYLocation(any())).thenAnswer(a->mobility.getYLocation(a.getArgument(0)));
+        when(station.getZLocation(any())).thenAnswer(a->mobility.getZLocation(a.getArgument(0)));
+        when(station.getPhy().getAntenna()).thenReturn(new JEAntenna(0,0,-1,20,5));
+        when(station.getStatEval().getEvaluationStarttime()).thenReturn(new JETime(0));
+        when(station.getStatEval().getEvaluationEnd()).thenReturn(new JETime(600000.0));
+        when(station.getTrafficGenList()).thenReturn(List.of());
+        var stations=List.of(station);
+        Document snapshot=new JE802EarthWebKml(animation,stations,mock(JEWirelessMedium.class),results,"Pass").build();
+        Document track=JE802TrajectoryExport.build(animation,stations,snapshot);
+        var whens=track.getElementsByTagNameNS(JE802EarthWebKml.NS,"when");
+        var coords=track.getElementsByTagNameNS(JE802TrajectoryExport.GX,"coord");
+        assertEquals(62,whens.getLength(),"61 regular samples plus the off-grid turning waypoint");
+        assertEquals(whens.getLength(),coords.getLength());
+        assertEquals("2026-12-05T12:00:00Z",whens.item(0).getTextContent());
+        assertEquals("2026-12-05T12:10:00Z",whens.item(61).getTextContent());
+        for(int i=0;i<whens.getLength();i++) {
+            double ms=java.time.Duration.between(Instant.parse("2026-12-05T12:00:00Z"),Instant.parse(whens.item(i).getTextContent())).toNanos()/1e6;
+            var expected=JE802EarthWebKml.geographic(new util.Vector3d(mobility.getXLocation(new JETime(ms)),mobility.getYLocation(new JETime(ms)),mobility.getZLocation(new JETime(ms))));
+            String[] values=coords.item(i).getTextContent().split(" ");
+            assertEquals(expected.lat(),Double.parseDouble(values[1]),1e-10);
+            assertEquals(550000,Double.parseDouble(values[2]),1e-6);
+        }
+        assertEquals(0,track.getElementsByTagNameNS(JE802EarthWebKml.NS,"Model").getLength());
+        JE802TrajectoryExport.write(animation,stations,snapshot,results,"Pass");
+        String html=java.nio.file.Files.readString(results.resolve("Pass-cesium.html"));
+        assertFalse(html.contains("__KML_BASE64__"));
+        assertTrue(html.contains("KmlDataSource.load"));
+        String encoded=java.util.Base64.getEncoder().encodeToString(java.nio.file.Files.readAllBytes(results.resolve("Pass-cesium-track.kml")));
+        assertTrue(html.contains(encoded),"The player must read the exact generated Cesium KML");
+        var parser=DocumentBuilderFactory.newInstance();parser.setNamespaceAware(true);
+        Document portable=parser.newDocumentBuilder().parse(results.resolve("Pass-trajectory.kml").toFile());
+        assertEquals(0,portable.getElementsByTagNameNS(JE802TrajectoryExport.GX,"*").getLength(),"Earth Web export must never contain gx extensions");
+        assertEquals(0,portable.getElementsByTagNameNS(JE802EarthWebKml.NS,"when").getLength());
+        assertEquals(63,portable.getElementsByTagNameNS(JE802EarthWebKml.NS,"Point").getLength(),"62 timed sample points and the snapshot device marker");
+        assertTrue(portable.getElementsByTagNameNS(JE802EarthWebKml.NS,"Polygon").getLength()>0,"Keep the native 3D device snapshot");
+    }
+}

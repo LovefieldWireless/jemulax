@@ -10,6 +10,8 @@ validation procedures and technical notes from the former project README.
 
 - [Start](#start)
 - [Your first simulation](#your-first-simulation)
+- [Google Earth Web export](#google-earth-web-export)
+- [Satellite trajectories and CesiumJS](#satellite-trajectories-and-cesiumjs)
 - [Verifying nothing broke](#verifying-nothing-broke)
 - [Adding a scenario](#adding-a-scenario)
 - [Comparing two scenarios](#comparing-two-scenarios-read-this-before-reporting-a-difference)
@@ -62,7 +64,7 @@ after the simulator changed.
 
 Each run writes, into `results/<name>/` (the scenario's `Path2Results`),
 `.csv` (data), `.m` (the same data as a MATLAB/Octave matrix), for scenarios
-with mobility `.kml` for Google Earth, and `timeline.html`, the timeline and
+with `generateGoogleEarth="true"` a self-contained `.kml` and `.kmz` for Google Earth Web, and `timeline.html`, the timeline and
 plots as the console shows them.
 
 **From the command line** - for scripts, batches and the notebooks - runs
@@ -83,9 +85,8 @@ it is done; there is no Java window, and the command ends on its own. For
 batches, set `JEMULA_OPEN_BROWSER=0` so nothing opens. In the console, the
 "Show packet timeline" box starts from the scenario's `showGui`.
 
-See the [`Dockerfile`](Dockerfile) for what the image does and doesn't include
-(notably no Google Earth Pro - see the comments there for why and what to use
-instead).
+See the [`Dockerfile`](Dockerfile) for the container environment. Google Earth
+exports target Google Earth Web; no desktop client is required.
 
 ## Your first simulation
 
@@ -113,6 +114,146 @@ before interpreting a small performance difference.
 Stop the native console with **Ctrl+C** in its terminal. Stop the Docker
 console with `docker stop jemula`.
 
+## Google Earth Web export
+
+With `generateGoogleEarth="true"`, every scenario exports native KML geometry:
+polygon devices, solar panels for satellites, translucent antenna beams, footprint
+outlines, sampled ground heatmaps, throughput links, and traffic bars. The `.kml`
+is self-contained; the `.kmz` contains the same scene as `doc.kml`. Import either
+file into Google Earth Web. There are no COLLADA/GLB imports or texture downloads.
+Google Earth Web is the supported snapshot viewer; CesiumJS provides optional trajectory playback.
+
+Export uses a **static snapshot**: `snapshotTime_ms` on `JE802Animation` selects
+a simulation time in milliseconds inside the evaluation period; its default is
+`EvaluationStarttime_ms`. Devices use that time's positions, and result layers
+use the statistics interval containing it. KML time animation is not exported.
+The packet timeline and CSV files still contain the run's time-dependent results.
+Ground heatmaps retain the medium's existing start-position sampling and are
+resampled to at most 24 × 24 polygons per layer for browser performance.
+
+Try the [Bern downlink example](my-simulations/scenarios/examples/JemulaX_Bern_Downlink_3D.xml):
+
+```bash
+./gradlew run --args="my-simulations/scenarios/examples/JemulaX_Bern_Downlink_3D.xml"
+```
+
+On Windows use `gradlew.bat` (or `cmd /c gradlew.bat` from PowerShell). Open
+`results/JemulaX_Bern_Downlink_3D/JemulaX_Bern_Downlink_3D.kml` in Earth Web.
+The scene places a static satellite 550 km above Bern with a 10-degree full beam
+opening and an approximately 96 km footprint. Traffic is disabled: this example
+recreates the reference geometry, and does not validate satellite propagation,
+orbital motion, or a LEO radio link budget in the 802.11 engine.
+
+Optional station attributes control the device drawing:
+
+| Attribute on `JE802Station` | Meaning |
+|---|---|
+| `earthModel` | `auto` (default), `accessPoint`, `mobile`, or `satellite` |
+| `earthName` | Label shown in Earth Web |
+| `earthScale_m` | Device display size in metres: mast height, mobile height, or satellite body width |
+| `earthHeading_deg` | Display rotation about local vertical, in degrees |
+| `earthTilt_deg` | Display rotation about the local east axis, in degrees |
+
+`auto` draws stationary devices as ground stations and mobile devices as phones.
+Ground-device geometry sits relative to terrain; satellites use absolute altitude.
+Display size and rotation affect only the device drawing, not its position, radio
+parameters, or beam direction. The Bern example exaggerates device sizes so they
+are visible at satellite altitude.
+
+Beam direction and half-angle come from `JEAntenna`; a full 10-degree beam uses
+`angle_degrees="5"`. Elevated directional beams intersect the simulator's spherical
+Earth when possible. Other cones are clipped to a display range; omnidirectional
+antennas use a display ring. These shapes illustrate antenna geometry and are not
+received-power contours. Use the radio-power layer for the sampled medium model.
+
+Optional `JE802Animation` attributes are `title`, `snapshotTime_ms`, and
+`showHeatmaps="false"` to omit heatmaps. The latter is used in the Bern geometry
+example. `PixelSize_m` still sets the sampling resolution before export.
+
+Exports generated before this format change contain legacy model references and
+need to be regenerated. Numeric CSV and MATLAB results are unaffected; KML/KMZ
+regression baselines necessarily change with the new display format.
+## Satellite trajectories and CesiumJS
+
+The [Bern satellite pass](my-simulations/scenarios/examples/JemulaX_Bern_Satellite_Pass.xml)
+adds a ten-minute south-to-north trajectory at 550 km altitude. It passes directly
+over Bern at 300 seconds. The XML controls the motion; the simulator exports
+601 UTC time-stamped positions and an interactive CesiumJS viewer from those
+same positions. Traffic is disabled: this remains a kinematic pass demonstration.
+
+Run it from the console, or:
+
+```bash
+./gradlew run --args="my-simulations/scenarios/examples/JemulaX_Bern_Satellite_Pass.xml"
+```
+
+Open `JemulaX_Bern_Satellite_Pass-cesium.html` by clicking its name in the console's
+results list. The page must be served over **HTTP** for Cesium globe workers and
+imagery to load reliably. For command-line runs, serve the results folder locally:
+
+```bash
+python -m http.server 8765 --bind 127.0.0.1 --directory results/JemulaX_Bern_Satellite_Pass
+```
+
+Then open <http://localhost:8765/JemulaX_Bern_Satellite_Pass-cesium.html>.
+On Windows, `py -3 -m http.server ...` is an alternative Python launcher.
+The player loads pinned CesiumJS 1.147 and public Esri imagery over the internet;
+no Cesium ion token or account is required. It offers play/pause, speed control,
+time scrubbing, satellite follow, side view, overview, restart, and KML download.
+Choose **Side view** for a low-angle view across the satellite and beam. Drag
+to orbit and scroll to zoom; your camera angle and distance stay in place as
+the satellite moves. **Follow satellite** restores the original camera preset.
+**Quality** defaults to High, rendering at native device resolution or at least
+2× CSS resolution, with finer globe detail and a larger tile cache. Ultra uses
+at least 3× resolution and requests still finer map detail; Native reduces GPU
+and tile-loading demand. Map detail refines as imagery downloads; pause at a
+desired view and wait for **Map detail ready** before capturing a still. The beam
+and footprint move with the satellite. Cesium positions interpolate linearly
+between exported samples; the example samples every second.
+
+Inside a mobile station, add at least two geographic waypoints:
+
+```xml
+<JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000"
+    offsetTime_ms="0" interpolationInterval_ms="1000">
+  <Waypoint time_ms="0" latitude="28.9481" longitude="7.4474" altitude_m="550000"/>
+  <Waypoint time_ms="300000" latitude="46.9481" longitude="7.4474" altitude_m="550000"/>
+  <Waypoint time_ms="600000" latitude="64.9481" longitude="7.4474" altitude_m="550000"/>
+</JE802Mobility>
+```
+
+`time_ms` uses simulation milliseconds, latitude/longitude use degrees, and
+`altitude_m` uses metres. Times must increase strictly. `offsetTime_ms` shifts
+the whole trajectory. Position clamps to the first/last waypoint outside its
+time range. Waypoints override the initial x/y/z location, and cannot be combined
+with `traceFile`. The simulator interpolates horizontally along the shortest
+great-circle arc and interpolates altitude separately, keeping a constant-height
+pass at that height. PHY location updates use `interpolationInterval_ms`.
+Existing three-column ground traces retain their previous behavior.
+
+On `JE802Animation`, enable `generateGoogleEarth="true"` and
+`exportTrajectory="true"`. Optional `trajectoryInterval_ms` controls sampling
+(default 1000 ms), and `trajectoryEpoch` supplies an ISO 8601 UTC origin (default
+`2000-01-01T00:00:00Z`). Epoch changes the exported clock labels, not the simulated
+motion. Every source waypoint within the evaluation window is retained even if
+it falls between regular samples. Export includes the evaluation endpoints and
+allows at most 10,001 positions per station.
+
+Each run produces:
+
+| File suffix | Purpose |
+|---|---|
+| `.kml` / `.kmz` | Native polygon snapshot for Google Earth Web at `snapshotTime_ms` |
+| `-trajectory.kml` | Google Earth Web: native trajectory paths, a 3D device snapshot, and position markers with UTC timestamps in descriptions |
+| `-cesium-track.kml` | Cesium animation: `gx:Track` positions with UTC timestamps and device drawing metadata |
+| `-cesium.html` | CesiumJS playback reading an embedded copy of the Cesium-specific track KML |
+
+The Cesium track KML's drawing metadata lets the supplied Cesium player recreate
+moving satellite bodies and solar arrays without loading model files. Google Earth Web does not support `gx:Track`; import the native `-trajectory.kml`
+there. It shows the full path and snapshot, with a hidden folder of time-stamped
+position markers that can be enabled for inspection. Animation is provided by CesiumJS. The Cesium beam is a
+geometric intersection with its WGS84 ellipsoid; the simulator snapshot uses its
+existing spherical Earth model. Neither is a measured signal-coverage contour.
 ## Verifying nothing broke
 
 Two layers, and they catch different things — run both.

@@ -25,6 +25,13 @@
 <!ATTLIST JE802Animation minTxdBm NMTOKEN #REQUIRED>
 <!ATTLIST JE802Animation PixelSize_m NMTOKEN #REQUIRED>
 <!ATTLIST JE802Animation generateGoogleEarth NMTOKEN #REQUIRED>
+<!-- Google Earth Web: one static snapshot, rendered with native KML geometry. -->
+<!ATTLIST JE802Animation title CDATA #IMPLIED>
+<!ATTLIST JE802Animation snapshotTime_ms NMTOKEN #IMPLIED>
+<!ATTLIST JE802Animation showHeatmaps (true|false) "true">
+<!ATTLIST JE802Animation exportTrajectory (true|false) "false">
+<!ATTLIST JE802Animation trajectoryInterval_ms NMTOKEN #IMPLIED>
+<!ATTLIST JE802Animation trajectoryEpoch CDATA #IMPLIED>
 <!ELEMENT JE802RoutingParameters EMPTY>
 <!ATTLIST JE802RoutingParameters routingEnabled NMTOKEN #REQUIRED>
 <!ATTLIST JE802RoutingParameters channelSwitchingEnabled NMTOKEN #REQUIRED>
@@ -35,7 +42,14 @@
 <!ATTLIST JE802RoutingParameters helloInterval_ms NMTOKEN #REQUIRED>
 <!ATTLIST JE802RoutingParameters channelSwitchingDelay_ms NMTOKEN #REQUIRED>
 <!ELEMENT JE802Station (JE802Mobility|JE802TCP|JE802SME|JE80211PHY|JE80211MAC|JE802TrafficGen)*>
-<!ELEMENT JE802Mobility EMPTY>
+<!ATTLIST JE802Station earthModel (auto|accessPoint|mobile|satellite) "auto">
+<!ATTLIST JE802Station earthName CDATA #IMPLIED>
+<!ATTLIST JE802Station earthScale_m NMTOKEN #IMPLIED>
+<!ATTLIST JE802Station earthHeading_deg NMTOKEN #IMPLIED>
+<!ATTLIST JE802Station earthTilt_deg NMTOKEN #IMPLIED>
+<!ELEMENT JE802Mobility (Waypoint*)>
+<!ELEMENT Waypoint EMPTY>
+<!ATTLIST Waypoint time_ms NMTOKEN #REQUIRED latitude NMTOKEN #REQUIRED longitude NMTOKEN #REQUIRED altitude_m NMTOKEN #REQUIRED>
 <!ATTLIST JE802Mobility isMobile NMTOKEN #REQUIRED>
 <!ATTLIST JE802Mobility xLocation NMTOKEN #REQUIRED>
 <!ATTLIST JE802Mobility yLocation NMTOKEN #REQUIRED>

@@ -84,6 +84,8 @@ public class JE802Mobility extends JEmula {
 
 	private List<JE802LocationInfo> locations;
 
+    private JE802WaypointTrajectory waypointTrajectory;
+
 	private JETime offsetTime_ms;
 
 	public JE802Mobility(Node mobilityNode, double longitude, double latitude) {
@@ -113,6 +115,9 @@ public class JE802Mobility extends JEmula {
 			this.yLocation = info.getYLocation();
 			this.zLocation = info.getZLocation();
 			this.mobile = Boolean.valueOf(isMobile);
+            if (!mobile && mobilityElem.getElementsByTagName("Waypoint").getLength() > 0) {
+                throw new IllegalArgumentException("Waypoints require isMobile=true");
+            }
 
 			String interpolationIntervalStr = mobilityElem.getAttribute("interpolationInterval_ms");
 			if (!interpolationIntervalStr.isEmpty()) {
@@ -124,7 +129,14 @@ public class JE802Mobility extends JEmula {
 
 			if (this.mobile == true) {
 				String traceFile = mobilityElem.getAttribute("traceFile");
-				if (!traceFile.isEmpty()) {
+				if (mobilityElem.getElementsByTagName("Waypoint").getLength() > 0) {
+                    if (!traceFile.isEmpty()) throw new IllegalArgumentException("Use Waypoints or traceFile, not both");
+                    if (!Double.isFinite(interpolationInterval_ms.getTimeMs()) || interpolationInterval_ms.getTimeMs() <= 0) throw new IllegalArgumentException("interpolationInterval_ms must be positive");
+                    waypointTrajectory = new JE802WaypointTrajectory(mobilityElem);
+                    locations = waypointTrajectory.locations();
+                    Vector3d initial = waypointTrajectory.at(0);
+                    xLocation = initial.getX(); yLocation = initial.getY(); zLocation = initial.getZ();
+                } else if (!traceFile.isEmpty()) {
 
 					String traceStartOffset = mobilityElem.getAttribute("offsetTime_ms");
 					if (!traceStartOffset.isEmpty()) {
@@ -169,6 +181,7 @@ public class JE802Mobility extends JEmula {
 	}
 
 	public double getXLocation(JETime atTime) {
+        if (waypointTrajectory != null) return waypointTrajectory.at(atTime.getTimeMs()).getX();
 
 		if (!mobile || locations.isEmpty()) {
 			return xLocation;
@@ -184,6 +197,7 @@ public class JE802Mobility extends JEmula {
 	}
 
 	public double getYLocation(JETime atTime) {
+        if (waypointTrajectory != null) return waypointTrajectory.at(atTime.getTimeMs()).getY();
 
 		if (!mobile || locations.isEmpty()) {
 			return yLocation;
@@ -199,6 +213,7 @@ public class JE802Mobility extends JEmula {
 	}
 
 	public double getZLocation(JETime atTime) {
+        if (waypointTrajectory != null) return waypointTrajectory.at(atTime.getTimeMs()).getZ();
 		if (!mobile || locations.isEmpty()) {
 			return zLocation;
 		}

@@ -1,8 +1,4 @@
-<p align="center">
-  <img src="docs/assets/jemulax-logo.png" alt="JemulaX logo" width="680">
-</p>
-
-# JemulaX
+<img src="docs/assets/jemulax-logo.png" alt="JemulaX logo" width="360">
 
 JemulaX is a Java discrete-event simulator for IEEE 802.11 wireless networks,
 used to explore Wi-Fi behavior and teach wireless networking. Define a network
@@ -13,6 +9,12 @@ It brings the Jemula simulation kernel and Jemula802 wireless engine together
 in one repository, with a Gradle build, a browser console, and a packet timeline.
 Your scenarios and custom MAC algorithms live in `my-simulations/`; simulation
 output goes into `results/`.
+
+Geographic exports target **Google Earth Web**: devices, satellite solar panels,
+and antenna beams are native KML polygons in one self-contained KML or KMZ file.
+Try the [Bern satellite example](my-simulations/scenarios/examples/JemulaX_Bern_Downlink_3D.xml),
+or the [moving satellite pass](my-simulations/scenarios/examples/JemulaX_Bern_Satellite_Pass.xml)
+with XML waypoints, time-stamped KML, and CesiumJS playback.
 
 ## Get started
 
@@ -71,9 +73,3 @@ for developing and comparing algorithms.
 | [Scenarios](my-simulations/scenarios/) | XML examples, ETH course exercises, schema, and mobility traces |
 | [Algorithms](my-simulations/algorithms/) | Custom MAC algorithm code |
 | [Simulator](simulator/) | Simulation kernel and wireless engine |
-| [Project guide](_project/GUIDE.md) | Modernization principles and development rules |
-| [Project plan](_project/PLAN.md) | Development status and next steps |
-
-The original descriptions of [Jemula](simulator/kernel/README.md) and
-[Jemula802](simulator/engine/README.md) are retained with their respective modules
-for historical context.

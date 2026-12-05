@@ -90,7 +90,7 @@ public final class JE802WebConsole {
 			{ "JE802StatEval", "Path2Results", "text", "Results folder" },
 			{ "JE802StatEval", "EvaluationInterval_ms", "number", "Statistics interval (ms)" },
 			{ "JE802Control", "showGui", "bool", "Show packet timeline" },
-			{ "JE802Animation", "generateGoogleEarth", "bool", "Write Google Earth .kml" },
+			{ "JE802Animation", "generateGoogleEarth", "bool", "Export Google Earth Web KML / KMZ" },
 	};
 
 	/**

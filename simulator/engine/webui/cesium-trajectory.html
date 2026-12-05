@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JemulaX satellite trajectory</title>
+<link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Widgets/widgets.css">
+<style>
+html,body,#globe{width:100%;height:100%;margin:0;overflow:hidden;background:#101922;font:14px system-ui,sans-serif;color:#fff}
+#tools{position:absolute;top:14px;left:14px;max-width:390px;padding:15px;background:#14212ce8;border:1px solid #516171;border-radius:10px;box-shadow:0 5px 24px #0007}
+h1{font-size:18px;margin:0 0 8px}p{margin:8px 0;color:#d0dae2;font-size:12px;line-height:1.5}
+button{padding:7px 10px;margin:4px 4px 0 0;border:1px solid #7a8c99;border-radius:5px;background:#273c4b;color:white;cursor:pointer}button:hover{background:#405c70}
+select{padding:5px 7px;margin:8px 10px 0 5px;border:1px solid #7a8c99;border-radius:5px;background:#273c4b;color:white}#detail{font-size:12px;color:#c1d3df}#globe canvas{image-rendering:auto}
+#error{color:#ffb6a8;white-space:pre-wrap}#status{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div id="globe"></div>
+<div id="tools"><h1>JemulaX · satellite trajectory</h1><div id="status">Loading CesiumJS…</div>
+<div><button id="follow">Follow satellite</button><button id="side">Side view</button><button id="overview">Overview</button><button id="restart">Restart pass</button><button id="download">Save Cesium track KML</button></div>
+<div><label for="quality">Quality</label><select id="quality"><option value="native">Native</option><option value="high" selected>High · 2×</option><option value="ultra">Ultra · 3×</option></select><span id="detail">Loading map detail…</span></div>
+<p>Play, pause, change speed, or scrub time using the controls below. Drag to orbit and scroll to zoom. Device size is exaggerated; the beam is a geometric illustration. This is a waypoint pass, not an orbit propagator.</p>
+<div id="error" role="alert"></div></div>
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Cesium.js" onerror="document.getElementById('error').textContent='CesiumJS could not load. This viewer needs internet access to cesium.com.'"></script>
+<script>
+'use strict';
+(async()=>{
+  const C=window.Cesium;
+  const status=document.getElementById('status'), error=document.getElementById('error');
+  if(!C) return;
+  const kml=new TextDecoder().decode(Uint8Array.from(atob('__KML_BASE64__'),c=>c.charCodeAt(0)));
+  try {
+    if(location.protocol === 'file:') {
+      error.textContent='For globe imagery, open this page from the JemulaX console results, or serve this results folder over HTTP.';
+    }
+    C.Ion.defaultAccessToken='';
+    const viewer=new C.Viewer('globe',{
+      baseLayer:false,baseLayerPicker:false,geocoder:false,sceneModePicker:false,
+      navigationHelpButton:false,homeButton:false,infoBox:false,animation:true,timeline:true,
+      terrainProvider:new C.EllipsoidTerrainProvider(),shouldAnimate:true,
+      useBrowserRecommendedResolution:false,msaaSamples:4,
+      contextOptions:{webgl:{antialias:true}}
+    });
+    // Render in device pixels. High/Ultra also supersample low-density displays.
+    // Larger caches and sibling preloading help detail keep up with camera motion.
+    viewer.scene.globe.preloadAncestors=true;
+    viewer.scene.globe.preloadSiblings=true;
+    function applyQuality() {
+      const presets={native:{pixels:1,error:2,cache:256},high:{pixels:2,error:1,cache:512},ultra:{pixels:3,error:.5,cache:768}};
+      const preset=presets[document.getElementById('quality').value];
+      const ratio=Math.max(1,window.devicePixelRatio||1);
+      viewer.useBrowserRecommendedResolution=false;
+      viewer.resolutionScale=Math.max(1,preset.pixels/ratio);
+      viewer.scene.globe.maximumScreenSpaceError=preset.error;
+      viewer.scene.globe.tileCacheSize=preset.cache;
+      viewer.resize();
+      viewer.scene.requestRender();
+    }
+    document.getElementById('quality').onchange=applyQuality;
+    window.addEventListener('resize',applyQuality);
+    applyQuality();
+    viewer.scene.globe.tileLoadProgressEvent.addEventListener(count=>{
+      document.getElementById('detail').textContent=count ? 'Loading map detail…' : 'Map detail ready';
+    });
+    // Public imagery needs no Cesium ion account; the globe still works if tiles are unavailable.
+    viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({
+      url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      maximumLevel:18,credit:'Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+    }));
+    viewer.scene.globe.baseColor=C.Color.fromCssColorString('#294b61');
+    const xml=new DOMParser().parseFromString(kml,'application/xml');
+    const source=await C.KmlDataSource.load(xml,{camera:viewer.scene.camera,canvas:viewer.scene.canvas});
+    await viewer.dataSources.add(source);
+    const tracks=source.entities.values.filter(e=>e.position && e.kml?.extendedData?.earthModel);
+    if(!tracks.length || !source.clock) throw new Error('No time-stamped mobile devices were found in the KML.');
+    viewer.clock.startTime=C.JulianDate.clone(source.clock.startTime);
+    viewer.clock.stopTime=C.JulianDate.clone(source.clock.stopTime);
+    viewer.clock.currentTime=C.JulianDate.clone(source.clock.startTime);
+    viewer.clock.clockRange=C.ClockRange.LOOP_STOP;
+    viewer.clock.multiplier=20;
+    viewer.clock.shouldAnimate=true;
+    viewer.timeline.zoomTo(viewer.clock.startTime,viewer.clock.stopTime);
+    for(const track of tracks) createDevice(track);
+    const first=tracks[0];
+    let following=true;
+    function follow(heading=0,pitch=-.7,range=1200000) {
+      following=true;
+      const origin=first.position.getValue(viewer.clock.currentTime);
+      if(origin) viewer.camera.lookAt(origin,new C.HeadingPitchRange(heading,pitch,range));
+    }
+    follow();
+    document.getElementById('follow').onclick=()=>follow();
+    document.getElementById('side').onclick=()=>follow(C.Math.toRadians(90),C.Math.toRadians(-8),1400000);
+    document.getElementById('overview').onclick=()=>{following=false;viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);viewer.zoomTo(source);};
+    document.getElementById('restart').onclick=()=>{viewer.clock.currentTime=C.JulianDate.clone(viewer.clock.startTime);viewer.clock.shouldAnimate=true;};
+    document.getElementById('download').onclick=()=>{
+      const url=URL.createObjectURL(new Blob([kml],{type:'application/vnd.google-earth.kml+xml'}));
+      const link=document.createElement('a');link.href=url;link.download='JemulaX-cesium-track.kml';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    viewer.clock.onTick.addEventListener(clock=>{
+      if(following) {
+        const origin=first.position.getValue(clock.currentTime);
+        if(origin) {
+          // Camera.position is in the target ENU frame. Keep the user's orbit
+          // and zoom offset while moving that frame with the satellite.
+          const offset=C.Cartesian3.clone(viewer.camera.position);
+          viewer.camera.lookAtTransform(C.Transforms.eastNorthUpToFixedFrame(origin),offset);
+        }
+      }
+      const elapsed=C.JulianDate.secondsDifference(clock.currentTime,clock.startTime);
+      status.textContent=`${tracks.length} moving device${tracks.length===1?'':'s'} · t = ${elapsed.toFixed(1)} s · ${C.JulianDate.toIso8601(clock.currentTime,1)}`;
+    });
+    // Exposed for reproducible smoke tests and browser-console inspection.
+    window.jemulaxCesium={viewer,source,tracks};
+    document.documentElement.dataset.ready='true';
+
+    function createDevice(track) {
+      const data=track.kml.extendedData;
+      const value=(key,fallback)=>data[key] ? data[key].value : fallback;
+      const size=Number(value('earthScale_m',20000));
+      const heading=C.Math.toRadians(Number(value('earthHeading_deg',0))), tilt=C.Math.toRadians(Number(value('earthTilt_deg',0)));
+      const localQ=C.Quaternion.multiply(C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_Z,heading),C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_X,tilt),new C.Quaternion());
+      const localRotation=C.Matrix3.fromQuaternion(localQ);
+      let savedTime, savedFrame, beamTime, savedBeam;
+      if(track.billboard) track.billboard.show=false;
+      track.label=new C.LabelGraphics({text:track.name,font:'14px sans-serif',pixelOffset:new C.Cartesian2(0,-25),showBackground:true,disableDepthTestDistance:Number.POSITIVE_INFINITY});
+      track.path=new C.PathGraphics({resolution:1,leadTime:600,trailTime:600,width:2,material:C.Color.CYAN.withAlpha(.65)});
+      function frame(time) {
+        if(savedTime && C.JulianDate.equals(savedTime,time)) return savedFrame;
+        savedTime=C.JulianDate.clone(time,savedTime);
+        const origin=track.position.getValue(time);
+        if(!origin) return savedFrame=undefined;
+        const enu=C.Transforms.eastNorthUpToFixedFrame(origin);
+        const basis=C.Quaternion.fromRotationMatrix(C.Matrix4.getMatrix3(enu,new C.Matrix3()));
+        return savedFrame={origin,enu,orientation:C.Quaternion.multiply(basis,localQ,new C.Quaternion())};
+      }
+      function part(name,center,dimensions,color) {
+        const local=C.Matrix3.multiplyByVector(localRotation,C.Cartesian3.fromArray(center),new C.Cartesian3());
+        viewer.entities.add({name:track.name+' · '+name,availability:track.availability,
+          position:new C.CallbackPositionProperty((time,result)=>{const f=frame(time);return f ? C.Matrix4.multiplyByPoint(f.enu,local,result||new C.Cartesian3()) : undefined;},false),
+          orientation:new C.CallbackProperty(time=>frame(time)?.orientation,false),
+          box:{dimensions:C.Cartesian3.fromArray(dimensions),material:C.Color.fromCssColorString(color),outline:true,outlineColor:C.Color.fromCssColorString('#ccd5d9')}
+        });
+      }
+      if(value('earthModel','mobile')==='satellite') {
+        part('Spacecraft body',[0,0,0],[size,size*.65,size*.65],'#dea954');
+        part('Array support',[0,0,0],[size*4.8,size*.08,size*.08],'#ccd5d9');
+        for(const side of [-1,1]) for(let panel=0;panel<2;panel++) part('Solar panel',[side*size*(1.15+panel*.85),0,0],[size*.75,size*1.2,size*.04],'#5380a6');
+      } else if(value('earthModel','mobile')==='accessPoint') {
+        part('Ground station base',[0,0,size*.04],[size*.4,size*.4,size*.08],'#ccd5d9');
+        part('Antenna mast',[0,0,size*.5],[size*.05,size*.05,size],'#ccd5d9');
+        part('Radio panel',[0,0,size*.85],[size*.3,size*.12,size*.3],'#5380a6');
+      } else {
+        part('Mobile device',[0,0,size*.5],[size*.45,size*.15,size],'#ccd5d9');
+        part('Screen',[0,-size*.08,size*.55],[size*.35,size*.02,size*.65],'#49b6df');
+      }
+      const halfAngle=C.Math.toRadians(Number(value('beamHalfAngle_deg',180)));
+      if(halfAngle<=0 || halfAngle>=Math.PI/2) return;
+      const direction=new C.Cartesian3(Number(value('directionX',0)),Number(value('directionY',0)),Number(value('directionZ',-1)));
+      if(C.Cartesian3.magnitudeSquared(direction)===0) return;
+      C.Cartesian3.normalize(direction,direction);
+      function beam(time) {
+        if(beamTime && C.JulianDate.equals(beamTime,time)) return savedBeam;
+        beamTime=C.JulianDate.clone(time,beamTime);
+        const f=frame(time); if(!f) return savedBeam=undefined;
+        const axis=C.Cartesian3.normalize(C.Matrix4.multiplyByPointAsVector(f.enu,direction,new C.Cartesian3()),new C.Cartesian3());
+        const helper=Math.abs(axis.z)<.9 ? C.Cartesian3.UNIT_Z : C.Cartesian3.UNIT_X;
+        const u=C.Cartesian3.normalize(C.Cartesian3.cross(axis,helper,new C.Cartesian3()),new C.Cartesian3());
+        const v=C.Cartesian3.normalize(C.Cartesian3.cross(axis,u,new C.Cartesian3()),new C.Cartesian3());
+        const ring=[];
+        for(let i=0;i<48;i++) {
+          const phase=i*2*Math.PI/48;
+          const radial=C.Cartesian3.add(C.Cartesian3.multiplyByScalar(u,Math.sin(halfAngle)*Math.cos(phase),new C.Cartesian3()),C.Cartesian3.multiplyByScalar(v,Math.sin(halfAngle)*Math.sin(phase),new C.Cartesian3()),new C.Cartesian3());
+          const ray=C.Cartesian3.add(C.Cartesian3.multiplyByScalar(axis,Math.cos(halfAngle),new C.Cartesian3()),radial,new C.Cartesian3());
+          const hit=C.IntersectionTests.rayEllipsoid(new C.Ray(f.origin,ray),C.Ellipsoid.WGS84);
+          if(!hit || hit.stop<=0) return savedBeam=undefined;
+          ring.push(C.Ray.getPoint(new C.Ray(f.origin,ray),hit.start>0 ? hit.start : hit.stop));
+        }
+        return savedBeam={origin:f.origin,ring};
+      }
+      for(let i=0;i<48;i++) viewer.entities.add({name:'Moving antenna beam',availability:track.availability,
+        polygon:{show:new C.CallbackProperty(time=>Boolean(beam(time)),false),
+          hierarchy:new C.CallbackProperty(time=>{const b=beam(time);return b ? new C.PolygonHierarchy([b.origin,b.ring[(i+1)%48],b.ring[i]]) : undefined;},false),
+          perPositionHeight:true,material:C.Color.fromCssColorString('#dea954').withAlpha(.14),outline:false
+        }
+      });
+      viewer.entities.add({name:'Moving ground footprint',availability:track.availability,
+        polyline:{positions:new C.CallbackProperty(time=>{const b=beam(time);return b ? [...b.ring,b.ring[0]].map(p=>C.Cartesian3.multiplyByScalar(p,1.000001,new C.Cartesian3())) : [];},false),width:3,arcType:C.ArcType.NONE,material:C.Color.fromCssColorString('#dea954')}
+      });
+    }
+  } catch(problem) {
+    document.documentElement.dataset.ready='error';
+    error.textContent='Unable to open the trajectory: '+problem.message;
+    console.error(problem);
+  }
+})();
+</script>
+</body>
+</html>

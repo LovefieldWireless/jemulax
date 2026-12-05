@@ -72,7 +72,8 @@ public class JE802LinksKml extends JE802KmlGeneratorTrafficLinks {
     for (JE802Station station : stations) {
       List<JE802TrafficGen> gens = station.getTrafficGenList();
       for (JE802TrafficGen gen : gens) {
-        if (gen != null && gen.isEvaluatingThrp() && gen.is_active()) {
+        if (gen != null && gen.isEvaluatingThrp() && gen.is_active()
+            && gen.getThrpResults() != null && !gen.getThrpResults().isEmpty()) {
           int source = station.getMac().getMacAddress();
           ArrayList<JE802HopInfo> hops = gen.getHopAddresses();
           // start and stop index of evaluation of this traffic gen
