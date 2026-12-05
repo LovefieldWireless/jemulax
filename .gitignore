@@ -33,3 +33,4 @@ Thumbs.db
 # Python bytecode from the golden-master harness
 __pycache__/
 *.pyc
+*.code-workspace
