@@ -1,0 +1,182 @@
+# Non-polar 64-satellite constellation
+
+Run [JemulaX_Constellation_64.xml](../my-simulations/scenarios/examples/JemulaX_Constellation_64.xml)
+from the JemulaX console, or from the repository root:
+
+```powershell
+.\gradlew.bat :engine:run --args="my-simulations/scenarios/examples/JemulaX_Constellation_64.xml"
+```
+
+Open `results/JemulaX_Constellation_64/JemulaX_Constellation_64-cesium.html`.
+The Bern single-satellite pass remains a separate example.
+
+## Orbital layout
+
+| Parameter | Value |
+|---|---|
+| Satellites / distinct orbital planes | 64 / 64, one satellite per plane |
+| Sat01–Sat48 | 48 satellites at 53° inclination |
+| Sat49–Sat64 | 16 satellites at 72° inclination |
+| Sub-satellite latitude limits | ±53° and ±72°, respectively |
+| Circular altitude | 550 km for both groups |
+| RAAN spacing within each group | 7.5° and 22.5°, respectively |
+| Adjacent-plane phase step | 97.5° and 112.5°, respectively |
+| Walker Delta groups | 53:48/48/13 and 72:16/16/5 |
+| Orbital period | About 5,725.712 s: 95 min 26 s |
+| Mobility trace positions | 1,000 per satellite, about 5.73 s apart |
+
+Both groups distribute orbital planes around the full 360° in RAAN and stagger
+satellite phases. Sat01 starts 10° before its northbound crossing near Zimmerwald.
+The second group uses additional generator offsets of 3.75° in plane rotation
+and 11.25° in phase. These are relative to each inclination's Bern-based reference
+orbit; **3.75° is not the RAAN difference between Sat01 and Sat49**. Actual
+`raan_epoch_relative_deg` values are recorded per satellite in `constellation.json`.
+
+The generator uses circular two-body dynamics and Earth's rotation, with the
+simulator's spherical Earth radius. Its inertial axes coincide with Earth-fixed
+axes at the configured epoch; these are not J2000 elements or fitted TLE orbits.
+It excludes J2, atmospheric drag, station keeping and collision avoidance.
+Smooth playback interpolates between mobility positions. The exported tracks
+also retain antenna-command timestamps.
+
+## Ground stations and beam handoffs
+
+The scenario contains 13 ground stations:
+
+| Station | Location |
+|---|---|
+| Bern | Zimmerwald Onyx site near Bern |
+| Madrid | Madrid, Spain |
+| Oslo | Oslo, Norway |
+| Hawaii | Honolulu, Hawaii |
+| San Francisco | San Francisco, California |
+| New York | New York City, New York |
+| Seattle | Seattle, Washington |
+| Austin | Austin, Texas |
+| Mexico City | Mexico City, Mexico |
+| Buenos Aires | Buenos Aires, Argentina |
+| Tokyo | Tokyo, Japan |
+| Seoul | Seoul, South Korea |
+| Sydney | Sydney, Australia |
+
+Bern keeps its Zimmerwald coordinates. The other sites use illustrative city-centre
+positions, not claimed antenna facilities. Exact configured coordinates and MAC
+addresses are recorded under `ground_stations` in `constellation.json`.
+
+All stations use the same nominal 20 m dish and 7 dBi upward-facing Gaussian
+antenna. Each satellite has one steerable beam at 20 dBi. Once per simulation
+second, the generated antenna schedule selects the station closest to nadir among
+those with line of sight and at most **60° off nadir**. Ties use station order.
+Without an eligible station, the satellite points straight down. Target-to-target
+handoffs are written to the trace even when its mode stays `target`.
+
+The same antenna traces drive simulator direction and Cesium beam direction.
+Gain determines the Gaussian pattern's 3 dB opening: approximately 19.1° full
+width for satellites and 85.2° for ground stations. Illustrated cones and footprint
+rings are geometry, not a radio-service guarantee. Traffic is disabled; this
+example does not validate an 802.11 satellite link budget. Regional coverage
+analysis is not part of the default generation step.
+
+## Viewer controls
+
+The page opens in **Follow Sat01**, with these defaults:
+
+| Setting | Default |
+|---|---|
+| Playback speed | 5×; maximum 5,000× |
+| Orbits | Off |
+| Beams | On |
+| Labels | On |
+| Loop | Off; playback pauses at the end |
+| Legend | Expanded |
+
+The legend includes a **JemulaX@GitHub** link and a −/+ collapse button. Collapsing
+the legend preserves the selected target and display settings. The viewer uses
+lovefield.ch's embedded favicon. Rendering uses native device resolution with no
+quality picker.
+
+### Follow and Overview
+
+The picker contains Sat01–Sat64 and all 13 ground stations. In **Follow**, choosing
+a target centres the camera on it. Satellite Follow uses a travel-relative frame
+to avoid side changes near orbital latitude limits. Ground-station Follow keeps
+the camera fixed relative to that station on Earth.
+
+Switching to **Overview** selects **All**, the first picker entry, and enables
+Orbits. Overview keeps its camera frame fixed relative to space while Earth
+rotates beneath it. Choosing a satellite or ground station **while in Overview
+does not move or rotate the camera and does not switch to Follow**. Switching
+back to Follow uses the selected target; All is unavailable in Follow.
+
+**Restart** returns to the start time, selects Sat01, restores its default Follow
+camera and starts playback at 5×. It preserves the display-toggle and Loop settings.
+
+### Orbits, Beams and Labels
+
+**Orbits** hides or shows the orbital lines. In Overview with All selected, every
+orbit is subdued cyan at 0.5 px. Selecting a satellite in either view highlights
+its orbit in cyan at 2 px and leaves the others gray at 1 px. The selected satellite
+has a yellow selection ring. Selecting a ground station leaves all orbital lines
+gray and thin. Selecting All enables Orbits again.
+
+With **Beams** enabled:
+
+- Satellite Follow shows its own beam and footprint, other satellites currently
+  targeting any ground station, and all ground-station cones.
+- Ground-station Follow shows beams and footprints from satellites currently
+  targeting that station, plus all ground-station cones.
+- Overview shows all satellite and ground-station cones and satellite footprints.
+
+Near the horizon, the satellite footprint rim is clipped towards Earth's limb
+when some cone-edge rays miss Earth, rather than hiding the entire beam. Ground
+cones extend to an illustrative 600 km above the station; that is not a range
+prediction.
+
+**Labels** controls all visible satellite and ground-station names. Labels have no
+background. Ground labels sit above the displayed antenna models and have no point
+marker. Earth occludes labels on its far side. Labels does not control the yellow
+satellite selection ring.
+
+### Display scale and Earth imagery
+
+Ground-station models use fixed, exaggerated display diameters: 9,600 m in Follow
+and 4,800 m in Overview. Satellite movement and camera distance do not change
+their model scale; apparent size still varies naturally with perspective. Their
+physical and Google Earth dish diameters remain 20 m.
+
+Cesium exaggerates satellite size separately from the physical 1 km overall span
+and enforces a minimum visible screen size. The [Lovefield rocket](lovefield-rocket.md)
+stays 20 m tall without screen-size enlargement.
+
+Earth imagery uses one global 4096 × 2048 image downloaded for the viewer session,
+without camera-following detail patches. The bundled NASA map is the fallback
+during loading or download failure. The surface is an ellipsoid, without terrain
+elevation or 3D buildings.
+
+Orbit curves are stored once and moved using primitive transforms. Satellite cones
+use 16 side panels in large constellations and 48 in the single-satellite example.
+Disabling Beams avoids their moving beam-geometry calculations. Performance still
+depends on the laptop's graphics hardware.
+
+## Reproduce the scenario and traces
+
+From the repository root:
+
+```sh
+python3 tools/generate_constellation.py
+python3 -m unittest discover -s tools/tests
+```
+
+The generator writes the XML scenario under `my-simulations/scenarios/examples/`
+and the 64 geographic traces, 64 antenna traces and `constellation.json` under
+`my-simulations/scenarios/traces/JemulaX_Constellation_64/`. Rerun the simulation
+after generation to refresh its KML and HTML exports.
+
+Optional sampled global geometric visibility analysis is available with:
+
+```sh
+python3 tools/generate_constellation.py --visibility-report
+```
+
+This adds a `visibility` section to the metadata. Visibility above a minimum
+elevation is different from coverage by the configured narrow antenna beams.

@@ -1,0 +1,21 @@
+{
+  "model": "circular two-body, rotating spherical Earth",
+  "earth_radius_m": 6367444.25,
+  "mu_m3_s2": 398600441800000.0,
+  "earth_rotation_rad_s": 7.292115e-05,
+  "altitude_m": 550000,
+  "semi_major_axis_m": 6917444.25,
+  "eccentricity": 0,
+  "inclination_deg": 86,
+  "raan_epoch_relative_deg": 3.8592190426519606,
+  "plane_offset_deg": 0.664512451,
+  "phase_deg": -10.0,
+  "inertial_frame": "Earth-fixed axes frozen at epoch; RAAN is epoch-relative, not J2000",
+  "period_s": 5725.7117702602345,
+  "duration_ms": 5725712,
+  "speed_m_s": 7590.948657350681,
+  "sample_interval_s": 5.731443443443444,
+  "samples": 1000,
+  "fine_sampling": null,
+  "limitations": "No J2, drag, maneuvers, terrain, or TLE/SGP4 fitting"
+}

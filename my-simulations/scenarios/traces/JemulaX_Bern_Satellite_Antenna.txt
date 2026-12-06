@@ -1,0 +1,9 @@
+# time_s mode x y z gain_dBi
+# enu: x=east y=north z=up (direction vector); target: x=longitude_deg y=latitude_deg z=altitude_m.
+# Commands are held until the next row. target direction follows the moving station continuously.
+# Generated from JemulaX_Bern_Satellite_Pass.txt
+# Track target only with line of sight and <= 60.0 degrees off nadir; otherwise point down.
+# Transition times checked every 1 seconds. Gaussian beamwidth follows gain; legacy width is fixed.
+0.000000000 target 7.4781694000 46.8867944000 0.000 20.000
+322.000000000 enu 0.0000000000 0.0000000000 -1.000 20.000
+5725.712000000 enu 0.0000000000 0.0000000000 -1.000 20.000

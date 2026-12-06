@@ -1,0 +1,5 @@
+# time_s mode x y z gain_dBi
+# Track the station closest to nadir within 60 degrees and line of sight; otherwise nadir.
+0.000000000 enu 0.0000000000 0.0000000000 -1.000 20.000
+5721.000000000 target 126.9780000000 37.5665000000 0.000 20.000
+5725.712000000 target 126.9780000000 37.5665000000 0.000 20.000
