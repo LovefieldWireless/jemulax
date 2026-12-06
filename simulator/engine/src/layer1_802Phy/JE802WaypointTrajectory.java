@@ -20,7 +20,41 @@ final class JE802WaypointTrajectory {
             double lat = number(node, "latitude", Double.NaN);
             double lon = number(node, "longitude", Double.NaN);
             double altitude = number(node, "altitude_m", Double.NaN);
-            if (!Double.isFinite(time) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || altitude <= -Vector3d.earthRadius) {
+            add(time, lat, lon, altitude);
+        }
+        requirePoints();
+    }
+
+    private JE802WaypointTrajectory() { }
+
+    /** Four columns: simulation seconds, latitude degrees, longitude degrees, altitude metres. */
+    static JE802WaypointTrajectory fromTrace(String filename, double offset) {
+        var trajectory = new JE802WaypointTrajectory();
+        var file = emulator.JE802Starter.resolveFile(filename).toPath();
+        try {
+            int lineNumber = 0;
+            for (String line : java.nio.file.Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
+                lineNumber++;
+                String data = line.split("#", 2)[0].trim();
+                if (data.isEmpty()) continue;
+                String[] fields = data.split("\\s+");
+                if (fields.length != 4) throw new IllegalArgumentException("Expected four columns at " + file + ":" + lineNumber);
+                try {
+                    trajectory.add(Double.parseDouble(fields[0]) * 1000 + offset,
+                            Double.parseDouble(fields[1]), Double.parseDouble(fields[2]), Double.parseDouble(fields[3]));
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException("Invalid geographic trace at " + file + ":" + lineNumber, e);
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new IllegalArgumentException("Cannot read geographic trace " + file, e);
+        }
+        trajectory.requirePoints();
+        return trajectory;
+    }
+
+    private void add(double time, double lat, double lon, double altitude) {
+            if (!Double.isFinite(lat) || !Double.isFinite(lon) || !Double.isFinite(altitude) || !Double.isFinite(time) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || altitude <= -Vector3d.earthRadius) {
                 throw new IllegalArgumentException("Waypoint latitude, longitude or altitude is out of range");
             }
             Vector3d unit = new Vector3d(); unit.setLatLong(lat, lon); unit = unit.normalize();
@@ -30,8 +64,10 @@ final class JE802WaypointTrajectory {
                 if (previous.unit().dot(unit) < -.999999) throw new IllegalArgumentException("Antipodal waypoints need an intermediate point");
             }
             points.add(new Waypoint(time, unit, altitude));
-        }
-        if (points.size() < 2) throw new IllegalArgumentException("Mobile XML trajectories need at least two Waypoints");
+    }
+
+    private void requirePoints() {
+        if (points.size() < 2) throw new IllegalArgumentException("Mobile trajectories need at least two points");
     }
 
     Vector3d at(double time) {

@@ -28,6 +28,10 @@ final class JE802TrajectoryExport {
     static Document build(Element animation, List<JE802Station> stations, Document snapshot) throws Exception {
         double interval = JE802EarthWebKml.number(animation,"trajectoryInterval_ms",1000);
         if (interval <= 0) throw new IllegalArgumentException("trajectoryInterval_ms must be positive");
+        String playback = animation.hasAttribute("trajectoryPlayback") ? animation.getAttribute("trajectoryPlayback") : "smooth";
+        if (!List.of("smooth","step").contains(playback)) throw new IllegalArgumentException("Unknown trajectoryPlayback: " + playback);
+        String frame = animation.hasAttribute("trajectoryFrame") ? animation.getAttribute("trajectoryFrame") : "earthFixed";
+        if (!List.of("earthFixed","inertial").contains(frame)) throw new IllegalArgumentException("Unknown trajectoryFrame: " + frame);
         Instant epoch = Instant.parse(animation.hasAttribute("trajectoryEpoch") ? animation.getAttribute("trajectoryEpoch")
                 : "2000-01-01T00:00:00Z");
         Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
@@ -44,7 +48,7 @@ final class JE802TrajectoryExport {
             if (source.getLocalName().equals("Style")) document.appendChild(doc.importNode(source,true));
             if (source.getLocalName().equals("Folder")) {
                 String name = source.getElementsByTagNameNS(JE802EarthWebKml.NS,"name").item(0).getTextContent();
-                if (!name.startsWith("Devices") && !name.startsWith("Antenna beams")) continue;
+                if (!name.startsWith("Devices") && !name.startsWith("Antenna beams") && !name.startsWith("Landmarks")) continue;
                 Element copy = (Element)doc.importNode(source,true);
                 List<Element> groups = children(copy,"Folder");
                 for (int i=0;i<stations.size() && i<groups.size();i++) {
@@ -66,15 +70,20 @@ final class JE802TrajectoryExport {
             String name=config!=null && config.hasAttribute("earthName") ? config.getAttribute("earthName") : "Station "+id;
             Element placemark=child(doc,document,"Placemark"); placemark.setAttribute("id","station-"+id);
             text(doc,placemark,"name",name);
-            text(doc,placemark,"description","Simulation mobility positions; no orbit propagation or satellite link budget is inferred.");
+            text(doc,placemark,"description","Simulation mobility positions from the scenario trace; orbital dynamics, when present, are supplied by the trace generator. No satellite link budget is inferred.");
             Element data=child(doc,placemark,"ExtendedData");
             String model=config!=null ? config.getAttribute("earthModel") : "mobile";
             if (model.isEmpty() || model.equals("auto")) model="mobile";
             data(doc,data,"earthModel",model);
+            data(doc,data,"trajectoryPlayback",playback);
+            data(doc,data,"trajectoryFrame",frame);
             data(doc,data,"earthScale_m",String.valueOf(JE802EarthWebKml.number(config,"earthScale_m",model.equals("satellite")?20000:1.7)));
             data(doc,data,"earthHeading_deg",String.valueOf(JE802EarthWebKml.number(config,"earthHeading_deg",0)));
             data(doc,data,"earthTilt_deg",String.valueOf(JE802EarthWebKml.number(config,"earthTilt_deg",0)));
             var antenna=station.getPhy().getAntenna();
+            data(doc,data,"antennaPattern",antenna.isGaussian()?"gaussian":"legacy");
+            data(doc,data,"gain_dBi",String.valueOf(antenna.getGain_dBi()));
+            if(antenna.hasTrace()) data(doc,data,"antennaTrace",antenna.getTrace().toJson());
             data(doc,data,"beamHalfAngle_deg",String.valueOf(antenna.getApertureAngle()));
             data(doc,data,"directionX",String.valueOf(antenna.getDirection().getX()));
             data(doc,data,"directionY",String.valueOf(antenna.getDirection().getY()));
@@ -90,6 +99,9 @@ final class JE802TrajectoryExport {
             for(var location:station.getMobility().getLocations()) {
                 double at=location.getTime().getTimeMs(); if(at>=start && at<=end) times.add(at);
             }
+            if(antenna.hasTrace()) for(var command:antenna.getTrace().commands()) {
+                if(command.timeMs()>=start && command.timeMs()<=end) times.add(command.timeMs());
+            }
             if(times.size()>10001) throw new IllegalArgumentException("Too many trajectory samples; increase trajectoryInterval_ms");
             List<JE802EarthWebKml.Geo> positions=new ArrayList<>();
             for(double at:times) {
@@ -100,7 +112,7 @@ final class JE802TrajectoryExport {
             for(var p:positions) {
                 Element coord=doc.createElementNS(GX,"gx:coord");coord.setTextContent(p.lon()+" "+p.lat()+" "+p.alt());track.appendChild(coord);
             }
-            Element path=child(doc,document,"Placemark");text(doc,path,"name",name+" — full trajectory");
+            Element path=child(doc,document,"Placemark");path.setAttribute("id","station-"+id+"-path");text(doc,path,"name",name+" — full trajectory");
             text(doc,path,"styleUrl","#axis");
             Element line=child(doc,path,"LineString");text(doc,line,"altitudeMode",model.equals("satellite")?"absolute":"relativeToGround");
             text(doc,line,"coordinates",positions.stream().map(JE802EarthWebKml.Geo::coordinates).collect(java.util.stream.Collectors.joining(" ")));
@@ -119,7 +131,25 @@ final class JE802TrajectoryExport {
         try(var stream=JE802TrajectoryExport.class.getResourceAsStream("/cesium-trajectory.html")) {
             if(stream==null) throw new java.io.IOException("Cesium trajectory viewer resource is missing");
             String template=new String(stream.readAllBytes(),StandardCharsets.UTF_8);
-            String html=template.replace("__KML_BASE64__",Base64.getEncoder().encodeToString(bytes));
+            byte[] texture;
+            try(var image=JE802TrajectoryExport.class.getResourceAsStream("/earth-blue-marble.png")) {
+                if(image==null) throw new java.io.IOException("Bundled Earth texture is missing");
+                texture=image.readAllBytes();
+            }
+            byte[] rocket;
+            try(var model=JE802TrajectoryExport.class.getResourceAsStream("/lovefield-rocket.json")) {
+                if(model==null) throw new java.io.IOException("Lovefield rocket model is missing");
+                rocket=model.readAllBytes();
+            }
+            String earthDetail;
+            try(var code=JE802TrajectoryExport.class.getResourceAsStream("/earth-detail.js")) {
+                if(code==null) throw new java.io.IOException("Detailed Earth renderer is missing");
+                earthDetail=new String(code.readAllBytes(),StandardCharsets.UTF_8);
+            }
+            String html=template.replace("__KML_BASE64__",Base64.getEncoder().encodeToString(bytes))
+                    .replace("__EARTH_TEXTURE_BASE64__",Base64.getEncoder().encodeToString(texture))
+                    .replace("__ROCKET_MODEL_BASE64__",Base64.getEncoder().encodeToString(rocket))
+                    .replace("__EARTH_DETAIL_SOURCE__",earthDetail);
             Files.writeString(results.resolve(filename+"-cesium.html"),html,StandardCharsets.UTF_8);
         }
     }

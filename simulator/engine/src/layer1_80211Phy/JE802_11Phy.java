@@ -392,7 +392,7 @@ public class JE802_11Phy extends JE802Phy {
 
 		if (mobility.isMobile()) {
 			// request next step
-			this.send(new JEEvent("PHY_location_update_ind", this, now.plus(mobility.getInterpolationInterval_ms())));
+			this.send(new JEEvent("PHY_location_update_ind", this, mobility.getNextUpdateTime(now)));
 		}
 		this.parameterlist.clear();
 		this.parameterlist.add(this);

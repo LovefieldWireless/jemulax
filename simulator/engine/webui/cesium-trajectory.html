@@ -2,143 +2,526 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>JemulaX satellite trajectory</title>
-<link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Widgets/widgets.css">
+<title>JemulaX</title>
+<!-- Lovefield favicon, embedded so it also works when opened from disk. -->
+<link rel="icon" type="image/x-icon" sizes="any" href="data:image/x-icon;base64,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pfzCvLL9kouA/IZ9cvy9t639z8rA/sW+tP2HgHT8mJGH/MfCuP7Oyb/+rKac/oiBdfywqqD9qqSa/WNbT/5aUkb8kIl9/LKsov17dGn9jod8/WVcUcpTRT4lREQzD1tRRoqZk4j4zci+/sjDuf6Oh3v8Vk1B/lRMQP6oo5j5yMO5/MO+s/vFwLb8ubSp/X12avyVj4T8xsG3/s/KwP6tp539fHRp/LGrofzMx73+ycS6/qGakPyLhHj8ZVxR/XFpXv7DvbP+y8a8/piRh/1XTkL5TEM3gk5OOw1OOzsNTEU3glxUSfmsppv9wLqw/LSupP1cU0j9Vk5C/rWupPrMx7z9vbiu+8nEuf3Iw7n7zMe8/aqkmf10bWH9rKec/crFu/7Gwbf+jYd8/YmCdvy/urD+zci+/r+5r/5rY1j9a2JX+q6onPumoJb9qqSZ/V9XS/ZORTh2RkYuC047Ow1SSz2CWVFF+WVcUf6vqZ79mZKH/FNLP/5XT0P+urSq/NHMwv/Qy8H/xsC1/bizqfvMx7z90MvB/srFu/6QiX/9fHVq/L23rf3Lxbv+ta+l/XZuY/2im5H8vriu/XRsYf1eVUn9saug/mJaTv5bU0f9gHlt8VlRRHVGRi4LQEBADGBYS32fmY33l5CF/W1lWv2sppz9WVBE/ldOQv+xq6H8zsm//tHMwv/SzcP/z8rA/raxp/vAurD8zci+/tDLwf7Cu7H9enFn/JeQhfzDvrP+x8K4/pONgvxwaV38Y1tP/VdOQv+moJX+ZV1S/llRRf1YTkP3UUg7dU1NMwpNTTMKUkk8c2ZdUvaWj4T9WlFF/lhQRP1PRjr/V09D/raxp/y0raP6yMO4/c/KwP7RzML/0s3D/8zGvP6po5f7w72z/c7Ivv7NyL7+qqSa/XpyZ/2sppv9xcC2/rexp/5lXVH+TkU5/1dOQv9cU0j9qKKY/X94bPNXTkJpQEBACFVVKgZMRDdhT0Y79FFIPP5ORDn/TEM3/0xDN/9XTkL+opuQ+7u1q/zCu7H9urWr+8vGvP7Qy8H/0s3D/9HMwv/Hwbb9qqSZ/MS+tP3NyL7+yMK4/pKLgPyIgXX8sqyh/nNsYP5LQzf/TEM3/1VMQP6ak4n9hX5y8V1RSFVAQEAEgAAAAlNIPUdjWk/ucmpf/VNKPv5MQzf/TEM3/1hPQ/6uqZ78wbqw/bOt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">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Widgets/widgets.css">
 <style>
 html,body,#globe{width:100%;height:100%;margin:0;overflow:hidden;background:#101922;font:14px system-ui,sans-serif;color:#fff}
-#tools{position:absolute;top:14px;left:14px;max-width:390px;padding:15px;background:#14212ce8;border:1px solid #516171;border-radius:10px;box-shadow:0 5px 24px #0007}
-h1{font-size:18px;margin:0 0 8px}p{margin:8px 0;color:#d0dae2;font-size:12px;line-height:1.5}
+#tools{position:absolute;top:14px;left:14px;width:max-content;max-width:calc(100vw - 50px);padding:10px;background:#14212ce8;border:1px solid #516171;border-radius:10px;box-shadow:0 5px 24px #0007}
+.controls{display:grid;grid-template-columns:1fr;gap:6px;width:max-content;max-width:100%}.controls button{width:100%;margin:0;font-size:11px;padding:3px 7px}
+.view-switch{display:flex;align-items:center;justify-content:flex-start;gap:8px}.switch-track{order:-1;flex-shrink:0}.switch-track{width:34px;height:18px;background:#718797;border-radius:12px;padding:2px;box-sizing:border-box}.switch-track::after{content:"";display:block;width:14px;height:14px;background:white;border-radius:50%;transition:transform .15s}.view-switch[aria-checked="true"] .switch-track::after{transform:translateX(16px)}.view-switch[aria-checked="false"] .overview-label,.view-switch[aria-checked="true"] .follow-label{display:none}
+.tools-header{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin-bottom:8px}.tools-header h1{font-size:18px;margin:0}#restart{display:block;width:auto;font-size:11px;padding:3px 8px;margin:8px 0 0;box-sizing:border-box}p{margin:8px 0;color:#d0dae2;font-size:12px;line-height:1.5}
 button{padding:7px 10px;margin:4px 4px 0 0;border:1px solid #7a8c99;border-radius:5px;background:#273c4b;color:white;cursor:pointer}button:hover{background:#405c70}
 select{padding:5px 7px;margin:8px 10px 0 5px;border:1px solid #7a8c99;border-radius:5px;background:#273c4b;color:white}#detail{font-size:12px;color:#c1d3df}#globe canvas{image-rendering:auto}
-#error{color:#ffb6a8;white-space:pre-wrap}#status{font-variant-numeric:tabular-nums}
+.cesium-animation-buttonRealTime{display:none}
+.controls select{width:100%;min-width:0;margin:0;padding:3px 5px;font-size:11px;box-sizing:border-box}
+.controls .view-switch{border:0;background:transparent;padding:3px 0}.controls .view-switch:hover{background:transparent}.controls .view-switch:focus-visible{outline:2px solid #9acbe9;outline-offset:3px}
+.repo-link{font:11px Arial,sans-serif;color:#c1d3df;text-decoration:none}.repo-link:hover{text-decoration:underline}
+.title-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}#legendToggle{width:20px;height:20px;padding:0;margin:0;font-size:14px;line-height:18px}#tools.collapsed .repo-link{display:none}#tools.collapsed .tools-header{margin-bottom:0}
+#error{color:#ffb6a8;white-space:pre-wrap}
 </style>
 </head>
 <body>
 <div id="globe"></div>
-<div id="tools"><h1>JemulaX · satellite trajectory</h1><div id="status">Loading CesiumJS…</div>
-<div><button id="follow">Follow satellite</button><button id="side">Side view</button><button id="overview">Overview</button><button id="restart">Restart pass</button><button id="download">Save Cesium track KML</button></div>
-<div><label for="quality">Quality</label><select id="quality"><option value="native">Native</option><option value="high" selected>High · 2×</option><option value="ultra">Ultra · 3×</option></select><span id="detail">Loading map detail…</span></div>
-<p>Play, pause, change speed, or scrub time using the controls below. Drag to orbit and scroll to zoom. Device size is exaggerated; the beam is a geometric illustration. This is a waypoint pass, not an orbit propagator.</p>
+<div id="tools"><div class="tools-header"><div class="title-row"><h1>JemulaX</h1><button id="legendToggle" type="button" aria-label="Collapse legend" title="Collapse legend" aria-expanded="true" aria-controls="legendControls">−</button></div><a class="repo-link" href="https://github.com/LovefieldWireless/jemulax" target="_blank" rel="noopener noreferrer">JemulaX@GitHub</a></div>
+<div id="legendControls"><div class="controls"><button id="viewToggle" class="view-switch" role="switch" aria-label="Overview mode" aria-checked="false"><span class="follow-label">Follow</span><span class="switch-track" aria-hidden="true"></span><span class="overview-label">Overview</span></button><select id="followTargetPicker" aria-label="Follow target" title="Follow target" hidden></select><button id="repeatToggle" class="view-switch" role="switch" aria-label="Loop animation" aria-checked="false"><span class="switch-track" aria-hidden="true"></span><span>Loop</span></button><button id="labelsToggle" class="view-switch" role="switch" aria-label="Show labels" aria-checked="true"><span class="switch-track" aria-hidden="true"></span><span>Labels</span></button><button id="trajectoriesToggle" class="view-switch" role="switch" aria-label="Show orbits" aria-checked="false"><span class="switch-track" aria-hidden="true"></span><span>Orbits</span></button><button id="conesToggle" class="view-switch" role="switch" aria-label="Show beams" aria-checked="true"><span class="switch-track" aria-hidden="true"></span><span>Beams</span></button></div>
+<button id="restart">Restart</button></div>
 <div id="error" role="alert"></div></div>
-<script src="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Cesium.js" onerror="document.getElementById('error').textContent='CesiumJS could not load. This viewer needs internet access to cesium.com.'"></script>
+<script>window.CESIUM_BASE_URL="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/";</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Cesium.js" onerror="document.getElementById('error').textContent='CesiumJS could not load. This viewer needs internet access to the Cesium CDN.'"></script>
 <script>
 'use strict';
+const legendToggle=document.getElementById('legendToggle');
+legendToggle.onclick=()=>{
+  const controls=document.getElementById('legendControls');
+  controls.hidden=!controls.hidden;
+  const folded=controls.hidden;
+  document.getElementById('tools').classList.toggle('collapsed',folded);
+  legendToggle.setAttribute('aria-expanded',String(!folded));
+  legendToggle.setAttribute('aria-label',folded ? 'Expand legend' : 'Collapse legend');
+  legendToggle.title=folded ? 'Expand legend' : 'Collapse legend';
+  legendToggle.textContent=folded ? '+' : '−';
+};
+__EARTH_DETAIL_SOURCE__
 (async()=>{
   const C=window.Cesium;
-  const status=document.getElementById('status'), error=document.getElementById('error');
+  const error=document.getElementById('error');
   if(!C) return;
   const kml=new TextDecoder().decode(Uint8Array.from(atob('__KML_BASE64__'),c=>c.charCodeAt(0)));
   try {
-    if(location.protocol === 'file:') {
-      error.textContent='For globe imagery, open this page from the JemulaX console results, or serve this results folder over HTTP.';
-    }
     C.Ion.defaultAccessToken='';
     const viewer=new C.Viewer('globe',{
-      baseLayer:false,baseLayerPicker:false,geocoder:false,sceneModePicker:false,
+      baseLayer:false,baseLayerPicker:false,geocoder:false,sceneModePicker:false,scene3DOnly:true,
       navigationHelpButton:false,homeButton:false,infoBox:false,animation:true,timeline:true,
       terrainProvider:new C.EllipsoidTerrainProvider(),shouldAnimate:true,
       useBrowserRecommendedResolution:false,msaaSamples:4,
       contextOptions:{webgl:{antialias:true}}
     });
-    // Render in device pixels. High/Ultra also supersample low-density displays.
-    // Larger caches and sibling preloading help detail keep up with camera motion.
-    viewer.scene.globe.preloadAncestors=true;
-    viewer.scene.globe.preloadSiblings=true;
-    function applyQuality() {
-      const presets={native:{pixels:1,error:2,cache:256},high:{pixels:2,error:1,cache:512},ultra:{pixels:3,error:.5,cache:768}};
-      const preset=presets[document.getElementById('quality').value];
-      const ratio=Math.max(1,window.devicePixelRatio||1);
-      viewer.useBrowserRecommendedResolution=false;
-      viewer.resolutionScale=Math.max(1,preset.pixels/ratio);
-      viewer.scene.globe.maximumScreenSpaceError=preset.error;
-      viewer.scene.globe.tileCacheSize=preset.cache;
-      viewer.resize();
-      viewer.scene.requestRender();
-    }
-    document.getElementById('quality').onchange=applyQuality;
-    window.addEventListener('resize',applyQuality);
-    applyQuality();
-    viewer.scene.globe.tileLoadProgressEvent.addEventListener(count=>{
-      document.getElementById('detail').textContent=count ? 'Loading map detail…' : 'Map detail ready';
-    });
-    // Public imagery needs no Cesium ion account; the globe still works if tiles are unavailable.
-    viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({
-      url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      maximumLevel:18,credit:'Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+    // Optional KML geometry can remain unready when workers are blocked; it must not freeze playback.
+    viewer.animation.viewModel.setShuttleRingTicks([0.1,0.25,0.5,1,2,5,10,20,50,100,200,500,1000,2000,5000]);
+    viewer.allowDataSourcesToSuspendAnimation=false;
+    // Native device resolution, without supersampling.
+    viewer.useBrowserRecommendedResolution=false;
+    viewer.resolutionScale=1;
+    viewer.scene.globe.maximumScreenSpaceError=2;
+    viewer.scene.globe.tileCacheSize=256;
+    // Draw a synchronous textured Earth beneath the terrain surface. Cesium's
+    // globe mesh workers may be blocked for file-open pages; this needs no worker.
+    const earthTexture='data:image/png;base64,__EARTH_TEXTURE_BASE64__';
+    const earthSurface=viewer.scene.primitives.add(new C.Primitive({
+      geometryInstances:new C.GeometryInstance({modelMatrix:C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationZ(Math.PI)),geometry:new C.EllipsoidGeometry({
+        radii:C.Cartesian3.subtract(C.Ellipsoid.WGS84.radii,new C.Cartesian3(100,100,100),new C.Cartesian3()),
+        stackPartitions:64,slicePartitions:128,
+        vertexFormat:C.MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat})}),
+      appearance:new C.MaterialAppearance({material:C.Material.fromType('Image',{image:earthTexture}),
+        flat:true,closed:true,translucent:false}),asynchronous:false
     }));
-    viewer.scene.globe.baseColor=C.Color.fromCssColorString('#294b61');
+    // The synchronous surface and detail meshes also work from file:// without workers.
+    viewer.scene.globe.show=false;
+    const visibility={trajectories:false,cones:true,labels:true};
     const xml=new DOMParser().parseFromString(kml,'application/xml');
     const source=await C.KmlDataSource.load(xml,{camera:viewer.scene.camera,canvas:viewer.scene.canvas});
     await viewer.dataSources.add(source);
     const tracks=source.entities.values.filter(e=>e.position && e.kml?.extendedData?.earthModel);
+    const groundModels=createVisibleGroundStations();
+    const lovefieldRocket=createLovefieldRocket();
     if(!tracks.length || !source.clock) throw new Error('No time-stamped mobile devices were found in the KML.');
     viewer.clock.startTime=C.JulianDate.clone(source.clock.startTime);
     viewer.clock.stopTime=C.JulianDate.clone(source.clock.stopTime);
     viewer.clock.currentTime=C.JulianDate.clone(source.clock.startTime);
-    viewer.clock.clockRange=C.ClockRange.LOOP_STOP;
-    viewer.clock.multiplier=20;
+    viewer.clock.clockRange=C.ClockRange.CLAMPED;
+    viewer.clock.onStop.addEventListener(()=>{
+      if(viewer.clock.clockRange===C.ClockRange.CLAMPED) viewer.clock.shouldAnimate=false;
+    });
+    viewer.clock.clockStep=C.ClockStep.SYSTEM_CLOCK_MULTIPLIER;
+    viewer.clock.canAnimate=true;
+    viewer.clock.multiplier=5;
     viewer.clock.shouldAnimate=true;
     viewer.timeline.zoomTo(viewer.clock.startTime,viewer.clock.stopTime);
-    for(const track of tracks) createDevice(track);
-    const first=tracks[0];
-    let following=true;
-    function follow(heading=0,pitch=-.7,range=1200000) {
-      following=true;
-      const origin=first.position.getValue(viewer.clock.currentTime);
-      if(origin) viewer.camera.lookAt(origin,new C.HeadingPitchRange(heading,pitch,range));
+    for(const track of tracks) {
+      const spaceFixed=track.kml.extendedData.trajectoryFrame?.value==='inertial';
+      if(spaceFixed) createInertialOrbit(track);
+      if(track.kml.extendedData.trajectoryPlayback?.value==='step') {
+        const placemark=Array.from(xml.getElementsByTagName('Placemark')).find(p=>p.getAttribute('id')===track.id);
+        const instants=Array.from(placemark?.getElementsByTagName('when')||[]).map(w=>C.JulianDate.fromIso8601(w.textContent));
+        if(instants.length) {
+          const sampled=track.position;
+          track.jemulaxSampleTime=time=>{
+            let low=0,high=instants.length-1;
+            while(low<high) {const mid=Math.ceil((low+high)/2);if(C.JulianDate.lessThanOrEquals(instants[mid],time)) low=mid;else high=mid-1;}
+            return instants[low];
+          };
+          track.position=new C.CallbackPositionProperty((time,result)=>{
+            const sampleTime=track.jemulaxSampleTime(time);
+            const position=sampled.getValue(sampleTime,result);
+            // Hold a stepped orbital sample in space, not on the rotating Earth.
+            return spaceFixed && position ? C.Matrix3.multiplyByVector(
+              C.Matrix3.fromRotationZ(-7.2921150e-5*C.JulianDate.secondsDifference(time,sampleTime)),position,result||new C.Cartesian3()) : position;
+          },false);
+        }
+      }
+      createDevice(track);
+    }
+    // Keep intentionally hidden ground labels hidden when Labels is re-enabled.
+    for(const entity of source.entities.values) {
+      if(!entity.label || tracks.includes(entity)) continue;
+      entity.label.showBackground=false;
+      const show=entity.label.show;
+      entity.label.show=new C.CallbackProperty(time=>visibility.labels && (!show || show.getValue(time)),false);
+    }
+    const followTargets=[...tracks,...groundModels.map((model,index)=>({
+      id:'ground-'+index,name:model.name,position:new C.ConstantPositionProperty(model.origin),jemulaxGroundTarget:true
+    }))];
+    let selectedTarget=tracks[0];
+    let following=false,allSelected=false;
+    const followTargetPicker=document.getElementById('followTargetPicker');
+    const allOption=new Option('All','all');
+    followTargetPicker.add(allOption);
+    for(const track of followTargets) followTargetPicker.add(new Option(track.name,track.id));
+    followTargetPicker.hidden=followTargets.length<2;
+    function syncTargetPicker() {
+      allOption.hidden=following;allOption.disabled=following;
+      followTargetPicker.value=allSelected ? 'all' : selectedTarget.id;
+    }
+    function showTrajectories() {
+      visibility.trajectories=true;
+      document.getElementById('trajectoriesToggle').setAttribute('aria-checked','true');
+    }
+    // Match the orbit generator: inertial axes equal Earth-fixed axes at epoch.
+    // This analytic frame needs no Earth-orientation data download.
+    function inertialFrame(time) {
+      const seconds=C.JulianDate.secondsDifference(time,viewer.clock.startTime);
+      return C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationZ(-7.2921150e-5*seconds));
+    }
+    // Travel-relative axes avoid the north/east reversal near a polar crossing.
+    function followFrame(time,origin,targetTrack=selectedTarget) {
+      if(targetTrack.jemulaxGroundTarget) return C.Transforms.eastNorthUpToFixedFrame(origin);
+      const before=C.JulianDate.addSeconds(time,-1,new C.JulianDate());
+      const after=C.JulianDate.addSeconds(time,1,new C.JulianDate());
+      if(C.JulianDate.lessThan(before,viewer.clock.startTime)) C.JulianDate.clone(viewer.clock.startTime,before);
+      if(C.JulianDate.greaterThan(after,viewer.clock.stopTime)) C.JulianDate.clone(viewer.clock.stopTime,after);
+      const a=targetTrack.position.getValue(before),b=targetTrack.position.getValue(after);
+      if(!a || !b) return undefined;
+      const velocity=C.Cartesian3.divideByScalar(C.Cartesian3.subtract(b,a,new C.Cartesian3()),
+        C.JulianDate.secondsDifference(after,before),new C.Cartesian3());
+      // Remove Earth's rotation from the Earth-fixed velocity.
+      velocity.x-=7.2921150e-5*origin.y;
+      velocity.y+=7.2921150e-5*origin.x;
+      const up=C.Cartesian3.normalize(origin,new C.Cartesian3());
+      const right=C.Cartesian3.cross(velocity,up,new C.Cartesian3());
+      if(C.Cartesian3.magnitudeSquared(right)<1e-12) return undefined;
+      C.Cartesian3.normalize(right,right);
+      const forward=C.Cartesian3.cross(up,right,new C.Cartesian3());
+      const rotation=C.Matrix3.clone(C.Matrix3.IDENTITY);
+      C.Matrix3.setColumn(rotation,0,right,rotation);
+      C.Matrix3.setColumn(rotation,1,forward,rotation);
+      C.Matrix3.setColumn(rotation,2,up,rotation);
+      return C.Matrix4.fromRotationTranslation(rotation,origin);
+    }
+    function follow(heading=C.Math.toRadians(70),pitch=-.9,range=1800000) {
+      following=true;allSelected=false;
+      syncTargetPicker();
+      document.getElementById("viewToggle").setAttribute("aria-checked","false");
+      const origin=selectedTarget.position.getValue(viewer.clock.currentTime);
+      if(origin) {
+        viewer.camera.lookAt(origin,new C.HeadingPitchRange(heading,pitch,range));
+        const frame=followFrame(viewer.clock.currentTime,origin);
+        if(frame) viewer.camera.lookAtTransform(frame);
+      }
+    }
+    function overview() {
+      following=false;allSelected=true;
+      syncTargetPicker();
+      showTrajectories();
+      document.getElementById("viewToggle").setAttribute("aria-checked","true");
+      viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);
+      const position=selectedTarget.position.getValue(viewer.clock.currentTime);
+      const location=position ? C.Cartographic.fromCartesian(position) : C.Cartographic.fromDegrees(7.4781694,46.8867944);
+      viewer.camera.setView({destination:C.Cartesian3.fromRadians(location.longitude,location.latitude,18000000),
+        orientation:{heading:0,pitch:-C.Math.PI_OVER_TWO,roll:0}});
+      // Enter the inertial frame without moving the current world-space view.
+      viewer.camera.lookAtTransform(inertialFrame(viewer.clock.currentTime));
     }
     follow();
-    document.getElementById('follow').onclick=()=>follow();
-    document.getElementById('side').onclick=()=>follow(C.Math.toRadians(90),C.Math.toRadians(-8),1400000);
-    document.getElementById('overview').onclick=()=>{following=false;viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);viewer.zoomTo(source);};
-    document.getElementById('restart').onclick=()=>{viewer.clock.currentTime=C.JulianDate.clone(viewer.clock.startTime);viewer.clock.shouldAnimate=true;};
-    document.getElementById('download').onclick=()=>{
-      const url=URL.createObjectURL(new Blob([kml],{type:'application/vnd.google-earth.kml+xml'}));
-      const link=document.createElement('a');link.href=url;link.download='JemulaX-cesium-track.kml';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const detailedEarth=createDetailedEarth(viewer,C);
+    document.getElementById('viewToggle').onclick=()=>following ? overview() : follow();
+    followTargetPicker.onchange=()=>{
+      if(followTargetPicker.value==='all') {
+        allSelected=true;
+        showTrajectories();
+      } else {
+        const track=followTargets.find(candidate=>candidate.id===followTargetPicker.value);
+        if(!track) return;
+        selectedTarget=track;allSelected=false;
+        // In Overview, selection changes emphasis only; preserve the camera.
+        if(following) follow();
+      }
+      viewer.scene.requestRender();
+    };
+    for(const key of ['trajectories','cones','labels']) {
+      document.getElementById(key+'Toggle').onclick=()=>{
+        visibility[key]=!visibility[key];
+        document.getElementById(key+'Toggle').setAttribute('aria-checked',String(visibility[key]));
+        for(const track of tracks) {
+          const historical=source.entities.getById(track.id+'-path');
+          if(historical && track.kml.extendedData.trajectoryFrame?.value!=='inertial') historical.show=visibility.trajectories;
+        }
+        viewer.scene.requestRender();
+      };
+    }
+    document.getElementById('repeatToggle').onclick=()=>{
+      const button=document.getElementById('repeatToggle');
+      const repeat=button.getAttribute('aria-checked')!=='true';
+      button.setAttribute('aria-checked',String(repeat));
+      viewer.clock.clockRange=repeat ? C.ClockRange.LOOP_STOP : C.ClockRange.CLAMPED;
+    };
+    document.getElementById('restart').onclick=()=>{
+      selectedTarget=tracks[0];
+      followTargetPicker.value=selectedTarget.id;
+      viewer.clock.currentTime=C.JulianDate.clone(viewer.clock.startTime);
+      viewer.clock.multiplier=5;
+      viewer.clock.shouldAnimate=true;
+      follow();
+      viewer.clock.onTick.raiseEvent(viewer.clock);
     };
     viewer.clock.onTick.addEventListener(clock=>{
       if(following) {
-        const origin=first.position.getValue(clock.currentTime);
+        const origin=selectedTarget.position.getValue(clock.currentTime);
         if(origin) {
-          // Camera.position is in the target ENU frame. Keep the user's orbit
-          // and zoom offset while moving that frame with the satellite.
+          // Keep the user's offset in travel-relative axes, on the same side of the orbit.
           const offset=C.Cartesian3.clone(viewer.camera.position);
-          viewer.camera.lookAtTransform(C.Transforms.eastNorthUpToFixedFrame(origin),offset);
+          const frame=followFrame(clock.currentTime,origin);
+          if(frame) viewer.camera.lookAtTransform(frame,offset);
         }
       }
-      const elapsed=C.JulianDate.secondsDifference(clock.currentTime,clock.startTime);
-      status.textContent=`${tracks.length} moving device${tracks.length===1?'':'s'} · t = ${elapsed.toFixed(1)} s · ${C.JulianDate.toIso8601(clock.currentTime,1)}`;
+      else {
+        // Retain orbit/zoom in space while Earth turns below the camera.
+        const offset=C.Cartesian3.clone(viewer.camera.position);
+        viewer.camera.lookAtTransform(inertialFrame(clock.currentTime),offset);
+      }
     });
     // Exposed for reproducible smoke tests and browser-console inspection.
-    window.jemulaxCesium={viewer,source,tracks};
+    window.jemulaxCesium={viewer,source,tracks,groundModels,lovefieldRocket,detailedEarth,visibility,followTargets,get allSelected(){return allSelected;},get selectedTarget(){return selectedTarget;}};
     document.documentElement.dataset.ready='true';
+
+    function createLovefieldRocket() {
+      const native=source.entities.getById('lovefield-rocket-landmark');
+      if(!native) return undefined;
+      // Render the same mesh synchronously in Cesium; keep native polygons in KML.
+      native.show=false;
+      const model=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('__ROCKET_MODEL_BASE64__'),c=>c.charCodeAt(0))));
+      const location=model.location;
+      const origin=C.Cartesian3.fromDegrees(location.longitude,location.latitude,location.altitude_m);
+      const enu=C.Transforms.eastNorthUpToFixedFrame(origin);
+      const parts=model.meshes.map(mesh=>{
+        const primitive=viewer.scene.primitives.add(new C.Primitive({geometryInstances:new C.GeometryInstance({
+          geometry:new C.Geometry({attributes:{
+            position:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values:new Float64Array(mesh.positions)}),
+            normal:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.FLOAT,componentsPerAttribute:3,values:new Float32Array(mesh.normals)})},
+            primitiveType:C.PrimitiveType.TRIANGLES,boundingSphere:C.BoundingSphere.fromVertices(mesh.positions)}),
+          attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(mesh.color))}}),
+          appearance:new C.PerInstanceColorAppearance({closed:false,translucent:false}),asynchronous:false}));
+        primitive.modelMatrix=enu;
+        return primitive;
+      });
+      const rocket={location,origin,parts,physicalHeight:model.height_m,displayHeight:model.height_m};
+      viewer.scene.preRender.addEventListener(()=>{
+        rocket.displayHeight=model.height_m;
+        const matrix=C.Matrix4.multiply(enu,C.Matrix4.fromUniformScale(rocket.displayHeight/model.height_m),new C.Matrix4());
+        for(const primitive of parts) primitive.modelMatrix=matrix;
+      });
+      return rocket;
+    }
+
+    function gaussianHalfAngle(gainDbi) {
+      return Math.min(Math.PI,Math.sqrt(4*Math.log(2)/Math.pow(10,gainDbi/10)));
+    }
+
+    function createVisibleGroundStations() {
+      const models=[];
+      const direct=(element,name)=>Array.from(element.children).find(child=>child.localName===name);
+      for(const folder of Array.from(xml.getElementsByTagName('Folder'))) {
+        const description=direct(folder,'description')?.textContent||'';
+        if(!description.startsWith('Sky-facing dish:')) continue;
+        const name=direct(folder,'name')?.textContent;
+        const anchor=Array.from(folder.children).find(child=>child.localName==='Placemark' && child.getElementsByTagName('Point').length);
+        if(!anchor) continue;
+        const [lon,lat,alt]=anchor.getElementsByTagName('coordinates')[0].textContent.trim().split(',').map(Number);
+        const origin=C.Cartesian3.fromDegrees(lon,lat,alt);
+        const enu=C.Transforms.eastNorthUpToFixedFrame(origin);
+        const inverse=C.Matrix4.inverseTransformation(enu,new C.Matrix4());
+        const meshes=new Map();
+        let diameter=0,height=0;
+        for(const placemark of Array.from(folder.getElementsByTagName('Placemark'))) {
+          const polygon=placemark.getElementsByTagName('Polygon')[0];
+          if(!polygon) continue;
+          const reflector=direct(placemark,'styleUrl')?.textContent==='#dish';
+          if(!meshes.has(reflector)) meshes.set(reflector,{positions:[],normals:[]});
+          const mesh=meshes.get(reflector);
+          const ring=polygon.getElementsByTagName('coordinates')[0].textContent.trim().split(/\s+/).slice(0,-1).map(point=>{
+            const [x,y,z]=point.split(',').map(Number);
+            const local=C.Matrix4.multiplyByPoint(inverse,C.Cartesian3.fromDegrees(x,y,z),new C.Cartesian3());
+            diameter=Math.max(diameter,2*Math.hypot(local.x,local.y));
+            height=Math.max(height,local.z);
+            return local;
+          });
+          for(let i=1;i<ring.length-1;i++) {
+            const a=ring[0],b=ring[i],c=ring[i+1];
+            const normal=C.Cartesian3.cross(C.Cartesian3.subtract(b,a,new C.Cartesian3()),C.Cartesian3.subtract(c,a,new C.Cartesian3()),new C.Cartesian3());
+            if(C.Cartesian3.magnitudeSquared(normal)<1e-16) continue;
+            C.Cartesian3.normalize(normal,normal);
+            for(const point of [a,b,c]) {mesh.positions.push(point.x,point.y,point.z);mesh.normals.push(normal.x,normal.y,normal.z);}
+          }
+        }
+        if(!diameter) continue;
+        // Replace only the Cesium copy of the native ground-station polygons.
+        for(const entity of source.entities.values) {
+          let ancestor=entity;
+          while(ancestor && ancestor.name!==name) ancestor=ancestor.parent;
+          if(ancestor) {
+            if(entity.polygon || entity.polyline) entity.show=false;
+            if(entity.label) entity.label.show=false;
+            if(entity.billboard) entity.billboard.show=false;
+            if(entity.point) entity.point.show=false;
+          }
+        }
+        const instances=Array.from(meshes,([reflector,mesh])=>new C.GeometryInstance({
+          geometry:new C.Geometry({attributes:{
+            position:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values:new Float64Array(mesh.positions)}),
+            normal:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.FLOAT,componentsPerAttribute:3,values:new Float32Array(mesh.normals)})},
+            primitiveType:C.PrimitiveType.TRIANGLES,boundingSphere:C.BoundingSphere.fromVertices(mesh.positions)}),
+          attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(reflector?'#e7ecf0':'#8a969f'))}
+        }));
+        const primitive=viewer.scene.primitives.add(new C.Primitive({geometryInstances:instances,
+          appearance:new C.PerInstanceColorAppearance({closed:false,translucent:false}),asynchronous:false}));
+        const model={primitive,name,origin,physicalDiameter:diameter,physicalHeight:height,displayDiameter:4800};models.push(model);
+        const displayDiameter=()=>following ? 9600 : 4800;
+        const labelPosition=()=>C.Matrix4.multiplyByPoint(enu,new C.Cartesian3(0,0,
+          height*displayDiameter()/diameter+Math.max(20,.1*displayDiameter())),new C.Cartesian3());
+        model.labelEntity=viewer.entities.add({name,position:new C.CallbackPositionProperty(()=>labelPosition(),false),
+          label:{text:name,font:'14px sans-serif',showBackground:false,fillColor:C.Color.WHITE,
+            style:C.LabelStyle.FILL_AND_OUTLINE,outlineColor:C.Color.BLACK,outlineWidth:1,
+            verticalOrigin:C.VerticalOrigin.BOTTOM,pixelOffset:new C.Cartesian2(0,-12),disableDepthTestDistance:0,
+            show:new C.CallbackProperty(()=>{
+              if(!visibility.labels) return false;
+              const position=labelPosition(),camera=viewer.camera.positionWC;
+              const direction=C.Cartesian3.subtract(position,camera,new C.Cartesian3());
+              const distance=C.Cartesian3.magnitude(direction);
+              if(distance<1) return true;
+              C.Cartesian3.divideByScalar(direction,distance,direction);
+              const hit=C.IntersectionTests.rayEllipsoid(new C.Ray(camera,direction),C.Ellipsoid.WGS84);
+              return !hit || hit.start>=distance-1;
+            },false)}
+        });
+        const antennaData={};
+        for(const data of Array.from(anchor.getElementsByTagName('Data'))) antennaData[data.getAttribute('name')]=data.getElementsByTagName('value')[0]?.textContent;
+        model.antennaData=antennaData;
+        viewer.scene.preRender.addEventListener(()=>{
+          // Fixed world-space display sizes; satellite motion must not resize the dish.
+          model.displayDiameter=displayDiameter();
+          primitive.modelMatrix=C.Matrix4.multiply(enu,C.Matrix4.fromUniformScale(model.displayDiameter/diameter),new C.Matrix4());
+        });
+        createGroundBeam(model,origin,enu);
+      }
+      return models;
+    }
+
+    function createGroundBeam(model,origin,enu) {
+      const data=model.antennaData;
+      const commands=JSON.parse(data.antennaTrace||'[]');
+      const baseGain=Number(data.gain_dBi||10);
+      const positions=[],normals=[];
+      for(let i=0;i<64;i++) {
+        const a=i*2*Math.PI/64,b=(i+1)*2*Math.PI/64;
+        const p=new C.Cartesian3(Math.cos(a),Math.sin(a),1);
+        const q=new C.Cartesian3(Math.cos(b),Math.sin(b),1);
+        const normal=C.Cartesian3.normalize(C.Cartesian3.cross(p,q,new C.Cartesian3()),new C.Cartesian3());
+        for(const point of [C.Cartesian3.ZERO,p,q]) {positions.push(point.x,point.y,point.z);normals.push(normal.x,normal.y,normal.z);}
+      }
+      const beam=viewer.scene.primitives.add(new C.Primitive({geometryInstances:new C.GeometryInstance({
+        geometry:new C.Geometry({attributes:{
+          position:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values:new Float64Array(positions)}),
+          normal:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.FLOAT,componentsPerAttribute:3,values:new Float32Array(normals)})},
+          primitiveType:C.PrimitiveType.TRIANGLES,boundingSphere:C.BoundingSphere.fromVertices(positions)}),
+        attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString('#53c6e0').withAlpha(.18))}}),
+        appearance:new C.PerInstanceColorAppearance({closed:false,translucent:true}),asynchronous:false}));
+      model.beam=beam;
+      model.beamAxis=C.Matrix4.multiplyByPointAsVector(enu,C.Cartesian3.UNIT_Z,new C.Cartesian3());
+      viewer.scene.preRender.addEventListener((scene,time)=>{
+        let gain=baseGain;
+        const ms=C.JulianDate.secondsDifference(time,viewer.clock.startTime)*1000;
+        for(const command of commands) {if(command[0]>ms) break;gain=command[5];}
+        const angle=data.antennaPattern==='gaussian' ? gaussianHalfAngle(gain) : C.Math.toRadians(Number(data.beamHalfAngle_deg||30));
+        beam.show=visibility.cones && angle>0 && angle<Math.PI/2;
+        if(!beam.show) return;
+        // End the illustration 600 km above ground; it is not a range prediction.
+        const apex=.4*model.displayDiameter;
+        const height=Math.max(1000,600000-apex),radius=height*Math.tan(angle);
+        model.beamGainDbi=gain;model.beamHalfAngleRad=angle;model.beamTopAltitude=apex+height;
+        const local=C.Matrix4.fromTranslationQuaternionRotationScale(new C.Cartesian3(0,0,apex),C.Quaternion.IDENTITY,new C.Cartesian3(radius,radius,height));
+        beam.modelMatrix=C.Matrix4.multiply(enu,local,new C.Matrix4());
+      });
+    }
+
+    function createInertialOrbit(track) {
+      const placemark=Array.from(xml.getElementsByTagName('Placemark')).find(p=>p.getAttribute('id')===track.id);
+      const instants=Array.from(placemark.getElementsByTagName('when')).map(w=>C.JulianDate.fromIso8601(w.textContent));
+      const coordinates=Array.from(placemark.getElementsByTagNameNS('http://www.google.com/kml/ext/2.2','coord'));
+      // Each stored Earth-fixed point has its OWN timestamp. Undo Earth rotation
+      // at that time to recover a single orbital curve in the inertial frame.
+      const orbit=coordinates.map((node,i)=>{
+        const [lon,lat,alt]=node.textContent.trim().split(/\s+/).map(Number);
+        const fixed=C.Cartesian3.fromDegrees(lon,lat,alt);
+        const seconds=C.JulianDate.secondsDifference(instants[i],viewer.clock.startTime);
+        return C.Matrix3.multiplyByVector(C.Matrix3.fromRotationZ(7.2921150e-5*seconds),fixed,new C.Cartesian3());
+      });
+      const historical=source.entities.getById(track.id+'-path');
+      if(historical) historical.show=false;
+      // Keep the sampled line static on the GPU and rotate its frame instead of
+      // allocating/translating 64,000 vertices on every animation frame.
+      const lines=viewer.scene.primitives.add(new C.PolylineCollection());
+      const line=lines.add({positions:orbit,width:1,material:C.Material.fromType('Color',{color:C.Color.CYAN.withAlpha(.8)})});
+      let savedStyle;
+      viewer.scene.preRender.addEventListener((scene,time)=>{
+        lines.show=visibility.trajectories;
+        const style=allSelected ? 'overview' : (selectedTarget===track ? 'followed' : 'other');
+        if(style!==savedStyle) {
+          line.width=style==='followed' ? 2 : (style==='overview' ? .5 : 1);
+          line.material.uniforms.color=style==='other' ? C.Color.GRAY.withAlpha(.65) : C.Color.CYAN.withAlpha(style==='overview' ? .35 : .8);
+          savedStyle=style;
+        }
+        C.Matrix4.clone(inertialFrame(time),lines.modelMatrix);
+      });
+      track.jemulaxOrbitPrimitive=lines;
+      track.jemulaxOrbitLine=line;
+
+    }
 
     function createDevice(track) {
       const data=track.kml.extendedData;
       const value=(key,fallback)=>data[key] ? data[key].value : fallback;
-      const size=Number(value('earthScale_m',20000));
+      // Cesium display sizing is independent of physical KML export dimensions.
+      const size=value('earthModel','mobile')==='satellite' ? 20000 : Number(value('earthScale_m',1.7));
+      function displayScale(time) {
+        if(value('earthModel','mobile')!=='satellite') return 1;
+        const origin=track.position.getValue(time);
+        if(!origin) return 1;
+        const metresPerPixel=viewer.camera.getPixelSize(new C.BoundingSphere(origin,1),viewer.canvas.clientWidth,viewer.canvas.clientHeight);
+        return Math.max(1,30*metresPerPixel/(size*4.8));
+      }
       const heading=C.Math.toRadians(Number(value('earthHeading_deg',0))), tilt=C.Math.toRadians(Number(value('earthTilt_deg',0)));
       const localQ=C.Quaternion.multiply(C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_Z,heading),C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_X,tilt),new C.Quaternion());
       const localRotation=C.Matrix3.fromQuaternion(localQ);
       let savedTime, savedFrame, beamTime, savedBeam;
       if(track.billboard) track.billboard.show=false;
-      track.label=new C.LabelGraphics({text:track.name,font:'14px sans-serif',pixelOffset:new C.Cartesian2(0,-25),showBackground:true,disableDepthTestDistance:Number.POSITIVE_INFINITY});
-      track.path=new C.PathGraphics({resolution:1,leadTime:600,trailTime:600,width:2,material:C.Color.CYAN.withAlpha(.65)});
+      track.point=new C.PointGraphics({pixelSize:24,color:C.Color.TRANSPARENT,
+        outlineColor:C.Color.YELLOW,outlineWidth:2,disableDepthTestDistance:0,
+        show:new C.CallbackProperty(()=>!allSelected && selectedTarget===track,false)});
+      track.label=new C.LabelGraphics({text:track.name,font:'14px sans-serif',pixelOffset:new C.Cartesian2(0,-25),showBackground:false,
+        disableDepthTestDistance:0,
+        show:new C.CallbackProperty(time=>{
+          if(!visibility.labels) return false;
+          const position=track.position.getValue(time);
+          if(!position) return false;
+          const camera=viewer.camera.positionWC;
+          const direction=C.Cartesian3.subtract(position,camera,new C.Cartesian3());
+          const distance=C.Cartesian3.magnitude(direction);
+          if(distance<1) return true;
+          C.Cartesian3.divideByScalar(direction,distance,direction);
+          // Test the camera-to-satellite segment, including the bundled Earth.
+          const hit=C.IntersectionTests.rayEllipsoid(new C.Ray(camera,direction),C.Ellipsoid.WGS84);
+          return !hit || hit.start>=distance-1;
+        },false)});
+      if(value('trajectoryFrame','earthFixed')==='inertial') track.path=undefined;
+      else track.path=new C.PathGraphics({show:new C.CallbackProperty(()=>visibility.trajectories,false),resolution:60,leadTime:6000,trailTime:6000,width:1,material:C.Color.CYAN.withAlpha(.65)});
       function frame(time) {
         if(savedTime && C.JulianDate.equals(savedTime,time)) return savedFrame;
         savedTime=C.JulianDate.clone(time,savedTime);
         const origin=track.position.getValue(time);
         if(!origin) return savedFrame=undefined;
         const enu=C.Transforms.eastNorthUpToFixedFrame(origin);
-        const basis=C.Quaternion.fromRotationMatrix(C.Matrix4.getMatrix3(enu,new C.Matrix3()));
-        return savedFrame={origin,enu,orientation:C.Quaternion.multiply(basis,localQ,new C.Quaternion())};
+        const bodyFrame=value('earthModel','mobile')==='satellite' ? (followFrame(time,origin,track)||enu) : enu;
+        const basis=C.Quaternion.fromRotationMatrix(C.Matrix4.getMatrix3(bodyFrame,new C.Matrix3()));
+        return savedFrame={origin,enu,bodyFrame,orientation:C.Quaternion.multiply(basis,localQ,new C.Quaternion())};
       }
       function part(name,center,dimensions,color) {
         const local=C.Matrix3.multiplyByVector(localRotation,C.Cartesian3.fromArray(center),new C.Cartesian3());
-        viewer.entities.add({name:track.name+' · '+name,availability:track.availability,
-          position:new C.CallbackPositionProperty((time,result)=>{const f=frame(time);return f ? C.Matrix4.multiplyByPoint(f.enu,local,result||new C.Cartesian3()) : undefined;},false),
-          orientation:new C.CallbackProperty(time=>frame(time)?.orientation,false),
-          box:{dimensions:C.Cartesian3.fromArray(dimensions),material:C.Color.fromCssColorString(color),outline:true,outlineColor:C.Color.fromCssColorString('#ccd5d9')}
+        const primitive=viewer.scene.primitives.add(new C.Primitive({
+          geometryInstances:new C.GeometryInstance({geometry:C.BoxGeometry.fromDimensions({
+            dimensions:C.Cartesian3.fromArray(dimensions),vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),
+            attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(color))}}),
+          appearance:new C.PerInstanceColorAppearance({closed:true,translucent:false}),asynchronous:false
+        }));
+        viewer.scene.preRender.addEventListener((scene,time)=>{
+          const f=frame(time);
+          primitive.show=Boolean(f) && track.isAvailable(time);
+          if(!f) return;
+          const scale=displayScale(time);
+          const scaled=C.Cartesian3.multiplyByScalar(local,scale,new C.Cartesian3());
+          const position=C.Matrix4.multiplyByPoint(f.bodyFrame,scaled,new C.Cartesian3());
+          primitive.modelMatrix=C.Matrix4.fromTranslationQuaternionRotationScale(position,f.orientation,
+            new C.Cartesian3(scale,scale,scale));
         });
       }
       if(value('earthModel','mobile')==='satellite') {
@@ -158,33 +541,99 @@ select{padding:5px 7px;margin:8px 10px 0 5px;border:1px solid #7a8c99;border-rad
       const direction=new C.Cartesian3(Number(value('directionX',0)),Number(value('directionY',0)),Number(value('directionZ',-1)));
       if(C.Cartesian3.magnitudeSquared(direction)===0) return;
       C.Cartesian3.normalize(direction,direction);
+      const antennaCommands=JSON.parse(value('antennaTrace','[]'));
+      function antennaState(time) {
+        const f=frame(time);if(!f) return undefined;
+        let command;
+        if(antennaCommands.length) {
+          // In stepped playback, advance antenna commands with the displayed position.
+          const sampleTime=track.jemulaxSampleTime ? track.jemulaxSampleTime(time) : time;
+          const ms=C.JulianDate.secondsDifference(sampleTime,viewer.clock.startTime)*1000;
+          let low=0,high=antennaCommands.length-1;
+          while(low<high) {const mid=Math.ceil((low+high)/2);if(antennaCommands[mid][0]<=ms) low=mid;else high=mid-1;}
+          command=antennaCommands[low];
+        }
+        let axis,target;
+        if(command?.[1]==='target') {
+          target=C.Cartesian3.fromDegrees(command[2],command[3],command[4]);
+          axis=C.Cartesian3.subtract(target,f.origin,new C.Cartesian3());
+        } else {
+          const local=command ? new C.Cartesian3(command[2],command[3],command[4]) : direction;
+          axis=C.Matrix4.multiplyByPointAsVector(f.enu,local,new C.Cartesian3());
+        }
+        C.Cartesian3.normalize(axis,axis);
+        const gainDbi=command ? command[5] : Number(value('gain_dBi',0));
+        const halfAngleRad=value('antennaPattern','legacy')==='gaussian' ? gaussianHalfAngle(gainDbi) : halfAngle;
+        return {axis,target,gainDbi,halfAngleRad,mode:command ? command[1] : 'enu'};
+      }
+      track.jemulaxAntennaState=antennaState;
+      const beamSegments=tracks.length>8 ? 16 : 48;
+      function coneVisible(time) {
+        if(!visibility.cones) return false;
+        if(!following || selectedTarget===track) return true;
+        const state=antennaState(time);
+        if(!state?.target) return false;
+        // Ground Follow shows its own locks; satellite Follow also shows peers
+        // actively targeting any of the scenario's ground stations.
+        const grounds=selectedTarget.jemulaxGroundTarget ? [selectedTarget] : followTargets.filter(target=>target.jemulaxGroundTarget);
+        return grounds.some(target=>{
+          const ground=target.position.getValue(time);
+          return ground && C.Cartesian3.distance(state.target,ground)<1;
+        });
+      }
       function beam(time) {
+        if(!coneVisible(time)) return undefined;
         if(beamTime && C.JulianDate.equals(beamTime,time)) return savedBeam;
         beamTime=C.JulianDate.clone(time,beamTime);
         const f=frame(time); if(!f) return savedBeam=undefined;
-        const axis=C.Cartesian3.normalize(C.Matrix4.multiplyByPointAsVector(f.enu,direction,new C.Cartesian3()),new C.Cartesian3());
+        const state=antennaState(time);if(!state) return savedBeam=undefined;
+        const axis=state.axis;
+        const halfAngle=state.halfAngleRad;
+        if(!(halfAngle>0 && halfAngle<Math.PI/2)) return savedBeam=undefined;
         const helper=Math.abs(axis.z)<.9 ? C.Cartesian3.UNIT_Z : C.Cartesian3.UNIT_X;
         const u=C.Cartesian3.normalize(C.Cartesian3.cross(axis,helper,new C.Cartesian3()),new C.Cartesian3());
         const v=C.Cartesian3.normalize(C.Cartesian3.cross(axis,u,new C.Cartesian3()),new C.Cartesian3());
         const ring=[];
-        for(let i=0;i<48;i++) {
-          const phase=i*2*Math.PI/48;
+        let clippedRays=0;
+        for(let i=0;i<beamSegments;i++) {
+          const phase=i*2*Math.PI/beamSegments;
           const radial=C.Cartesian3.add(C.Cartesian3.multiplyByScalar(u,Math.sin(halfAngle)*Math.cos(phase),new C.Cartesian3()),C.Cartesian3.multiplyByScalar(v,Math.sin(halfAngle)*Math.sin(phase),new C.Cartesian3()),new C.Cartesian3());
-          const ray=C.Cartesian3.add(C.Cartesian3.multiplyByScalar(axis,Math.cos(halfAngle),new C.Cartesian3()),radial,new C.Cartesian3());
-          const hit=C.IntersectionTests.rayEllipsoid(new C.Ray(f.origin,ray),C.Ellipsoid.WGS84);
-          if(!hit || hit.stop<=0) return savedBeam=undefined;
+          let ray=C.Cartesian3.add(C.Cartesian3.multiplyByScalar(axis,Math.cos(halfAngle),new C.Cartesian3()),radial,new C.Cartesian3());
+          let hit=C.IntersectionTests.rayEllipsoid(new C.Ray(f.origin,ray),C.Ellipsoid.WGS84);
+          if(!hit || hit.stop<=0) {
+            // A wide steering angle can send part of the cone past the limb.
+            // Clip that rim towards the axis instead of hiding the entire beam.
+            const edge=ray;
+            let low=0,high=1;
+            ray=C.Cartesian3.clone(axis);
+            hit=C.IntersectionTests.rayEllipsoid(new C.Ray(f.origin,ray),C.Ellipsoid.WGS84);
+            if(!hit || hit.stop<=0) return savedBeam=undefined;
+            for(let step=0;step<24;step++) {
+              const fraction=(low+high)/2;
+              const candidate=C.Cartesian3.normalize(C.Cartesian3.lerp(axis,edge,fraction,new C.Cartesian3()),new C.Cartesian3());
+              const candidateHit=C.IntersectionTests.rayEllipsoid(new C.Ray(f.origin,candidate),C.Ellipsoid.WGS84);
+              if(candidateHit && candidateHit.stop>0) {low=fraction;ray=candidate;hit=candidateHit;}
+              else high=fraction;
+            }
+            clippedRays++;
+          }
           ring.push(C.Ray.getPoint(new C.Ray(f.origin,ray),hit.start>0 ? hit.start : hit.stop));
         }
-        return savedBeam={origin:f.origin,ring};
+        return savedBeam={origin:f.origin,ring,gainDbi:state.gainDbi,clippedRays};
       }
-      for(let i=0;i<48;i++) viewer.entities.add({name:'Moving antenna beam',availability:track.availability,
-        polygon:{show:new C.CallbackProperty(time=>Boolean(beam(time)),false),
-          hierarchy:new C.CallbackProperty(time=>{const b=beam(time);return b ? new C.PolygonHierarchy([b.origin,b.ring[(i+1)%48],b.ring[i]]) : undefined;},false),
-          perPositionHeight:true,material:C.Color.fromCssColorString('#dea954').withAlpha(.14),outline:false
+      track.jemulaxBeamGeometry=beam;
+      for(let i=0;i<beamSegments;i++) viewer.entities.add({name:'Moving antenna beam',availability:track.availability,
+        polygon:{show:new C.CallbackProperty(time=>coneVisible(time) && Boolean(beam(time)),false),
+          hierarchy:new C.CallbackProperty(time=>{const b=beam(time);return b ? new C.PolygonHierarchy([b.origin,b.ring[(i+1)%beamSegments],b.ring[i]]) : undefined;},false),
+          perPositionHeight:true,material:new C.ColorMaterialProperty(new C.CallbackProperty(time=>{
+            const gain=antennaState(time)?.gainDbi ?? Number(value('gain_dBi',0));
+            const alpha=Math.max(.05,Math.min(.5,.22*Math.pow(10,(gain-Number(value('gain_dBi',0)))/10)));
+            return C.Color.fromCssColorString('#dea954').withAlpha(alpha);
+          },false)),outline:false
         }
       });
       viewer.entities.add({name:'Moving ground footprint',availability:track.availability,
-        polyline:{positions:new C.CallbackProperty(time=>{const b=beam(time);return b ? [...b.ring,b.ring[0]].map(p=>C.Cartesian3.multiplyByScalar(p,1.000001,new C.Cartesian3())) : [];},false),width:3,arcType:C.ArcType.NONE,material:C.Color.fromCssColorString('#dea954')}
+        polyline:{show:new C.CallbackProperty(time=>coneVisible(time),false),positions:new C.CallbackProperty(time=>{const b=beam(time);return b ? [...b.ring,b.ring[0]].map(p=>C.Cartesian3.multiplyByScalar(p,1.000001,new C.Cartesian3())) : [];},false),width:1,arcType:C.ArcType.NONE,material:C.Color.fromCssColorString('#dea954')}
       });
     }
   } catch(problem) {

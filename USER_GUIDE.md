@@ -148,9 +148,9 @@ Optional station attributes control the device drawing:
 
 | Attribute on `JE802Station` | Meaning |
 |---|---|
-| `earthModel` | `auto` (default), `accessPoint`, `mobile`, or `satellite` |
+| `earthModel` | `auto` (default), `accessPoint`, `groundStation`, `mobile`, or `satellite` |
 | `earthName` | Label shown in Earth Web |
-| `earthScale_m` | Device display size in metres: mast height, mobile height, or satellite body width |
+| `earthScale_m` | Device display size in metres: mast height, dish diameter (capped at 20 m), mobile height, or satellite body width |
 | `earthHeading_deg` | Display rotation about local vertical, in degrees |
 | `earthTilt_deg` | Display rotation about the local east axis, in degrees |
 
@@ -176,10 +176,11 @@ regression baselines necessarily change with the new display format.
 ## Satellite trajectories and CesiumJS
 
 The [Bern satellite pass](my-simulations/scenarios/examples/JemulaX_Bern_Satellite_Pass.xml)
-adds a ten-minute south-to-north trajectory at 550 km altitude. It passes directly
-over Bern at 300 seconds. The XML controls the motion; the simulator exports
-601 UTC time-stamped positions and an interactive CesiumJS viewer from those
-same positions. Traffic is disabled: this remains a kinematic pass demonstration.
+now starts 10° before its northbound Zimmerwald crossing and completes one circular
+two-body orbit at 550 km altitude and 86° inclination. Earth rotation is included.
+The period is about 95.4 minutes, with 1,000 evenly spaced
+positions including the final endpoint. Traffic is disabled. The companion `.orbit.json` records
+the exact period, constants, and orbital parameters.
 
 Run it from the console, or:
 
@@ -188,8 +189,8 @@ Run it from the console, or:
 ```
 
 Open `JemulaX_Bern_Satellite_Pass-cesium.html` by clicking its name in the console's
-results list. The page must be served over **HTTP** for Cesium globe workers and
-imagery to load reliably. For command-line runs, serve the results folder locally:
+results list. The page can be opened directly from disk using its bundled Earth surface.
+Serve it over **HTTP** for live imagery and Cesium globe workers. For command-line runs, serve the results folder locally:
 
 ```bash
 python -m http.server 8765 --bind 127.0.0.1 --directory results/JemulaX_Bern_Satellite_Pass
@@ -209,9 +210,32 @@ at least 3× resolution and requests still finer map detail; Native reduces GPU
 and tile-loading demand. Map detail refines as imagery downloads; pause at a
 desired view and wait for **Map detail ready** before capturing a still. The beam
 and footprint move with the satellite. Cesium positions interpolate linearly
-between exported samples; the example samples every second.
+between exported samples by default. The orbit example uses `trajectoryPlayback="smooth"` for continuous movement. Use `trajectoryPlayback="step"` for stepped playback,
+holding each exported position until the next trace sample. Change it to
+`smooth` for interpolated playback; simulation trace interpolation is unchanged.
 
-Inside a mobile station, add at least two geographic waypoints:
+The Bern satellite pass loads its movement from
+`my-simulations/scenarios/traces/JemulaX_Bern_Satellite_Pass.txt`:
+
+```xml
+<JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000"
+    offsetTime_ms="0" interpolationInterval_ms="1000"
+    traceFile="my-simulations/scenarios/traces/JemulaX_Bern_Satellite_Pass.txt"
+    traceFormat="geographic" />
+```
+
+Geographic traces contain four whitespace-separated columns:
+`time_s latitude_deg longitude_deg altitude_m`. Blank lines and `#` comments
+are allowed. At least two points are required, with strictly increasing finite
+times and valid coordinates. Times are seconds; `offsetTime_ms` remains in
+milliseconds. Interpolation follows the shortest great-circle arc with altitude
+interpolated separately, and positions clamp at the endpoints. Missing or invalid
+geographic files stop the run. Without `traceFormat`, or with `traceFormat="legacy"`,
+existing three-column ground traces keep their previous behavior.
+
+Trace files are simulation inputs; generated trajectory KML files in `results/`
+are visualization outputs. Inline geographic waypoints remain supported as an
+alternative for small self-contained examples:
 
 ```xml
 <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000"
@@ -551,3 +575,268 @@ If you enable channel switching, treat every number it produces as unverified.
 - `_project/` — everything about *this* modernization effort: the guide, the
   plan, working notes, and the golden-master harness. Not part of upstream
   Jemula.
+
+### Ground-station dish
+
+Use `earthModel="groundStation"` for a circular sky-facing dish on a single
+tapered pedestal. `earthScale_m` sets its diameter (default 20 m, capped at
+20 m); the total height is 60% of that diameter (12 m for the Bern examples).
+This visual model points vertically upward and does not change the configured
+radio antenna or track the satellite. Ordinary `accessPoint` models are unchanged.
+
+The Bern example filenames are retained, but both now place the ground station at
+the published Zimmerwald Onyx site position, **46.8867944° N, 7.4781694° E**
+([location source](https://en.wikipedia.org/wiki/Onyx_(interception_system)#Active_sites)).
+This is an approximate site location, not a surveyed position of an individual dish.
+The static satellite is centred on this location; the moving satellite starts 10° before its crossing. The dish
+remains 20 m across and terrain-relative; satellite altitude remains 550 km and
+its display span remains 1 km.
+
+### Generate an orbital trace
+
+```sh
+python3 tools/generate_orbit_trace.py --output my-simulations/scenarios/traces/JemulaX_Bern_Satellite_Pass.txt --metadata my-simulations/scenarios/traces/JemulaX_Bern_Satellite_Pass.orbit.json --phase-deg -10 --plane-offset-deg 0.664512451000 --sample-count 1000
+```
+
+The generator solves uniform circular motion in an inertial plane and rotates
+positions into Earth-fixed coordinates. Its spherical Earth radius matches
+JemulaX (6,367,444.25 m); gravitational parameter is 3.986004418e14 m³/s² and
+Earth rotation is 7.2921150e-5 rad/s. This is a synthetic, physically consistent
+two-body orbit, not a tracked spacecraft or a TLE/SGP4 prediction. It excludes
+Earth oblateness/J2, drag, and maneuvers. Between trace samples JemulaX uses its
+geographic interpolation; the exported samples are the computed orbital positions.
+
+One revolution returns to the starting inertial direction, but **not the same
+longitude above Earth**: Earth rotates underneath it, shifting the ground-track
+endpoint about 24° west. Playback repeats the recorded revolution, so restarting
+jumps back to the initial pre-crossing position rather than continuing a second orbit.
+
+Options include `--altitude-m`, `--inclination-deg`, `--sample-seconds`,
+`--latitude`, `--longitude`, `--plane-offset-deg`, and `--phase-deg`.
+Plane offset rotates the orbital plane about Earth's axis; phase distributes
+satellites around that plane. The generic defaults are zero; satellite 01 uses
+phase −10° and plane offset 0.664512451° to compensate for Earth rotation
+before the Zimmerwald crossing, about 159.0 seconds into the orbit. The metadata RAAN is relative to inertial axes
+aligned with Earth-fixed axes at the export epoch, not the J2000 equinox.
+Changing the UTC export epoch relabels this Earth-fixed trace.
+
+These parameters support generating additional satellites in several orbital
+planes later; this example still contains only satellite 01. An 86° inclination
+reaches most latitudes, but coverage depends on beam width, visibility, and
+satellite spacing: 64 satellites alone do not guarantee continuous global coverage.
+After changing orbit altitude, regenerate the trace and set the XML duration
+from the JSON `duration_ms`; update mobility/export intervals if sampling changes.
+
+The Cesium viewer opens in Follow mode, 1,800 km from the satellite with a downward camera pitch of about 52°. Overview provides the whole-Earth view. Its NASA Blue Marble global
+map is embedded in the generated HTML, so the globe remains visible when opened
+directly from disk or when live Esri imagery cannot load. Live imagery adds zoomed-in
+detail when available; A synchronous textured Earth surface also remains visible if globe mesh workers are blocked;
+CesiumJS itself still needs internet access. Use **Follow
+satellite** or **Side view** for a close view, and **Overview** to return to Earth.
+
+**Overview** uses a camera fixed in the orbit generator's inertial frame, so
+Earth rotates underneath it as simulation time advances. Drag and zoom adjust
+the view within that frame. The Earth rotation rate is the same 7.2921150e-5 rad/s
+used for the trace; no external orientation tables are needed. **Follow satellite**
+and **Side view** remain attached to the satellite. At the default 20× playback
+speed, Earth turns about 5° per minute of wall-clock playback; scrubbing time
+also shows the rotation.
+
+For orbital examples, `trajectoryFrame="inertial"` makes the Cesium orbit line
+fixed in space: the viewer undoes Earth rotation separately at every recorded
+sample time, then displays that curve in the same inertial frame as Overview.
+The satellite advances along that curve while Earth rotates underneath it.
+Stepped playback holds each satellite sample in space until the next sample.
+The default `earthFixed` mode preserves ground-mobility traces. Exported KML
+coordinates remain Earth-fixed; Google Earth Web still shows the historical
+Earth-relative trajectory because it has no inertial animation mode.
+
+Cesium exaggerates model sizes for visibility: the satellite uses a 20 km body
+(96 km total span) or a minimum 30-pixel span, whichever is larger. The ground
+dish uses 5% of the satellite's full screen span in Overview and 10% in Side
+view and Follow satellite. Both resize with zoom
+and use synchronous geometry so direct file opening does not depend on geometry
+workers. These are viewer-only display sizes; Google Earth KML/KMZ retains the
+configured 20 m ground dish and 1 km satellite span, with positions and beam
+geometry unaffected.
+
+Cesium hides satellite labels when the camera-to-satellite line intersects Earth,
+including when the viewer is using the bundled Earth surface.
+
+### Time-varying antenna direction and gain
+
+`JEAntenna` accepts a trace independently of the station's mobility trace:
+
+```xml
+<JEAntenna xDirection="0" yDirection="0" zDirection="-1" pattern="gaussian" gain_dBi="20"
+    traceFile="my-simulations/scenarios/traces/JemulaX_Bern_Satellite_Antenna.txt" />
+```
+
+Each non-comment row contains `time_s mode x y z gain_dBi`:
+
+```text
+# time_s mode x y z gain_dBi
+0   enu    0         0           -1  20
+113 target 7.4781694 46.8867944    0  20
+206 enu    0         0           -1  20
+```
+
+`enu` specifies an east/north/up direction vector, normalized by the reader;
+`0 0 -1` is nadir. `target` specifies longitude (degrees), latitude (degrees),
+and altitude (metres): direction is recalculated towards this geographic target
+from the current station position. Times are seconds; optional
+`traceOffsetTime_ms` shifts them in milliseconds. Commands take effect at their
+timestamp and hold until the next row; queries outside the trace clamp to its
+first/last command. Blank lines and `#` comments are supported. Times must be
+strictly increasing, directions nonzero, target coordinates valid, and all
+numbers finite. Gain may range from −300 to 300 dBi. Bad/missing files stop the run.
+
+In Gaussian mode, gain also determines the half-power beam angle. In legacy
+mode the manually configured `angle_degrees` remains independent of gain.
+Changing a row's gain updates the simulator's directional link power and its
+pattern, including links already registered in the medium. Static antenna scenarios
+retain their previous behavior. This extends the existing simplified 802.11
+antenna model; it does not validate it as a satellite link-budget model.
+
+Regenerate the example's steering schedule after changing its orbit:
+
+```sh
+python3 tools/generate_antenna_trace.py --mobility my-simulations/scenarios/traces/JemulaX_Bern_Satellite_Pass.txt --output my-simulations/scenarios/traces/JemulaX_Bern_Satellite_Antenna.txt --max-steering-deg 60 --gain-dbi 20
+```
+
+The generator checks geometric line of sight and angle **from straight down**
+every second. In this example Sat01 targets Ground Station Bern from **0 s
+until 322 s**, then points down for the rest of the orbit. Gain stays at 20 dBi
+in the generated example and can be edited independently in each row. The
+antenna trace uses `target` commands so steering remains accurate as the
+satellite moves, without storing thousands of redundant direction samples.
+
+Cesium embeds the antenna commands in its generated KML/HTML and uses them for
+the moving beam. Stepped playback advances pointing commands with the displayed
+position; command-change timestamps are retained as additional position samples.
+Beam opacity reflects gain relative to the configured baseline. In Gaussian
+mode its 3 dB width also follows gain; legacy beam width remains fixed. Snapshot KML evaluates direction at `snapshotTime_ms`.
+The example updates physical station position every second while keeping
+1,000 visual orbit samples, with no traffic enabled.
+
+### Gain-derived Gaussian beams
+
+Use `pattern="gaussian"` and omit `angle_degrees`. With neither pattern nor
+angle specified, Gaussian mode is selected automatically. Existing scenarios
+with an explicit angle retain their legacy step pattern. Gaussian mode assumes
+an ideal circular beam and 100% efficiency, using the narrow-beam approximation:
+
+`halfAngle_rad = sqrt(4 * ln(2) / 10^(gain_dBi / 10))`
+
+The power pattern falls smoothly with angular distance from boresight:
+`gain(theta)_dBi = peakGain_dBi - 10*log10(2)*(theta/halfAngle)^2`.
+Thus the drawn cone is the half-power (3 dB) boundary, not a hard cutoff:
+at the edge a 20 dBi beam has about 17 dBi gain. Gain is floored at −300 dBi
+for numerical stability. Very broad half-angles are capped at 180°; the ideal
+narrow-beam approximation is intended for directional antennas, not low-gain
+or omnidirectional pattern fitting. Sidelobes, aperture efficiency, and scan
+loss are not modeled. The Gaussian gain/width relationship is also used in
+the [Basilisk simple-antenna model](https://avslab.github.io/basilisk/develop/Documentation/simulation/communication/simpleAntenna/simpleAntenna.html).
+
+Sat01 uses **20 dBi**, giving **19.08° full 3 dB width**. Gain changes in its
+antenna trace automatically update both radio gain and the visible cone width.
+Ground Station Bern uses **10 dBi**, giving a broader **60.34° full width**,
+pointing straight upward (`xDirection="0" yDirection="0" zDirection="1"`).
+
+Cesium draws the satellite beam in gold and the ground beam in blue. The ground
+cone reaches a display ceiling 600 km above the station; this is an illustration,
+not a communication-range calculation. It starts at the centre of the exaggerated
+dish model and remains vertical as Earth rotates. Google Earth snapshots retain
+their existing range-limited native cone export. Neither Gaussian mode nor beam
+rendering establishes that the 802.11 model is a validated satellite link model.
+
+### Adaptive orbit sampling
+
+The orbit example uses `--sample-count 1000` for evenly spaced positions over
+the full orbit, including both endpoints. The generator still supports adaptive
+sampling through `--fine-window-deg` and `--fine-sample-seconds` for other scenarios.
+The mobility scheduler retains source samples and antenna transitions remain
+extra exported samples. Orbital altitude, period and phase are unchanged.
+
+Cesium ground-model display sizing is 5% of the previous satellite-matched size
+in Overview, and 10% in Side view / Follow satellite. These factors apply to all
+linear dimensions of the antenna; the physical and Google Earth sizes are unchanged.
+
+The Cesium scene also includes the [Lovefield rocket landmark](docs/lovefield-rocket.md)
+at the company website's Gartenstadtstrasse 5 business pin. It has no map label or
+point marker. Cone opacity is 22% for the baseline satellite beam and 18% for the
+ground beam; the satellite ground-footprint ring is 1 pixel wide.
+
+The Lovefield rocket is fixed at **20 m height** in Cesium and Google Earth,
+with three fins separated by 120°, broader body proportions, and no round pad.
+The Bern KML/KMZ exports include it as native ground-relative polygons when
+`lovefieldRocket="true"`; the standalone `lovefield-rocket.kml` opens directly
+in Google Earth. Side view now looks downward by 25° rather than 8°.
+
+Playback uses wall-clock time and honors Cesium's forward, pause, reverse, and speed controls. Optional background KML geometry does not suspend the animation clock when its workers are unavailable. Motion still uses the configured fine/coarse trace samples.
+
+### Native rendering and detailed Earth imagery
+
+The Cesium panel now contains a view switch showing only the active **Follow** or **Overview** label,
+with a small **Restart** button beside the JemulaX title.
+Restart starts playback at 5× and restores the default Follow camera view.
+Rendering is fixed at native device resolution, without a quality picker, and
+playback starts at **5×**. The ground antenna uses **7 dBi**, giving its Gaussian
+3 dB cone a full opening of about **85.2°**.
+
+Earth imagery uses one global 4096 × 2048 Esri World Imagery image, downloaded
+once per viewer load. It remains fixed to Earth throughout the orbit, without
+moving patches or camera-dependent replacements. A synchronous ellipsoid mesh
+works when the HTML is opened directly from disk. The bundled NASA map remains
+the offline fallback. This improves global texture detail without terrain elevation
+or 3D buildings; close-up views have less detail than locally downloaded imagery.
+
+The satellite pass now uses 1,000 evenly spaced orbital positions, including the
+start and end, about 5.73 seconds apart. The example still contains one satellite;
+a future 16-satellite constellation can use the same sampling density.
+
+The **Loop** toggle is off by default. Playback stops at the orbit endpoint;
+enabling Loop loops the animation. Restart keeps your Loop preference.
+
+### 64-satellite non-polar constellation
+
+Run `my-simulations/scenarios/examples/JemulaX_Constellation_64.xml` for 64 satellites,
+one in each distinct orbital plane at 550 km: Sat01–Sat48 use 53° inclination
+and Sat49–Sat64 use 72°. Each group spans the full 360° in orbital-plane orientation. Each trace has
+1,000 positions and smooth playback. This example opens in Follow for Sat01.
+The **Orbits** and **Beams** switches show/hide each whole group,
+including all satellite footprints and the ground-station cone. Orbits starts off and Beams starts on;
+Loop starts off and playback starts at 5×. See `docs/satellite-constellation.md`
+for generation, geometry and visibility limits.
+
+The constellation legend includes a satellite picker. Selecting Sat01–Sat64
+enters Follow for that satellite; Restart selects Sat01 and restores its default Follow view. The picker
+is shown whenever more than one Follow target is available.
+
+The Follow target picker also includes Ground Station Bern, which holds the camera
+centred on the fixed ground station. The **Labels** toggle controls all visible
+names together; labels and beams start on, while orbits start off.
+
+The Bern and constellation antenna traces now track the ground station up to
+60° off nadir, with line of sight required, for an earlier and longer tracking pass.
+
+In Follow, the Beams switch shows only the selected satellite’s cone
+and all ground-station cones. Overview shows the full group. A ground-station
+Follow target also shows the cones and footprints of satellites whose current
+antenna command targets that station.
+
+Ground-station display scale is fixed within each view (9.6 km diameter in Follow,
+4.8 km in Overview). Satellite motion no longer changes the model scale;
+perspective changes its apparent size naturally. Physical/KML size remains 20 m.
+
+Current viewer defaults: Follow Sat01, Orbits off, Labels on, Beams on, Loop off, playback 5×.
+
+With Beams on, following a satellite also shows beams and footprints from other
+satellites currently targeting any scenario ground station. Ground-station Follow
+continues to show only satellites targeting that selected station.
+
+The 64-satellite example now includes 13 ground stations: Bern plus Madrid, Oslo,
+Hawaii (Honolulu), San Francisco, New York, Seattle, Austin, Mexico City, Buenos
+Aires, Tokyo, Seoul and Sydney. Each satellite selects the eligible station closest
+to nadir within 60°, with line of sight, or points down. The Follow picker includes
+every ground station. New station positions are illustrative city centres.

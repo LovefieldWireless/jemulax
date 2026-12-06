@@ -98,6 +98,8 @@ public class JEWirelessMedium extends JEEventHandler {
   private double[][] attenuationFactor;
 
   private boolean[][] hasAttenuation;
+  private final Map<Integer,JE802Phy> physByMac=new HashMap<>();
+  private boolean hasAntennaTraces;
 
   // Which stations have completed registerPhy(). Needed to preserve an
   // existing behavior exactly - see the historical note in
@@ -432,8 +434,8 @@ public class JEWirelessMedium extends JEEventHandler {
     // compute directional gains - the effect of mobility/heading on antenna
     // orientation is deliberately not modeled (heading passed as 0 below),
     // unlike an earlier version that read it from the mobility trace.
-    double srcDirectionalGain_dBi = aSourcePhy.getAntenna().getGainIndBForDirection(pathDirection, src.getLat(),src.getLon(), 0);
-    double dstDirectionalGain_dBi = aDestinationPhy.getAntenna().getGainIndBForDirection(pathDirection.reflect(), dst.getLat(), dst.getLon(), 0);
+    double srcDirectionalGain_dBi = aSourcePhy.getAntenna().at(theUniqueEventScheduler.now().getTimeMs(),src).getGainIndBForDirection(pathDirection, src.getLat(),src.getLon(), 0);
+    double dstDirectionalGain_dBi = aDestinationPhy.getAntenna().at(theUniqueEventScheduler.now().getTimeMs(),dst).getGainIndBForDirection(pathDirection.reflect(), dst.getLat(), dst.getLon(), 0);
     return dBToFactor(anAttenuation_dB + srcDirectionalGain_dBi	+ dstDirectionalGain_dBi);
   }
 
@@ -457,8 +459,8 @@ public class JEWirelessMedium extends JEEventHandler {
           this.getAttenuationCoeff());
     }
     // compute directional gains - "effect of mobility, heading, is removed
-    // double srcDirectionalGain_dBi = aSourcePhy.getAntenna().getGainIndBForDirection(pathDirection, src.getLat(),src.getLon(), aSourcePhy.getMobility().getTraceHeading());
-    double srcDirectionalGain_dBi = aSourcePhy.getAntenna().getGainIndBForDirection(pathDirection, src.getLat(),src.getLon(), 0);
+    // double srcDirectionalGain_dBi = aSourcePhy.getAntenna().at(theUniqueEventScheduler.now().getTimeMs(),src).getGainIndBForDirection(pathDirection, src.getLat(),src.getLon(), aSourcePhy.getMobility().getTraceHeading());
+    double srcDirectionalGain_dBi = aSourcePhy.getAntenna().at(theUniqueEventScheduler.now().getTimeMs(),src).getGainIndBForDirection(pathDirection, src.getLat(),src.getLon(), 0);
     return dBToFactor(anAttenuation_dB + srcDirectionalGain_dBi);
 
   }
@@ -662,6 +664,8 @@ public class JEWirelessMedium extends JEEventHandler {
     entry.addPhy(newPhy);
     // compute the pathloss to all other theStations and store in attenuation table
     allPhys.add(newPhy);
+    physByMac.put(newPhy.getMac().getMacAddress(),newPhy);
+    hasAntennaTraces |= newPhy.getAntenna().hasTrace();
     updateAttenuations(newPhy);
   }
 
@@ -713,6 +717,13 @@ public class JEWirelessMedium extends JEEventHandler {
   // normal pathloss value - it means "no known link," not "zero loss."
   private double getPathloss(final int sta1, final int sta2) {
     if (hasAttenuation(sta1, sta2)) {
+      if(hasAntennaTraces) {
+        JE802Phy source=physByMac.get(sta1),destination=physByMac.get(sta2);
+        if(source!=null && destination!=null && (source.getAntenna().hasTrace() || destination.getAntenna().hasTrace())) {
+          JE802ChannelEntry channel=theChannels.get(source.getCurrentChannelId());
+          return calcPathloss(source,destination,channel.getPathlossAt1m_dB(),channel.getFrequency_MHz());
+        }
+      }
       return attenuationFactor[sta1][sta2];
     }
     // outside of transmission range

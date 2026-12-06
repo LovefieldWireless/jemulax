@@ -141,7 +141,8 @@ public class JE802KmlGeneratorAntenna extends JE802KmlGenerator {
 	 * antenna is a sphere at unit scale with no orientation to speak of.
 	 */
 	private ModelGeometry modelGeometryFor(final JE802Station station, final JETime currentTime) {
-		JEAntenna antenna = station.getPhy().getAntenna();
+        JEAntenna antenna = station.getPhy().getAntenna().at(currentTime.getTimeMs(),
+            new Vector3d(station.getXLocation(currentTime),station.getYLocation(currentTime),station.getZLocation(currentTime)));
 		double headingRotation = -station.getMobility().getTraceHeading(currentTime);
 		if (!antenna.isDirectional()) {
 			return new ModelGeometry("1", "1", "0", "0", "0",

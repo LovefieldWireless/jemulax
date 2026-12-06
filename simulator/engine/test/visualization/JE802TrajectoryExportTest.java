@@ -54,9 +54,22 @@ class JE802TrajectoryExportTest {
             assertEquals(550000,Double.parseDouble(values[2]),1e-6);
         }
         assertEquals(0,track.getElementsByTagNameNS(JE802EarthWebKml.NS,"Model").getLength());
+        animation.setAttribute("trajectoryFrame","inertial");
+        animation.setAttribute("trajectoryPlayback","step");
+        Document stepped=JE802TrajectoryExport.build(animation,stations,snapshot);
+        assertTrue(stepped.getDocumentElement().getTextContent().contains("step"));
+        assertTrue(stepped.getDocumentElement().getTextContent().contains("inertial"));
+        animation.setAttribute("trajectoryPlayback","invalid");
+        assertThrows(IllegalArgumentException.class,()->JE802TrajectoryExport.build(animation,stations,snapshot));
+        animation.setAttribute("trajectoryPlayback","step");
         JE802TrajectoryExport.write(animation,stations,snapshot,results,"Pass");
         String html=java.nio.file.Files.readString(results.resolve("Pass-cesium.html"));
         assertFalse(html.contains("__KML_BASE64__"));
+        assertFalse(html.contains("__EARTH_TEXTURE_BASE64__"));
+        assertFalse(html.contains("__ROCKET_MODEL_BASE64__"));
+        assertFalse(html.contains("__EARTH_DETAIL_SOURCE__"));
+        assertTrue(html.contains("function createDetailedEarth"));
+        assertTrue(html.contains("data:image/png;base64,iVBOR"),"Embed Earth imagery so file-open and tile outages retain a globe");
         assertTrue(html.contains("KmlDataSource.load"));
         String encoded=java.util.Base64.getEncoder().encodeToString(java.nio.file.Files.readAllBytes(results.resolve("Pass-cesium-track.kml")));
         assertTrue(html.contains(encoded),"The player must read the exact generated Cesium KML");

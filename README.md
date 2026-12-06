@@ -14,7 +14,11 @@ Geographic exports target **Google Earth Web**: devices, satellite solar panels,
 and antenna beams are native KML polygons in one self-contained KML or KMZ file.
 Try the [Bern satellite example](my-simulations/scenarios/examples/JemulaX_Bern_Downlink_3D.xml),
 or the [moving satellite pass](my-simulations/scenarios/examples/JemulaX_Bern_Satellite_Pass.xml)
-with XML waypoints, time-stamped KML, and CesiumJS playback.
+with mobility traces, time-stamped KML, and CesiumJS playback.
+The [64-satellite constellation](my-simulations/scenarios/examples/JemulaX_Constellation_64.xml)
+adds 64 inclined, non-polar orbital planes; see the [constellation guide](docs/satellite-constellation.md).
+
+![JemulaX satellite constellation in Cesium](docs/assets/CesiumExample.png)
 
 ## Get started
 
@@ -73,3 +77,7 @@ for developing and comparing algorithms.
 | [Scenarios](my-simulations/scenarios/) | XML examples, ETH course exercises, schema, and mobility traces |
 | [Algorithms](my-simulations/algorithms/) | Custom MAC algorithm code |
 | [Simulator](simulator/) | Simulation kernel and wireless engine |
+
+## Acknowledgments
+
+Developed with assistance from OpenAI Codex for implementation, debugging, and code review.

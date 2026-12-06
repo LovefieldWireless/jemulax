@@ -1,19 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE JE802 SYSTEM "../Jemula802XmlScenarioFileConstraints.dtd">
 <JE802>
-  <!-- Kinematic waypoint pass, not orbit propagation: 550 km altitude, south-to-north over Bern at t=300 s. Mobility times are milliseconds; epoch defines UTC labels only. Traffic remains disabled. -->
-  <JE802Control showGui="false" EmulationDuration_ms="600000">
-    <JE802StatEval seed="11" EvalThrpPerAC="true" EvalDelayPerAC="true" EvalOfferPerAC="true" EvaluationStarttime_ms="0" EvaluationInterval_ms="10000" Path2Results="results/JemulaX_Bern_Satellite_Pass" EvalTotalOffer="true" EvalTotalThrp="true" EvalTotalDelay="true" HistogramMax_ms="100" HistogramNumOfBins="100" />
-    <JE802Animation baseLatitude="46.9481" baseLongitude="7.4474" maxDelay="5" maxThrp="5" mbPerBlock="0.5" maxTxdBm="-30" minTxdBm="-70" PixelSize_m="10000" generateGoogleEarth="true" title="JemulaX · satellite pass over Bern" showHeatmaps="false" snapshotTime_ms="300000" exportTrajectory="true" trajectoryInterval_ms="1000" trajectoryEpoch="2026-12-05T12:00:00Z" />
+  <!-- Ground-station location: published Zimmerwald Onyx site coordinates (approximate site position).
+       Source: https://en.wikipedia.org/wiki/Onyx_(interception_system)#Active_sites -->
+  <!-- Circular two-body orbit: 550 km, inclination 86 degrees, Earth rotation included.
+       Starts 10 degrees before the Zimmerwald crossing (about 159.048 s later) and runs one inertial revolution.
+       1,000 evenly spaced orbital trace positions; smooth interpolated Cesium playback. No traffic. -->
+  <JE802Control showGui="false" EmulationDuration_ms="5725712">
+    <JE802StatEval seed="11" EvalThrpPerAC="true" EvalDelayPerAC="true" EvalOfferPerAC="true" EvaluationStarttime_ms="0" EvaluationInterval_ms="60000" Path2Results="results/JemulaX_Bern_Satellite_Pass" EvalTotalOffer="true" EvalTotalThrp="true" EvalTotalDelay="true" HistogramMax_ms="100" HistogramNumOfBins="100" />
+    <JE802Animation baseLatitude="46.8867944" baseLongitude="7.4781694" maxDelay="5" maxThrp="5" mbPerBlock="0.5" maxTxdBm="-30" minTxdBm="-70" PixelSize_m="10000" generateGoogleEarth="true" lovefieldRocket="true" title="JemulaX · satellite 01 · full orbit from Zimmerwald" showHeatmaps="false" snapshotTime_ms="0" exportTrajectory="true" trajectoryInterval_ms="60000" trajectoryPlayback="smooth" trajectoryFrame="inertial" trajectoryEpoch="2026-12-05T12:00:00Z" />
   </JE802Control>
   <JE802RoutingParameters routingEnabled="false" channelSwitchingEnabled="false" multiChannelPathMetricEnabled="false" activeRouteTimeout_ms="3000" ipHeaderByte="20" brokenLinkAfterLoss="10" helloInterval_ms="5000" channelSwitchingDelay_ms="1" />
-  <JE802Station earthModel="accessPoint" earthName="Bern ground station" earthScale_m="1500">
+  <JE802Station earthModel="groundStation" earthName="Ground Station Bern" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="0" yLocation="0" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802SME />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="6" dot11CurrentTransmitPowerLevel_dBm="0" />
-      <JEAntenna xDirection="0" yDirection="-5" zDirection="1.6" angle_degrees="360" gain_dBi="0" />
+      <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
     </JE80211PHY>
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="100" ShowPlot="false" />
@@ -23,18 +27,11 @@
       <MIB802.11-1999 dot11BroadcastAddress="255" dot11FragmentationThreshold="2346" dot11LongRetryLimit="4" dot11MACAddress="1" dot11MaxReceiveLifetime="1000" dot11MaxTransmitMSDULifetime="1000" dot11RTSThreshold="500" dot11ShortRetryLimit="7" />
     </JE80211MAC>
   </JE802Station>
-  <JE802Station earthModel="satellite" earthName="LEO satellite · 550 km · ten-minute pass" earthScale_m="20000" earthHeading_deg="-25" earthTilt_deg="25">
+  <JE802Station earthModel="satellite" earthName="Sat01" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
     <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="1000">
-      <Waypoint time_ms="0" latitude="28.9481" longitude="7.4474" altitude_m="550000" />
-      <Waypoint time_ms="100000" latitude="34.9481" longitude="7.4474" altitude_m="550000" />
-      <Waypoint time_ms="200000" latitude="40.9481" longitude="7.4474" altitude_m="550000" />
-      <Waypoint time_ms="300000" latitude="46.9481" longitude="7.4474" altitude_m="550000" />
-      <Waypoint time_ms="400000" latitude="52.9481" longitude="7.4474" altitude_m="550000" />
-      <Waypoint time_ms="500000" latitude="58.9481" longitude="7.4474" altitude_m="550000" />
-      <Waypoint time_ms="600000" latitude="64.9481" longitude="7.4474" altitude_m="550000" />
-    </JE802Mobility>
+    <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000"
+      traceFile="my-simulations/scenarios/traces/JemulaX_Bern_Satellite_Pass.txt" traceFormat="geographic" />
     <JE802SME />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="100" ShowPlot="false" />
@@ -45,7 +42,8 @@
     </JE80211MAC>
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="6" dot11CurrentTransmitPowerLevel_dBm="0" />
-      <JEAntenna xDirection="0" yDirection="0" zDirection="-1" angle_degrees="5" gain_dBi="20" />
+      <JEAntenna xDirection="0" yDirection="0" zDirection="-1" pattern="gaussian" gain_dBi="20"
+        traceFile="my-simulations/scenarios/traces/JemulaX_Bern_Satellite_Antenna.txt" />
     </JE80211PHY>
   </JE802Station>
   <JEWirelessChannels AttenuationCoeff="2" orthogonalChannelDistance="1" CoverageRange_m="600000">

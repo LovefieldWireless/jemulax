@@ -144,6 +144,56 @@ class JE802EarthWebKmlTest {
             }
         }
     }
+    @Test void groundDishHasOnePedestalAndNeverExceedsTwentyMetres() throws Exception {
+        Element options = animation("");
+        Element definition = (Element) options.getOwnerDocument().getElementsByTagName("JE802Station").item(0);
+        definition.setAttribute("earthModel", "groundStation");
+        definition.setAttribute("earthScale_m", "1500");
+        JE802Station station = satellite();
+        Vector3d ground = new Vector3d(); ground.setLatLong(46.9481,7.4474);
+        when(station.getXLocation(any(JETime.class))).thenReturn(ground.getX());
+        when(station.getYLocation(any(JETime.class))).thenReturn(ground.getY());
+        when(station.getZLocation(any(JETime.class))).thenReturn(ground.getZ());
+        when(station.getPhy().getAntenna()).thenReturn(new JEAntenna(0,0,1,0,360));
+        Document scene = new JE802EarthWebKml(options,List.of(station),mock(JEWirelessMedium.class),output,"Dish").build();
+        assertTrue(scene.getDocumentElement().getTextContent().contains("Single conical pedestal"));
+        assertFalse(scene.getDocumentElement().getTextContent().contains("Antenna mast"));
+        double minEast=100,maxEast=-100,maxHeight=0;
+        var polygons=scene.getElementsByTagNameNS(JE802EarthWebKml.NS,"Polygon");
+        assertEquals(481,polygons.getLength());
+        for(int i=0;i<polygons.getLength();i++) {
+            Element polygon=(Element)polygons.item(i);
+            assertEquals("relativeToGround",polygon.getElementsByTagNameNS(JE802EarthWebKml.NS,"altitudeMode").item(0).getTextContent());
+            String coordinates=polygon.getElementsByTagNameNS(JE802EarthWebKml.NS,"coordinates").item(0).getTextContent();
+            for(String point:coordinates.split("\\s+")) {
+                String[] v=point.split(",");
+                double east=Math.toRadians(Double.parseDouble(v[0])-7.4474)*Vector3d.earthRadius*Math.cos(Math.toRadians(46.9481));
+                minEast=Math.min(minEast,east);maxEast=Math.max(maxEast,east);
+                double height=Double.parseDouble(v[2]);
+                assertTrue(height>=0 && height<=12.000001);
+                maxHeight=Math.max(maxHeight,height);
+            }
+        }
+        assertEquals(20,maxEast-minEast,1e-5);
+        assertEquals(12,maxHeight,1e-6);
+    }
+
+    @Test void enabledRocketIsImportedAsNativeTwentyMetrePolygons() throws Exception {
+        Element options=animation("lovefieldRocket='true'");
+        Document scene=new JE802EarthWebKml(options,List.of(satellite()),mock(JEWirelessMedium.class),output,"Rocket").build();
+        Element landmark=null;
+        var folders=scene.getElementsByTagNameNS(JE802EarthWebKml.NS,"Folder");
+        for(int i=0;i<folders.getLength();i++) if(((Element)folders.item(i)).getAttribute("id").equals("lovefield-rocket-landmark")) landmark=(Element)folders.item(i);
+        assertNotNull(landmark);
+        assertEquals(0,landmark.getElementsByTagNameNS(JE802EarthWebKml.NS,"Model").getLength());
+        var coordinates=landmark.getElementsByTagNameNS(JE802EarthWebKml.NS,"coordinates");
+        double max=0;
+        for(int i=0;i<coordinates.getLength();i++) for(String point:coordinates.item(i).getTextContent().split("\\s+")) {
+            double height=Double.parseDouble(point.split(",")[2]);assertTrue(height>=0 && height<=20);max=Math.max(max,height);
+        }
+        assertEquals(20,max);
+    }
+
     @Test void snapshotMustFallInsideTheEvaluatedSimulation() throws Exception {
         assertThrows(IllegalArgumentException.class,()->new JE802EarthWebKml(animation("snapshotTime_ms='2000'"),
                 List.of(satellite()),mock(JEWirelessMedium.class),output,"Bern"));

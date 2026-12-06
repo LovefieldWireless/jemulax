@@ -25,6 +25,7 @@
 <!ATTLIST JE802Animation minTxdBm NMTOKEN #REQUIRED>
 <!ATTLIST JE802Animation PixelSize_m NMTOKEN #REQUIRED>
 <!ATTLIST JE802Animation generateGoogleEarth NMTOKEN #REQUIRED>
+<!ATTLIST JE802Animation lovefieldRocket (true|false) "false">
 <!-- Google Earth Web: one static snapshot, rendered with native KML geometry. -->
 <!ATTLIST JE802Animation title CDATA #IMPLIED>
 <!ATTLIST JE802Animation snapshotTime_ms NMTOKEN #IMPLIED>
@@ -32,6 +33,8 @@
 <!ATTLIST JE802Animation exportTrajectory (true|false) "false">
 <!ATTLIST JE802Animation trajectoryInterval_ms NMTOKEN #IMPLIED>
 <!ATTLIST JE802Animation trajectoryEpoch CDATA #IMPLIED>
+<!ATTLIST JE802Animation trajectoryPlayback (smooth|step) "smooth">
+<!ATTLIST JE802Animation trajectoryFrame (earthFixed|inertial) "earthFixed">
 <!ELEMENT JE802RoutingParameters EMPTY>
 <!ATTLIST JE802RoutingParameters routingEnabled NMTOKEN #REQUIRED>
 <!ATTLIST JE802RoutingParameters channelSwitchingEnabled NMTOKEN #REQUIRED>
@@ -42,7 +45,7 @@
 <!ATTLIST JE802RoutingParameters helloInterval_ms NMTOKEN #REQUIRED>
 <!ATTLIST JE802RoutingParameters channelSwitchingDelay_ms NMTOKEN #REQUIRED>
 <!ELEMENT JE802Station (JE802Mobility|JE802TCP|JE802SME|JE80211PHY|JE80211MAC|JE802TrafficGen)*>
-<!ATTLIST JE802Station earthModel (auto|accessPoint|mobile|satellite) "auto">
+<!ATTLIST JE802Station earthModel (auto|accessPoint|mobile|satellite|groundStation) "auto">
 <!ATTLIST JE802Station earthName CDATA #IMPLIED>
 <!ATTLIST JE802Station earthScale_m NMTOKEN #IMPLIED>
 <!ATTLIST JE802Station earthHeading_deg NMTOKEN #IMPLIED>
@@ -56,6 +59,7 @@
 <!ATTLIST JE802Mobility zLocation NMTOKEN #REQUIRED>
 <!ATTLIST JE802Mobility interpolationInterval_ms NMTOKEN #REQUIRED>
 <!ATTLIST JE802Mobility traceFile CDATA #IMPLIED>
+<!ATTLIST JE802Mobility traceFormat (legacy|geographic) #IMPLIED>
 <!ATTLIST JE802Mobility offsetTime_ms NMTOKEN #IMPLIED>
 <!ELEMENT JE802TCP EMPTY>
 <!ATTLIST JE802TCP b NMTOKEN #REQUIRED>
@@ -81,8 +85,11 @@
 <!ATTLIST JEAntenna xDirection NMTOKEN #REQUIRED>
 <!ATTLIST JEAntenna yDirection NMTOKEN #REQUIRED>
 <!ATTLIST JEAntenna zDirection NMTOKEN #REQUIRED>
-<!ATTLIST JEAntenna angle_degrees NMTOKEN #REQUIRED>
+<!ATTLIST JEAntenna angle_degrees NMTOKEN #IMPLIED>
+<!ATTLIST JEAntenna pattern (legacy|gaussian) #IMPLIED>
 <!ATTLIST JEAntenna gain_dBi NMTOKEN #REQUIRED>
+<!ATTLIST JEAntenna traceFile CDATA #IMPLIED>
+<!ATTLIST JEAntenna traceOffsetTime_ms NMTOKEN #IMPLIED>
 <!ELEMENT JE80211MAC (JE802Mlme,JE802BackoffEntity+,MIB802.11-1999)>
 <!ATTLIST JE80211MAC dot11MacAddress4_byte NMTOKEN #REQUIRED>
 <!ATTLIST JE80211MAC dot11MacFCS_byte NMTOKEN #REQUIRED>

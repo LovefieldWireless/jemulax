@@ -39,6 +39,31 @@ class JE802WaypointTrajectoryTest {
         assertEquals(180,Math.abs(trajectory.at(500).getLon()),1e-8);
         assertEquals(550000,trajectory.at(500).getAlt(),1e-6);
     }
+    @Test void geographicUpdateSchedulingKeepsDenseSamplesAndCoarsensAfterwards() throws Exception {
+        var element=xml("",point(0,0,0,550000)+point(1000,1,0,550000)+point(2000,2,0,550000)+point(60000,3,0,550000));
+        element.setAttribute("interpolationInterval_ms","60000");
+        var mobility=new JE802Mobility(element,0,0);
+        assertEquals(1000,mobility.getNextUpdateTime(new JETime(0.0)).getTimeMs());
+        assertEquals(2000,mobility.getNextUpdateTime(new JETime(1000.0)).getTimeMs());
+        assertEquals(60000,mobility.getNextUpdateTime(new JETime(2000.0)).getTimeMs());
+        assertEquals(120000,mobility.getNextUpdateTime(new JETime(60000.0)).getTimeMs());
+    }
+
+    @Test void fractionalOrbitSampleTimesAlwaysAdvanceWithoutRoundingBackwards() throws Exception {
+        StringBuilder points=new StringBuilder();
+        for(int i=0;i<1000;i++) points.append(point(i*5731.443443443444,0,i*.01,550000));
+        var element=xml("",points.toString());
+        element.setAttribute("interpolationInterval_ms","60000");
+        var mobility=new JE802Mobility(element,0,0);
+        JETime time=new JETime(0.0);
+        for(int i=1;i<1000;i++) {
+            JETime next=mobility.getNextUpdateTime(time);
+            assertTrue(next.getTime()>time.getTime(),"Every update must advance simulation time");
+            time=next;
+        }
+        assertEquals(new JETime(999*5731.443443443444).getTime(),time.getTime());
+    }
+
     @Test void rejectsInvalidTimesCoordinatesAndConflictingMobilitySources() throws Exception {
         assertThrows(IllegalArgumentException.class,()->new JE802WaypointTrajectory(xml("",point(0,0,0,0)+point(0,1,0,0))));
         assertThrows(IllegalArgumentException.class,()->new JE802WaypointTrajectory(xml("",point(0,91,0,0)+point(1000,0,0,0))));

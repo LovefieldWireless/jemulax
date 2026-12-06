@@ -15,6 +15,31 @@ public class JEAntenna {
    * the direction of the antenna as a 3d vector
    */
   private Vector3d direction;
+  private JEAntennaTrace trace;
+  private boolean gaussian;
+
+  public boolean isGaussian() { return gaussian; }
+  public void setGaussianPattern(boolean enabled) { gaussian=enabled; }
+  /** Ideal circular Gaussian, unity efficiency; narrow-beam solid-angle approximation. */
+  public static double gaussianHalfAngleDegrees(double gainDbi) {
+    if(!Double.isFinite(gainDbi)) throw new IllegalArgumentException("Antenna gain must be finite");
+    return Math.min(180,Math.toDegrees(Math.sqrt(4*Math.log(2)/Math.pow(10,gainDbi/10))));
+  }
+  private double gaussianGainAtAngle(double angleDegrees) {
+    double ratio=angleDegrees/getApertureAngle();
+    return Math.max(-300,gain_dBi-10*Math.log10(2)*ratio*ratio);
+  }
+
+  public void loadTrace(String filename, double offsetMs) { trace=new JEAntennaTrace(filename,offsetMs); }
+  public boolean hasTrace() { return trace!=null; }
+  public JEAntennaTrace getTrace() { return trace; }
+  /** Pure sample: does not mutate the configured antenna or depend on scheduler/export order. */
+  public JEAntenna at(double timeMs, Vector3d origin) {
+    if(trace==null) return this;
+    JEAntenna sample=trace.at(timeMs,origin,getApertureAngle());
+    sample.setGaussianPattern(gaussian);
+    return sample;
+  }
 
   /**
    * the gain of the antenna into its direction [dBi]
@@ -89,7 +114,7 @@ public class JEAntenna {
    * @return
    */
   public double getGainLowAsFactor() {
-    return Math.pow(10, gainLow_dBi / 10);
+    return Math.pow(10, (gaussian ? gaussianGainAtAngle(180) : gainLow_dBi) / 10);
   }
 
   /**
@@ -105,7 +130,10 @@ public class JEAntenna {
    * @return the gain in dB into the given direction
    */
   public double getGainIndBForDirection(Vector3d pathDirection, double lat, double lon, double heading) {
-    double angle = Math.toDegrees(getDirectionForLatLon(lat, lon, heading).getAngleTo(pathDirection));
+    double cosine = getDirectionForLatLon(lat, lon, heading).normalize().dot(pathDirection.normalize());
+    // Normalization can round an aligned dot product above 1; clamp before acos.
+    double angle = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cosine))));
+    if(gaussian) return gaussianGainAtAngle(angle);
     if (angle <= apertureAngle) {
       return gain_dBi;
     } else {
@@ -157,7 +185,7 @@ public class JEAntenna {
    * @return the aperture angle of the antenna in degrees
    */
   public double getApertureAngle() {
-    return apertureAngle;
+    return gaussian ? gaussianHalfAngleDegrees(gain_dBi) : apertureAngle;
   }
 
   /**
@@ -167,6 +195,7 @@ public class JEAntenna {
    *            the new angle in degrees
    */
   public void setApertureAngle(double angle) {
+    gaussian = false;
     apertureAngle = angle;
   }
 
@@ -174,6 +203,6 @@ public class JEAntenna {
    * @return wether the antenna is directional
    */
   public boolean isDirectional() {
-    return (apertureAngle < 180);
+    return (getApertureAngle() < 180);
   }
 }

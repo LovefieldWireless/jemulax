@@ -129,6 +129,11 @@ public class JE802Mobility extends JEmula {
 
 			if (this.mobile == true) {
 				String traceFile = mobilityElem.getAttribute("traceFile");
+                String traceFormat = mobilityElem.getAttribute("traceFormat");
+                if (!traceFormat.isEmpty() && !traceFormat.equals("legacy") && !traceFormat.equals("geographic"))
+                    throw new IllegalArgumentException("Unknown traceFormat: " + traceFormat);
+                if (!traceFormat.isEmpty() && (traceFile.isEmpty() || mobilityElem.getElementsByTagName("Waypoint").getLength() > 0))
+                    throw new IllegalArgumentException("traceFormat requires traceFile without inline Waypoints");
 				if (mobilityElem.getElementsByTagName("Waypoint").getLength() > 0) {
                     if (!traceFile.isEmpty()) throw new IllegalArgumentException("Use Waypoints or traceFile, not both");
                     if (!Double.isFinite(interpolationInterval_ms.getTimeMs()) || interpolationInterval_ms.getTimeMs() <= 0) throw new IllegalArgumentException("interpolationInterval_ms must be positive");
@@ -144,11 +149,20 @@ public class JE802Mobility extends JEmula {
 					} else {
 						this.offsetTime_ms = new JETime(0.0);
 					}
-					JE802TraceParser parser = new JE802MobilitySimTraceParser(traceFile, this.offsetTime_ms);
+                    if (traceFormat.equals("geographic")) {
+                        if (!Double.isFinite(interpolationInterval_ms.getTimeMs()) || interpolationInterval_ms.getTimeMs() <= 0)
+                            throw new IllegalArgumentException("interpolationInterval_ms must be positive");
+                        waypointTrajectory = JE802WaypointTrajectory.fromTrace(traceFile, this.offsetTime_ms.getTimeMs());
+                        locations = waypointTrajectory.locations();
+                        Vector3d initial = waypointTrajectory.at(0);
+                        xLocation = initial.getX(); yLocation = initial.getY(); zLocation = initial.getZ();
+                    } else {
+                    JE802TraceParser parser = new JE802MobilitySimTraceParser(traceFile, this.offsetTime_ms);
 					// sorted by time
 
 					locations = parser.parseFile();
 					locations = computeInterpolations(locations);
+                    }
 
 				} else {
 					this.interpolationInterval_ms = new JETime(1000.0);
@@ -158,6 +172,21 @@ public class JE802Mobility extends JEmula {
 			this.error("Expected JE802Mobility node, found " + mobilityElem.getNodeName() + " instead");
 		}
 	}
+
+    /** Regular update interval is a maximum; retain denser geographic source samples. */
+    public JETime getNextUpdateTime(JETime now) {
+        JETime next=now.plus(interpolationInterval_ms);
+        if(waypointTrajectory!=null) {
+            int low=0,high=locations.size();
+            while(low<high) {
+                int mid=(low+high)/2;
+                if(locations.get(mid).getTime().getTime()<=now.getTime()) low=mid+1;
+                else high=mid;
+            }
+            if(low<locations.size() && locations.get(low).getTime().getTime()<next.getTime()) next=locations.get(low).getTime();
+        }
+        return new JETime(next);
+    }
 
 	public JETime getTraceStartTime() {
 		if (mobile && !locations.isEmpty()) {

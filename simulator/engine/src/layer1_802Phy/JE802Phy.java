@@ -149,9 +149,21 @@ public abstract class JE802Phy extends JEEventHandler {
           this.warning("Antenna gain must be positive, using an omnidirectional antenna instead.");
         }
 
+        String pattern=antennaElem.getAttribute("pattern");
+        if(!pattern.isEmpty() && !pattern.equals("legacy") && !pattern.equals("gaussian"))
+          throw new IllegalArgumentException("Unknown antenna pattern: "+pattern);
+        boolean gaussian=pattern.equals("gaussian") || (pattern.isEmpty() && !antennaElem.hasAttribute("angle_degrees"));
+        if(!gaussian && !antennaElem.hasAttribute("angle_degrees"))
+          throw new IllegalArgumentException("Legacy antenna pattern requires angle_degrees");
         this.theAntenna = new JEAntenna(Double.valueOf(antennaElem.getAttribute("xDirection")), Double.valueOf(
             antennaElem.getAttribute("yDirection")), Double.valueOf(antennaElem.getAttribute("zDirection")), gain,
-            Double.valueOf(antennaElem.getAttribute("angle_degrees")));
+            gaussian ? 0 : Double.valueOf(antennaElem.getAttribute("angle_degrees")));
+        this.theAntenna.setGaussianPattern(gaussian);
+        String antennaTrace=antennaElem.getAttribute("traceFile");
+        if(!antennaTrace.isEmpty()) {
+          double offset=antennaElem.hasAttribute("traceOffsetTime_ms") ? Double.parseDouble(antennaElem.getAttribute("traceOffsetTime_ms")) : 0;
+          this.theAntenna.loadTrace(antennaTrace,offset);
+        }
       } else {
         // this.theMac is not set until setMac() is called after construction,
         // so it cannot be included in this message - referencing it here used

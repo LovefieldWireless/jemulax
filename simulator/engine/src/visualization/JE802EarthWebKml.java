@@ -65,6 +65,7 @@ final class JE802EarthWebKml {
                 + " ms. Devices and antenna beams use native KML polygons. Display sizes may be exaggerated;"
                 + " beams illustrate configured antenna geometry, not measured coverage or a validated satellite link budget.");
         style(document, "frame", "ffd9d5cc", "ff584f3e", "1");
+        style(document, "dish", "fff0ece7", "00f0ece7", "0");
         style(document, "panel", "ffa68053", "ffd9d5cc", "1");
         style(document, "body", "ff54a9de", "ff584f3e", "1");
         style(document, "beam", "4054a9de", "0054a9de", "0");
@@ -77,10 +78,21 @@ final class JE802EarthWebKml {
             Geo location = position(station);
             Device device = device(station);
             Element scene = folder(devices, device.name(), true);
-            point(scene, device.name(), location);
+            Element marker=point(scene, device.name(), location);
+            JEAntenna configured=station.getPhy().getAntenna();
+            JEAntenna sampled=configured.at(time.getTimeMs(),new Vector3d(station.getXLocation(time),station.getYLocation(time),station.getZLocation(time)));
+            Element data=child(marker,"ExtendedData");
+            metadata(data,"antennaPattern",sampled.isGaussian()?"gaussian":"legacy");
+            metadata(data,"gain_dBi",String.valueOf(sampled.getGain_dBi()));
+            metadata(data,"beamHalfAngle_deg",String.valueOf(sampled.getApertureAngle()));
+            metadata(data,"directionX",String.valueOf(sampled.getDirection().getX()));
+            metadata(data,"directionY",String.valueOf(sampled.getDirection().getY()));
+            metadata(data,"directionZ",String.valueOf(sampled.getDirection().getZ()));
+            if(configured.hasTrace()) metadata(data,"antennaTrace",configured.getTrace().toJson());
             device(scene, location, device);
             antenna(folder(antennas, device.name(), true), station, location);
         }
+        if ("true".equals(animation.getAttribute("lovefieldRocket"))) appendLovefieldRocket(document);
         if (!"false".equals(animation.getAttribute("showHeatmaps"))) heatmaps(document);
         appendSnapshot(document, new JE802LinksKml(doc, stations, number(animation, "maxThrp", 5)).createDOM());
         // Preserve offered/delivered traffic bars as native cuboids at the selected interval.
@@ -89,14 +101,28 @@ final class JE802EarthWebKml {
         return doc;
     }
 
+    private void appendLovefieldRocket(Element parent) throws IOException {
+        try(var stream=JE802EarthWebKml.class.getResourceAsStream("/lovefield-rocket.kml")) {
+            if(stream==null) throw new IOException("Lovefield rocket KML is missing");
+            var factory=DocumentBuilderFactory.newInstance();factory.setNamespaceAware(true);
+            Document model=factory.newDocumentBuilder().parse(stream);
+            var styles=model.getElementsByTagNameNS(NS,"Style");
+            for(int i=0;i<styles.getLength();i++) parent.appendChild(doc.importNode(styles.item(i),true));
+            parent.appendChild(doc.importNode(model.getElementsByTagNameNS(NS,"Folder").item(0),true));
+        } catch(javax.xml.parsers.ParserConfigurationException | org.xml.sax.SAXException e) {
+            throw new IOException("Cannot read Lovefield rocket KML",e);
+        }
+    }
+
     private Device device(JE802Station station) {
         Element config = stationXml.get(station.getMac().getMacAddress());
         String type = config == null ? "auto" : config.getAttribute("earthModel");
         if (type.isEmpty() || type.equals("auto")) type = station.isMobile() ? "mobile" : "accessPoint";
-        if (!List.of("satellite", "mobile", "accessPoint").contains(type)) {
+        if (!List.of("satellite", "mobile", "accessPoint", "groundStation").contains(type)) {
             throw new IllegalArgumentException("Unknown earthModel: " + type);
         }
-        double size = number(config, "earthScale_m", type.equals("satellite") ? 20000 : type.equals("mobile") ? 1.7 : 4);
+        double size = number(config, "earthScale_m", type.equals("satellite") ? 20000 : type.equals("mobile") ? 1.7 : type.equals("groundStation") ? 20 : 4);
+        if (type.equals("groundStation")) size = Math.min(size, 20);
         if (size <= 0) throw new IllegalArgumentException("earthScale_m must be positive");
         String name = config != null && config.hasAttribute("earthName") ? config.getAttribute("earthName")
                 : "Station " + station.getMac().getMacAddress();
@@ -115,6 +141,8 @@ final class JE802EarthWebKml {
                             side * size * (1.15 + panel * .85), 0, 0, size * .75, size * 1.2, size * .04, "panel");
                 }
             }
+        } else if (device.type().equals("groundStation")) {
+            groundStation(parent, origin, device);
         } else if (device.type().equals("mobile")) {
             box(parent, "Mobile device", origin, device, 0, 0, size * .5, size * .45, size * .15, size, "frame");
             box(parent, "Display", origin, device, 0, -size * .08, size * .55, size * .35, size * .02, size * .65, "mobile");
@@ -123,6 +151,44 @@ final class JE802EarthWebKml {
             box(parent, "Antenna mast", origin, device, 0, 0, size * .5, size * .05, size * .05, size, "frame");
             box(parent, "Radio panel", origin, device, 0, 0, size * .85, size * .3, size * .12, size * .3, "panel");
         }
+    }
+
+    /** Zenith-facing circular reflector on a single tapered pedestal. Size is dish diameter. */
+    private void groundStation(Element parent, Geo origin, Device device) {
+        double size = device.size();
+        text(parent, "description", "Sky-facing dish: " + size + " m diameter, " + size * .6
+                + " m total height; one tapered pedestal. Physical display dimensions, capped at 20 m.");
+        Element support = folder(parent, "Single conical pedestal", true);
+        Element dish = folder(parent, "Circular sky-facing dish", true);
+        List<Geo> base = new ArrayList<>();
+        for (int i = 0; i < BEAM_SEGMENTS; i++) {
+            double a = i * 2 * Math.PI / BEAM_SEGMENTS;
+            double b = (i + 1) * 2 * Math.PI / BEAM_SEGMENTS;
+            Geo bottomA = origin.offset(size * .18 * Math.cos(a), size * .18 * Math.sin(a), 0);
+            Geo bottomB = origin.offset(size * .18 * Math.cos(b), size * .18 * Math.sin(b), 0);
+            Geo topA = origin.offset(size * .08 * Math.cos(a), size * .08 * Math.sin(a), size * .4);
+            Geo topB = origin.offset(size * .08 * Math.cos(b), size * .08 * Math.sin(b), size * .4);
+            base.add(bottomA);
+            polygon(support, "Pedestal side " + i, List.of(bottomA,bottomB,topB,topA), "frame", "relativeToGround");
+            for (int ring = 0; ring < 4; ring++) {
+                double r0 = ring / 4.0, r1 = (ring + 1) / 4.0;
+                List<Geo> face = List.of(dishPoint(origin,size,r0,a,0),dishPoint(origin,size,r1,a,0),
+                        dishPoint(origin,size,r1,b,0),dishPoint(origin,size,r0,b,0));
+                polygon(dish, "Reflector " + ring + ":" + i, face, "dish", "relativeToGround");
+                polygon(dish, "Dish underside " + ring + ":" + i,
+                        List.of(dishPoint(origin,size,r0,b,-.02),dishPoint(origin,size,r1,b,-.02),
+                                dishPoint(origin,size,r1,a,-.02),dishPoint(origin,size,r0,a,-.02)), "frame", "relativeToGround");
+            }
+            polygon(dish, "Dish rim " + i, List.of(dishPoint(origin,size,1,a,0),dishPoint(origin,size,1,a,-.02),
+                    dishPoint(origin,size,1,b,-.02),dishPoint(origin,size,1,b,0)), "frame", "relativeToGround");
+        }
+        java.util.Collections.reverse(base);
+        polygon(support, "Pedestal bottom", base, "frame", "relativeToGround");
+    }
+
+    private static Geo dishPoint(Geo origin, double size, double radius, double angle, double thickness) {
+        return origin.offset(size * .5 * radius * Math.cos(angle), size * .5 * radius * Math.sin(angle),
+                size * (.4 + .2 * radius * radius + thickness));
     }
 
     record Geo(double lon, double lat, double alt) {
@@ -177,8 +243,8 @@ final class JE802EarthWebKml {
     }
 
     private void antenna(Element parent, JE802Station station, Geo location) {
-        JEAntenna antenna = station.getPhy().getAntenna();
         Vector3d origin = new Vector3d(station.getXLocation(time), station.getYLocation(time), station.getZLocation(time));
+        JEAntenna antenna = station.getPhy().getAntenna().at(time.getTimeMs(),origin);
         if (!antenna.isDirectional()) {
             List<Geo> circle = new ArrayList<>();
             double radius = Math.min(medium.getCoverageRange_m(), 1000);
@@ -215,7 +281,7 @@ final class JE802EarthWebKml {
             ring.add(geographic(hit));
         }
         text(parent, "description", "Full beam opening " + (2 * antenna.getApertureAngle())
-                + " degrees. Geometric cone; Earth intersection uses the simulator's spherical Earth.");
+                + (antenna.isGaussian()?" degrees at the half-power (3 dB) boundary. Ideal circular Gaussian, unity efficiency; ":" degrees. Geometric cone; ") + "Earth intersection uses the simulator's spherical Earth.");
         for (int i = 0; i < ring.size(); i++) {
             polygon(parent, "Beam panel " + (i + 1), List.of(location, ring.get((i + 1) % ring.size()), ring.get(i)), "beam", "absolute");
         }
@@ -301,10 +367,14 @@ final class JE802EarthWebKml {
         if (!visible) text(folder,"visibility","0");
         return folder;
     }
-    private void point(Element parent, String name, Geo location) {
+    private Element point(Element parent, String name, Geo location) {
         Element placemark = child(parent,"Placemark"); text(placemark,"name",name);
         Element point = child(placemark,"Point"); text(point,"altitudeMode",location.alt() > 0 ? "absolute" : "clampToGround");
         text(point,"coordinates",location.coordinates());
+        return placemark;
+    }
+    private void metadata(Element parent,String name,String value) {
+        Element data=child(parent,"Data");data.setAttribute("name",name);text(data,"value",value);
     }
     private Element polygon(Element parent, String name, List<Geo> ring, String style, String mode) {
         Element placemark = child(parent,"Placemark"); text(placemark,"name",name);
