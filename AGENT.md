@@ -32,3 +32,6 @@ Keep the default 5 ms packet window, active-station filter, persisted theme,
 and panel hide/pin controls consistent with USER_GUIDE.md.
 Do not commit generated results or browser profiles. Do not push without user
 authorization.
+
+Use JE802Control startDateTime for the simulation calendar origin. Trace times
+remain relative. Retain trajectoryEpoch only as a legacy fallback.

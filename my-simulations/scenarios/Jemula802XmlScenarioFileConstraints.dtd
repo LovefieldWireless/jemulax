@@ -113,3 +113,5 @@
 <!ATTLIST aPhyMode bitErrorProbabilitiesPerDb CDATA #REQUIRED>
 
 <!ATTLIST JEWirelessChannels timeOfFlight (true|false) #IMPLIED>
+
+<!ATTLIST JE802Control startDateTime CDATA #IMPLIED>

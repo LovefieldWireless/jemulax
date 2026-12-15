@@ -902,3 +902,17 @@ With flight time enabled, the measured one-way delay is 1.835 ms and the complet
 RTS/CTS/DATA/ACK exchange including ACK arrival is 8.948 ms. Without it the exchange
 is 1.608 ms. The packet view records transmissions, so ACK arrival is one flight
 after the displayed ACK ends.
+
+## Simulation calendar start
+
+Set `startDateTime="2026-12-15T12:00:00Z"` on `JE802Control`.
+Use an ISO 8601 timestamp with UTC Z or an explicit offset.
+Trace times remain seconds relative to simulation start. The calendar setting
+anchors Cesium and geographic export dates without changing synthetic positions,
+packet timing or orbital phase. There is no separate orbital reference epoch.
+
+The global start takes precedence over the legacy `trajectoryEpoch` animation
+attribute. Older scenarios still accept that attribute. If neither is supplied,
+the deterministic fallback is 2000-01-01T00:00:00Z. Satellite examples now use
+December 15, 2026 at 12:00 UTC. Invalid global dates abort scenario loading even
+when animation is disabled. Regenerate results to update exported dates.

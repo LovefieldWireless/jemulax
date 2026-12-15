@@ -138,7 +138,7 @@ def generate(root,include_visibility=False):
         altitude_m=550000,shells=[dict(**shell,walker_delta=f"{shell['inclination_deg']}:{shell['count']}/{shell['count']}/{shell['phasing']}") for shell in SHELLS],
         ground_stations=GROUND_STATIONS,antenna_target_policy='Eligible station closest to nadir; one beam per satellite; otherwise nadir',
         samples_per_satellite=1000,antenna_steering_limit_deg=60,period_s=elements['period_s'],duration_ms=elements['duration_ms'],
-        epoch=animation.get('trajectoryEpoch'),model=elements['model'],limitations=elements['limitations'],
+        epoch=control.get('startDateTime',animation.get('trajectoryEpoch')),model=elements['model'],limitations=elements['limitations'],
         description='Synthetic constellation for geometry visualization. No continuous-service, collision-avoidance or radio-link validation.',
         orbits=metadata)
     if include_visibility: report['visibility']=visibility_report(all_traces)

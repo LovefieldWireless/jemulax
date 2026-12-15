@@ -164,6 +164,8 @@ public final class JE802WebConsole {
 		server.createContext("/viewer/", console::handleEmptyViewer);
 		server.createContext("/api/paths", console::handlePaths);
 		server.createContext("/api/upload", console::handleUpload);
+		server.createContext("/api/saved", console::handleSaved);
+		server.createContext("/saved/", console::handleSavedFile);
 		server.createContext("/api/results", console::handleResults);
 		server.createContext("/api/resolve", console::handleResolve);
 		server.createContext("/api/open", console::handleOpen);
@@ -678,6 +680,42 @@ public final class JE802WebConsole {
 	}
 
 	/** Serves a finished run's own result files, and nothing else. */
+
+	/** Discover finished sibling results independently of this console session. */
+	private void handleSaved(HttpExchange exchange) throws IOException {
+		Path root = baseDir.resolve("results").toRealPath();
+		Path parent = root;
+		String requested = query(exchange).get("current");
+		if (requested != null && !requested.isBlank()) {
+			Path current = baseDir.resolve(requested).normalize();
+			if (!current.equals(root) && current.startsWith(root) && Files.isDirectory(current)
+                    && current.toRealPath().startsWith(root)) parent = current.getParent();
+		}
+		StringBuilder json = new StringBuilder("[");
+		try (Stream<Path> paths = Files.list(parent)) {
+			for (Path folder : paths.filter(Files::isDirectory).sorted().collect(Collectors.toList())) {
+				if (!folder.toRealPath().startsWith(root) || !Files.isRegularFile(folder.resolve("timeline.html"))) continue;
+				if (json.length() > 1) json.append(',');
+				String relative = root.relativize(folder).toString().replace('\\', '/');
+				json.append("{\"name\":").append(jsonString(folder.getFileName().toString()))
+					.append(",\"path\":").append(jsonString("results/" + relative))
+					.append(",\"url\":").append(jsonString("/saved/" + relative + "/timeline.html")).append('}');
+			}
+		}
+		sendJson(exchange, 200, json.append(']').toString());
+	}
+
+	/** Serve persisted results with canonical containment checks. */
+	private void handleSavedFile(HttpExchange exchange) throws IOException {
+		Path root = baseDir.resolve("results").toRealPath();
+		Path file = root.resolve(exchange.getRequestURI().getPath().substring("/saved/".length())).normalize();
+		if (!file.startsWith(root) || !Files.isRegularFile(file) || !file.toRealPath().startsWith(root)) {
+			send(exchange, 404, "text/plain", "Not found".getBytes(StandardCharsets.UTF_8));
+			return;
+		}
+		send(exchange, 200, contentType(file), Files.readAllBytes(file));
+	}
+
 	private void handleRunFiles(HttpExchange exchange) throws IOException {
 		String path = exchange.getRequestURI().getPath().substring("/runs/".length());
 		int slash = path.indexOf('/');

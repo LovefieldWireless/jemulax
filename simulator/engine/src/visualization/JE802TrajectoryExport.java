@@ -32,8 +32,7 @@ final class JE802TrajectoryExport {
         if (!List.of("smooth","step").contains(playback)) throw new IllegalArgumentException("Unknown trajectoryPlayback: " + playback);
         String frame = animation.hasAttribute("trajectoryFrame") ? animation.getAttribute("trajectoryFrame") : "earthFixed";
         if (!List.of("earthFixed","inertial").contains(frame)) throw new IllegalArgumentException("Unknown trajectoryFrame: " + frame);
-        Instant epoch = Instant.parse(animation.hasAttribute("trajectoryEpoch") ? animation.getAttribute("trajectoryEpoch")
-                : "2000-01-01T00:00:00Z");
+        Instant epoch = emulator.JE802ScenarioTime.start(animation);
         Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
         Element root = child(doc,doc,"kml");
         root.setAttributeNS("http://www.w3.org/2000/xmlns/","xmlns:gx",GX);
@@ -161,7 +160,7 @@ final class JE802TrajectoryExport {
         Element paths=child(output,document,"Folder");text(output,paths,"name","Satellite trajectories — Google Earth Web");
         Element samples=child(output,document,"Folder");text(output,samples,"name","Time-stamped positions — enable to inspect");
         text(output,samples,"visibility","0");
-        Instant epoch=Instant.parse(animation.hasAttribute("trajectoryEpoch") ? animation.getAttribute("trajectoryEpoch") : "2000-01-01T00:00:00Z");
+        Instant epoch=emulator.JE802ScenarioTime.start(animation);
         Element source=(Element)animated.getElementsByTagNameNS(JE802EarthWebKml.NS,"Document").item(0);
         for(Element placemark:children(source,"Placemark")) {
             if(placemark.getElementsByTagNameNS(JE802EarthWebKml.NS,"LineString").getLength()>0) {

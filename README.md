@@ -99,3 +99,6 @@ Generated Cesium players and their track files live in each result folder's
 `animation/` subfolder. An Animation tab embeds the player alongside Packets,
 Throughput and Delay. See the [user guide](USER_GUIDE.md) for the controls,
 timing assumptions and example parameters.
+
+Set an explicit simulation calendar start with `startDateTime` on `JE802Control`.
+Trace times remain relative and artificial orbital positions are unchanged.

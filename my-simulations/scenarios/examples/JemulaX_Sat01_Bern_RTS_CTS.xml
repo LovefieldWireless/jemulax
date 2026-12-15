@@ -2,9 +2,9 @@
 <!DOCTYPE JE802 SYSTEM "../Jemula802XmlScenarioFileConstraints.dtd"[]>
 <JE802>
   <!-- One 1000-byte packet near overhead, 50 dBm at both endpoints, no propagation delay. Zimmerwald listens 100 m from Bern on channel 6. -->
-  <JE802Control showGui="true" EmulationDuration_ms="160001">
+  <JE802Control startDateTime="2026-12-15T12:00:00Z" showGui="true" EmulationDuration_ms="160001">
     <JE802StatEval seed="11" EvalThrpPerAC="true" EvalDelayPerAC="true" EvalOfferPerAC="true" EvaluationStarttime_ms="0" EvaluationInterval_ms="1000" Path2Results="results/JemulaX_Sat01_Bern_RTS_CTS" EvalTotalOffer="true" EvalTotalThrp="true" EvalTotalDelay="true" HistogramMax_ms="100" HistogramNumOfBins="100" />
-    <JE802Animation baseLatitude="46.8867944" baseLongitude="7.4781694" maxDelay="5" maxThrp="5" mbPerBlock="0.5" maxTxdBm="-30" minTxdBm="-70" PixelSize_m="10000" generateGoogleEarth="false" lovefieldRocket="true" title="JemulaX · 64 satellites · 48 at 53 degrees + 16 at 72 degrees" showHeatmaps="false" snapshotTime_ms="0" exportTrajectory="false" trajectoryInterval_ms="5725712" trajectoryPlayback="smooth" trajectoryFrame="inertial" trajectoryEpoch="2026-12-05T12:00:00Z" />
+    <JE802Animation baseLatitude="46.8867944" baseLongitude="7.4781694" maxDelay="5" maxThrp="5" mbPerBlock="0.5" maxTxdBm="-30" minTxdBm="-70" PixelSize_m="10000" generateGoogleEarth="false" lovefieldRocket="true" title="JemulaX · 64 satellites · 48 at 53 degrees + 16 at 72 degrees" showHeatmaps="false" snapshotTime_ms="0" exportTrajectory="false" trajectoryInterval_ms="5725712" trajectoryPlayback="smooth" trajectoryFrame="inertial" />
   </JE802Control>
   <JE802RoutingParameters routingEnabled="false" channelSwitchingEnabled="false" multiChannelPathMetricEnabled="false" activeRouteTimeout_ms="3000" ipHeaderByte="20" brokenLinkAfterLoss="10" helloInterval_ms="5000" channelSwitchingDelay_ms="1" />
   <JE802Station earthModel="groundStation" earthName="Ground Station Bern" earthScale_m="20">

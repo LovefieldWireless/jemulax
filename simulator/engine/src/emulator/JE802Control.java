@@ -102,6 +102,7 @@ public class JE802Control extends JEmula {
 		this.theUniqueEarthVisualizer = null;
 		this.theListOfPhyModes = new ArrayList<>();
 		this.theListOfAllStations = new ArrayList<>(); // queue of theStations
+		JE802ScenarioTime.validate(aDocument.getDocumentElement());
 		this.parse_xml_and_create_entities();
 		this.thePath2Results = theUniqueStatisticalEvaluation.getPath2Results();
 		this.theUniqueEventScheduler.setPath2Results(this.thePath2Results);
