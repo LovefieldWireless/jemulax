@@ -121,11 +121,12 @@ final class JE802TrajectoryExport {
     }
 
     static void write(Element animation,List<JE802Station> stations,Document snapshot,Path results,String filename) throws Exception {
+        Path playerDirectory = Files.createDirectories(results.resolve("animation"));
         Document doc=build(animation,stations,snapshot);
         var transformer=TransformerFactory.newInstance().newTransformer();
         transformer.setOutputProperty(OutputKeys.ENCODING,"UTF-8");transformer.setOutputProperty(OutputKeys.INDENT,"yes");
         var buffer=new java.io.ByteArrayOutputStream();transformer.transform(new DOMSource(doc),new StreamResult(buffer));
-        byte[] bytes=buffer.toByteArray();Files.write(results.resolve(filename+"-cesium-track.kml"),bytes);
+        byte[] bytes=buffer.toByteArray();Files.write(playerDirectory.resolve(filename+"-cesium-track.kml"),bytes);
         Document earthWeb=earthWebTrajectory(snapshot,doc,animation);
         transformer.transform(new DOMSource(earthWeb),new StreamResult(results.resolve(filename+"-trajectory.kml").toFile()));
         try(var stream=JE802TrajectoryExport.class.getResourceAsStream("/cesium-trajectory.html")) {
@@ -150,7 +151,7 @@ final class JE802TrajectoryExport {
                     .replace("__EARTH_TEXTURE_BASE64__",Base64.getEncoder().encodeToString(texture))
                     .replace("__ROCKET_MODEL_BASE64__",Base64.getEncoder().encodeToString(rocket))
                     .replace("__EARTH_DETAIL_SOURCE__",earthDetail);
-            Files.writeString(results.resolve(filename+"-cesium.html"),html,StandardCharsets.UTF_8);
+            Files.writeString(playerDirectory.resolve(filename+"-cesium.html"),html,StandardCharsets.UTF_8);
         }
     }
     /** Earth Web reads native paths and points; timestamps remain descriptive data, not gx animation. */

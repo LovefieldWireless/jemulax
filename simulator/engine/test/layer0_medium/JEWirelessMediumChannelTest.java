@@ -46,6 +46,14 @@ import org.xml.sax.InputSource;
 @DisplayName("Interfering-channel table")
 class JEWirelessMediumChannelTest {
 
+  @Test
+  void flightTimeRoundsEachPathToTheNearestSchedulerMicrosecond() {
+    assertEquals(0L, JEWirelessMedium.propagationDelay(100).getTime());
+    assertEquals(1L, JEWirelessMedium.propagationDelay(150).getTime());
+    assertEquals(1835L, JEWirelessMedium.propagationDelay(550000).getTime());
+    assertEquals(1000000L, JEWirelessMedium.propagationDelay(299792458).getTime());
+  }
+
   /** The three-channel layout every scenario in this tree declares. */
   private static JEWirelessMedium mediumWith(String orthogonalChannelDistance) {
     String xml = "<JEWirelessChannels AttenuationCoeff=\"2\""

@@ -24,4 +24,8 @@ public interface JE802TimelineSink {
 
 	/** Declares a station, in the order its row should appear. */
 	void setupStation(int number);
+
+	default void setupStation(int number, String name) {
+		setupStation(number);
+	}
 }

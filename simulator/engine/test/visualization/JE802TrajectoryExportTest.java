@@ -63,7 +63,7 @@ class JE802TrajectoryExportTest {
         assertThrows(IllegalArgumentException.class,()->JE802TrajectoryExport.build(animation,stations,snapshot));
         animation.setAttribute("trajectoryPlayback","step");
         JE802TrajectoryExport.write(animation,stations,snapshot,results,"Pass");
-        String html=java.nio.file.Files.readString(results.resolve("Pass-cesium.html"));
+        String html=java.nio.file.Files.readString(results.resolve("animation/Pass-cesium.html"));
         assertFalse(html.contains("__KML_BASE64__"));
         assertFalse(html.contains("__EARTH_TEXTURE_BASE64__"));
         assertFalse(html.contains("__ROCKET_MODEL_BASE64__"));
@@ -71,7 +71,7 @@ class JE802TrajectoryExportTest {
         assertTrue(html.contains("function createDetailedEarth"));
         assertTrue(html.contains("data:image/png;base64,iVBOR"),"Embed Earth imagery so file-open and tile outages retain a globe");
         assertTrue(html.contains("KmlDataSource.load"));
-        String encoded=java.util.Base64.getEncoder().encodeToString(java.nio.file.Files.readAllBytes(results.resolve("Pass-cesium-track.kml")));
+        String encoded=java.util.Base64.getEncoder().encodeToString(java.nio.file.Files.readAllBytes(results.resolve("animation/Pass-cesium-track.kml")));
         assertTrue(html.contains(encoded),"The player must read the exact generated Cesium KML");
         var parser=DocumentBuilderFactory.newInstance();parser.setNamespaceAware(true);
         Document portable=parser.newDocumentBuilder().parse(results.resolve("Pass-trajectory.kml").toFile());

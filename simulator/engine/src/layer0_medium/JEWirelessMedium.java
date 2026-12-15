@@ -119,6 +119,7 @@ public class JEWirelessMedium extends JEEventHandler {
     stationRegistered = new boolean[0];
     allPhys = new ArrayList<>();
     Element wirelessElem = (Element) aTopLevelNode;
+    timeOfFlight = Boolean.parseBoolean(wirelessElem.getAttribute("timeOfFlight"));
 
     if (!wirelessElem.getAttribute("theCoverageRange_m").isEmpty()) {
       this.warning("Deprecated attribute \"theCoverageRange_m\" found. "
@@ -194,7 +195,12 @@ public class JEWirelessMedium extends JEEventHandler {
     String eventName = anEvent.getName();
     if (eventName.equals("MEDIUM_TxStart_req")) {
       this.attenuationUpdate(anEvent);
-      this.transmitStart(anEvent);
+      if (timeOfFlight) scheduleSignals(anEvent);
+      else this.transmitStart(anEvent);
+    } else if (eventName.equals("signal_arrival")) {
+      receiveSignal((Signal) anEvent.getParameterList().get(0), true);
+    } else if (eventName.equals("signal_departure")) {
+      receiveSignal((Signal) anEvent.getParameterList().get(0), false);
     } else if (eventName.equals("tx_end")) {
       this.transmitEnd(anEvent);
     } else if (eventName.equals("channel_switch_req")) {
@@ -206,6 +212,99 @@ public class JEWirelessMedium extends JEEventHandler {
     } else {
       this.error("Undefined Event " + eventName + " at WirelessMedium");
     }
+  }
+
+  private final boolean timeOfFlight;
+  private final Map<JE802Phy, List<Signal>> arrivals = new HashMap<>();
+
+  /** Whether this scenario uses receiver-specific arrival times. */
+  public boolean usesTimeOfFlight() {
+    return timeOfFlight;
+  }
+
+  static JETime propagationDelay(double metres) {
+    // JETime's integral constructor takes microseconds.
+    return new JETime(Math.round(metres / 299.792458));
+  }
+
+  private Vector3d position(JE802Phy phy, JETime time) {
+    var mobility = phy.getMobility();
+    return new Vector3d(mobility.getXLocation(time), mobility.getYLocation(time), mobility.getZLocation(time));
+  }
+
+  /** Sample the slant range at emission. Unknown destinations have no response to wait for. */
+  public JETime flightTimeTo(JE802Phy source, int destination) {
+    JE802Phy receiver = timeOfFlight ? physByMac.get(destination) : null;
+    if (receiver == null) return new JETime(0L);
+    JETime now = theUniqueEventScheduler.now();
+    return propagationDelay(position(source, now).getDistanceTo(position(receiver, now)));
+  }
+
+  // A receiver can still be hearing a frame long after its transmitter finished.
+  private static final class Signal {
+    final JE802Phy receiver;
+    final JE802Ppdu packet;
+    final double power;
+    final int channel;
+    double peakInterference;
+
+    Signal(JE802Phy receiver, JE802Ppdu packet, double power) {
+      this.receiver = receiver;
+      this.packet = packet;
+      this.power = power;
+      this.channel = receiver.getCurrentChannelId();
+    }
+  }
+
+  private void scheduleSignals(JEEvent event) {
+    JE802Phy tx = (JE802Phy) event.getParameterList().get(0);
+    JE802Ppdu packet = (JE802Ppdu) event.getParameterList().get(1);
+    int source = tx.getMac().getMacAddress();
+    for (JE802Phy rx : allPhys) {
+      int destination = rx.getMac().getMacAddress();
+      if (rx == tx || !hasAttenuation(source, destination)) continue;
+      double factor = crossChannelInterference(tx.getCurrentChannelId(), rx.getCurrentChannelId());
+      if (factor <= 0) continue;
+      double power = tx.getCurrentTransmitPower_mW() * getPathloss(source, destination) * factor;
+      Signal signal = new Signal(rx, packet.clone(), power);
+      JETime start = event.getScheduledTime().plus(flightTimeTo(tx, destination));
+      JETime end = start.plus(packet.getMpdu().getTxTime());
+      send(new JEEvent("signal_arrival", this, start, List.of(signal)));
+      send(new JEEvent("signal_departure", this, end, List.of(signal)));
+    }
+  }
+
+  private double receivedPower(JE802Phy rx, Signal exclude) {
+    double sum = 0;
+    for (Signal signal : arrivals.getOrDefault(rx, List.of())) {
+      if (signal != exclude && signal.channel == rx.getCurrentChannelId()) sum += signal.power;
+    }
+    return sum;
+  }
+
+  private void receiveSignal(Signal signal, boolean start) {
+    JE802Phy rx = signal.receiver;
+    List<Signal> active = arrivals.computeIfAbsent(rx, ignored -> new ArrayList<>());
+    if (start) {
+      if (rx.getCurrentChannelId() != signal.channel) return;
+      active.add(signal);
+      for (Signal other : active) {
+        other.peakInterference = Math.max(other.peakInterference, receivedPower(rx, other));
+      }
+    } else if (!active.remove(signal)) {
+      return;
+    }
+    // Adjacent channels contribute energy but cannot deliver frames.
+    if (signal.channel != signal.packet.getChannelNumber() || rx.getCurrentChannelId() != signal.channel) return;
+    double noise = theChannels.get(signal.channel).getNoiseLevel_mW();
+    if (start) noise *= dBToFactor(rx.getNoiseFloor_dB());
+    JE802Ppdu copy = signal.packet.clone();
+    double sinr = signal.power / (noise + signal.peakInterference);
+    double probability = copy.getMpdu().getPhyMode().getPacketErrorProb(copy.getMpdu().getFrameBodySize(), sinr);
+    if (probability > 0 && theUniqueRandomGenerator.nextDouble() < probability) copy.jam();
+    JETime now = theUniqueEventScheduler.now();
+    if (start) send(new JEEvent("MEDIUM_RxStart_ind", rx, now, List.of(copy)));
+    else send(new JEEvent("MEDIUM_RxEnd_ind", rx, now, List.of(copy)));
   }
 
   // there are two things to do at the start of a transmission,
@@ -1096,6 +1195,9 @@ public class JEWirelessMedium extends JEEventHandler {
   }
 
   public double getNoisePlusInterference_mW(JE802Phy aPhy) {
+    if (timeOfFlight) {
+      return theChannels.get(aPhy.getCurrentChannelId()).getNoiseLevel_mW() + receivedPower(aPhy, null);
+    }
     double neighborChannelInterference = 0.0;
     JE802ChannelEntry channel = theChannels.get(aPhy.getCurrentChannelId());
     if (channel == null) {

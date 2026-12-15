@@ -189,6 +189,16 @@ public abstract class JE802Phy extends JEEventHandler {
     return this.theUniqueRadioChannel.getCoverageRange_m();
   }
 
+  /** One-way flight time for MAC reservations and response deadlines. */
+  public JETime flightTimeTo(int destination) {
+    return theUniqueRadioChannel.flightTimeTo(this, destination);
+  }
+
+  /** Whether MAC reservations must account for unequal paths to listeners. */
+  public boolean usesTimeOfFlight() {
+    return theUniqueRadioChannel.usesTimeOfFlight();
+  }
+
   public JE802Mobility getMobility() {
     return mobility;
   }

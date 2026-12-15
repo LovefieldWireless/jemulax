@@ -466,12 +466,12 @@ public final class JE802WebConsole {
 				+ ",\"inContainer\":" + inContainer()
 				+ ",\"hostHint\":" + jsonString(hostHint())
 				+ ",\"files\":[");
-		try (Stream<Path> list = Files.list(dir)) {
+		try (Stream<Path> list = Files.walk(dir)) {
 			List<Path> files = list.filter(Files::isRegularFile).sorted().collect(Collectors.toList());
 			for (int i = 0; i < files.size(); i++) {
 				Path file = files.get(i);
 				json.append(i == 0 ? "" : ",")
-						.append("{\"name\":").append(jsonString(file.getFileName().toString()))
+						.append("{\"name\":").append(jsonString(dir.relativize(file).toString().replace('\\', '/')))
 						.append(",\"size\":").append(Files.size(file)).append('}');
 			}
 		}

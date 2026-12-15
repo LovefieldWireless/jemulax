@@ -57,9 +57,23 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	private static final int TIME_DECIMALS = 3;
 
 	private final String scenarioName;
+	private String animationFile;
+
+	/** Link the completed run to its sibling Cesium player. */
+	public synchronized void setAnimationFile(String file) {
+		animationFile = file;
+	}
 
 	// LinkedHashMap: station rows appear in the order the scenario declared
 	// them, matching what the Swing panel does with getVerticalPosition().
+	private final Map<Integer, String> stationNames = new LinkedHashMap<>();
+
+	@Override
+	public synchronized void setupStation(int number, String name) {
+		setupStation(number);
+		if (!name.isBlank()) stationNames.put(number, name.strip());
+	}
+
 	private final Map<Integer, Integer> stationRows = new LinkedHashMap<>();
 	private final Map<String, Integer> labelIds = new LinkedHashMap<>();
 	private final List<Integer> channels = new ArrayList<>();
@@ -326,6 +340,10 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 		out.write("window.JEMULA_TIMELINE = {\n");
 		out.write("\"scenario\":");
 		writeJsonString(out, this.scenarioName);
+		if (animationFile != null) {
+			out.write(",\n\"animationFile\":");
+			writeJsonString(out, animationFile);
+		}
 		out.write(",\n\"packets\":" + this.packets);
 		out.write(",\n\"stations\":[");
 		boolean first = true;
@@ -335,6 +353,15 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 			}
 			out.write(Integer.toString(station));
 			first = false;
+		}
+		if (!stationNames.isEmpty()) {
+			out.write("],\n\"stationNames\":[");
+			first = true;
+			for (Integer station : stationRows.keySet()) {
+				if (!first) out.write(',');
+				writeJsonString(out, stationNames.getOrDefault(station, ""));
+				first = false;
+			}
 		}
 		out.write("],\n\"channels\":[");
 		for (int i = 0; i < this.channels.size(); i++) {

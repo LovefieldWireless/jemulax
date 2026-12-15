@@ -114,6 +114,26 @@ before interpreting a small performance difference.
 Stop the native console with **Ctrl+C** in its terminal. Stop the Docker
 console with `docker stop jemula`.
 
+## Radio time of flight
+
+Set `timeOfFlight="true"` on the single `JEWirelessChannels` element to enable it
+across all stations. Omit it or use `false` for the original instantaneous medium.
+Compare `JemulaX_Sat01_Bern_RTS_CTS.xml` and `JemulaX_Sat01_Bern_RTS_CTS_ToF.xml`.
+Both use 50 dBm at the two endpoints for this timing experiment.
+
+For each receiver the simulator samples straight-line distance at transmission
+start, divides by 299,792,458 m/s and rounds to the nearest microsecond.
+Reception, carrier sensing and interference use the resulting arrival interval.
+CTS and ACK deadlines allow a round trip. RTS, CTS and DATA reservations allow
+three, two and one remaining flights respectively, assuming a reciprocal link.
+A shorter reservation cannot replace a longer active NAV in this mode.
+
+The timeline shows transmissions. At 550 km, the gap from RTS end to CTS start
+is about 1.835 ms of flight plus 0.016 ms SIFS. Zoom out to see the whole
+exchange. Add one final flight to ACK transmission end for arrival at Sat01.
+The model ignores motion during each flight, Earth obstruction and Doppler.
+Use fixed channels. Channel switching during a flight is unsupported.
+
 ## Google Earth Web export
 
 With `generateGoogleEarth="true"`, every scenario exports native KML geometry:
@@ -652,7 +672,7 @@ coordinates remain Earth-fixed; Google Earth Web still shows the historical
 Earth-relative trajectory because it has no inertial animation mode.
 
 Cesium exaggerates model sizes for visibility: the satellite uses a 20 km body
-(96 km total span) or a minimum 30-pixel span, whichever is larger. The ground
+(96 km total span), fixed in world space so it shrinks naturally when zooming out. The ground
 dish uses 5% of the satellite's full screen span in Overview and 10% in Side
 view and Follow satellite. Both resize with zoom
 and use synchronous geometry so direct file opening does not depend on geometry
@@ -840,3 +860,45 @@ Hawaii (Honolulu), San Francisco, New York, Seattle, Austin, Mexico City, Buenos
 Aires, Tokyo, Seoul and Sydney. Each satellite selects the eligible station closest
 to nadir within 60°, with line of sight, or points down. The Follow picker includes
 every ground station. New station positions are illustrative city centres.
+
+## Packet viewer controls and animation files
+
+The opening packet window spans 5 ms. Wheel scrolling moves through station rows,
+Shift+wheel pans time, and Ctrl+wheel zooms. Timestamps use milliseconds,
+seconds and milliseconds, then minutes as simulated time grows.
+
+Active stations only is the default filter. It includes stations that transmit
+frames or set NAV. Click a station name to hide it, or use Stations to restore it.
+Names come from `earthName`, with a numbered fallback.
+
+Frames cycles through filled, outline and hidden. Labels toggles frame,
+backoff and NAV text. A backoff label such as `10/15` means 10 slots remaining
+with CW 15. NAV labels show their duration in milliseconds.
+Dark outlines use white borders and text.
+
+Station names slide left after three seconds of inactivity. The top controls
+slide upward. Click each triangle to hide or restore its panel. Double-click
+to pin or unpin it. P also toggles the station panel pin. Movement respects
+the browser's reduced-motion preference.
+
+Theme initially follows the browser's system preference and falls back to light.
+A manual choice is stored in browser local storage. If storage is unavailable,
+the manual choice lasts for the current page only.
+
+The rocket and scenario name appear at the right of the tabs. Clicking the
+scenario name opens the run's results folder through the native console.
+A saved timeline opened from disk links to its containing folder.
+
+When trajectory export succeeds, Animation appears after Delay and opens the
+Cesium player in an iframe. The player and Cesium track KML are saved under
+`results/<run>/animation/`. Snapshot KML/KMZ, portable trajectory KML and packet
+timeline remain in the run's main folder. Cesium itself needs internet access.
+
+The four Sat01–Bern diagnostic scenarios preserve the 64 satellites and add
+one 1000-byte UDP packet near the overhead pass at 159 seconds. The original-power
+scenario uses 0 dBm and produces retries. The other timing scenarios use 50 dBm
+at Sat01 and Bern. RTS/CTS examples include Zimmerwald 100 m from Bern.
+With flight time enabled, the measured one-way delay is 1.835 ms and the complete
+RTS/CTS/DATA/ACK exchange including ACK arrival is 8.948 ms. Without it the exchange
+is 1.608 ms. The packet view records transmissions, so ACK arrival is one flight
+after the displayed ACK ends.

@@ -83,6 +83,7 @@ class JE802_11BackoffEntityStateTest {
     sink = new EventSink(scheduler, new Random(3));
 
     phy = mock(JE802_11Phy.class);
+    when(phy.flightTimeTo(org.mockito.ArgumentMatchers.anyInt())).thenReturn(new JETime(0L));
     when(phy.getSIFS()).thenReturn(new JETime(0.016));
     when(phy.getSlotTime()).thenReturn(new JETime(0.009));
 

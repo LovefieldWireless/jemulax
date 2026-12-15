@@ -221,6 +221,9 @@ public class JE802Control extends JEmula {
 			return;
 		}
 		try {
+			if (theUniqueEarthVisualizer != null) {
+				theTimelineRecorder.setAnimationFile(theUniqueEarthVisualizer.animationFile());
+			}
 			java.io.File viewer = this.theTimelineRecorder.writeTo(new java.io.File(this.thePath2Results));
 			long skipped = this.theTimelineRecorder.skipped();
 			System.out.println(" JE802TimelineRecorder: " + (!this.showGui

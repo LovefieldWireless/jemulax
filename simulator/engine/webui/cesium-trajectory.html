@@ -463,13 +463,6 @@ __EARTH_DETAIL_SOURCE__
       const value=(key,fallback)=>data[key] ? data[key].value : fallback;
       // Cesium display sizing is independent of physical KML export dimensions.
       const size=value('earthModel','mobile')==='satellite' ? 20000 : Number(value('earthScale_m',1.7));
-      function displayScale(time) {
-        if(value('earthModel','mobile')!=='satellite') return 1;
-        const origin=track.position.getValue(time);
-        if(!origin) return 1;
-        const metresPerPixel=viewer.camera.getPixelSize(new C.BoundingSphere(origin,1),viewer.canvas.clientWidth,viewer.canvas.clientHeight);
-        return Math.max(1,30*metresPerPixel/(size*4.8));
-      }
       const heading=C.Math.toRadians(Number(value('earthHeading_deg',0))), tilt=C.Math.toRadians(Number(value('earthTilt_deg',0)));
       const localQ=C.Quaternion.multiply(C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_Z,heading),C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_X,tilt),new C.Quaternion());
       const localRotation=C.Matrix3.fromQuaternion(localQ);
@@ -517,7 +510,7 @@ __EARTH_DETAIL_SOURCE__
           const f=frame(time);
           primitive.show=Boolean(f) && track.isAvailable(time);
           if(!f) return;
-          const scale=displayScale(time);
+          const scale=1; // Fixed world-space size: shrink naturally when zooming out.
           const scaled=C.Cartesian3.multiplyByScalar(local,scale,new C.Cartesian3());
           const position=C.Matrix4.multiplyByPoint(f.bodyFrame,scaled,new C.Cartesian3());
           primitive.modelMatrix=C.Matrix4.fromTranslationQuaternionRotationScale(position,f.orientation,

@@ -1040,7 +1040,12 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		theMpduRx.setAC(anAc); // access category
 		theMpduRx.setNAV(aNav); // NAV value
 		if (!(aMacId == theMac.getMacAddress() && anAc == theAC) || aMacId == theMac.getDot11BroadcastAddress()) {
-			theNavTimer.start(aNav, theMac.getMacAddress(), theAC, theMac.getPhy().getCurrentChannelId());
+			// A nearby CTS may arrive with an earlier expiry than a distant RTS.
+			// Preserve the longer reservation when the paths differ.
+			if (!theMac.getPhy().usesTimeOfFlight()
+					|| theUniqueEventScheduler.now().plus(aNav).isLaterThan(theNavTimer.getExpiryTime())) {
+				theNavTimer.start(aNav, theMac.getMacAddress(), theAC, theMac.getPhy().getCurrentChannelId());
+			}
 		}
 	}
 
@@ -1094,6 +1099,10 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 				theSIFS,
 				calcTxTime(0, theMac.getDot11MacHeaderACK_byte(),
 						theMac.getPhy().getBasicPhyMode(aMpdu.getPhyMode())));
+		// After DATA arrives, the ACK still has one flight to make.
+		if (aMpdu.getDA() != theMac.getDot11BroadcastAddress()) {
+			dataNav = dataNav.plus(theMac.getPhy().flightTimeTo(aMpdu.getDA()));
+		}
 		aMpdu.setNAV(dataNav);
 		if ((theMpduData == null) && (!theInterFrameSpaceTimer.is_active())) {
 			theMpduData = aMpdu;
@@ -1216,7 +1225,8 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		send(new JEEvent("txattempt_req", theVch, theUniqueEventScheduler.now(), parameterlist));
 		if (aTxPdu.isData() || aTxPdu.isRts()) {
 			// only RTS and DATA know the timeout, because they expect something back: CTS or ACK, resp.
-			theTxTimeoutTimer.start(aTimeout);
+			// The request and response each travel the link once.
+			theTxTimeoutTimer.start(aTimeout.plus(theMac.getPhy().flightTimeTo(aTxPdu.getDA()).times(2)));
 		}
 	}
 
@@ -1278,13 +1288,15 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 					theMpduRts.setSeqNo(theMpduData.getSeqNo());
 					// calculate RTS NAV duration field
 					JE802PhyMode basicPhyMode = theMac.getPhy().getBasicPhyMode(theMpduData.getPhyMode());
+					// Reserve the remaining CTS, DATA and ACK flights.
 					theMpduRts.setNAV(rtsNavDuration(
 							theMpduRts.getTxTime(),
 							theMac.getPhy().getPLCPPreambleAndHeaderDuration(),
 							theSIFS,
 							this.calcTxTime(0, theMac.getDot11MacHeaderCTS_byte(), basicPhyMode),
 							theMpduData.getTxTime(),
-							this.calcTxTime(0, theMac.getDot11MacHeaderACK_byte(), basicPhyMode)));
+							this.calcTxTime(0, theMac.getDot11MacHeaderACK_byte(), basicPhyMode))
+							.plus(theMac.getPhy().flightTimeTo(theMpduRts.getDA()).times(3)));
 				}
 			} else {
 				error("Station " + theMac.getMacAddress() +
@@ -1316,7 +1328,8 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 			// that delivered it.
 			JETime anRtsTxTime = calcTxTime(0, theMac.getDot11MacHeaderRTS_byte(),
 					theMac.getPhy().getBasicPhyMode(theMpduRx.getPhyMode()));
-			theMpduCtrl.setNAV(ctsNavDuration(anRtsNav, theSIFS, anRtsTxTime));
+			JETime remaining = ctsNavDuration(anRtsNav, theSIFS, anRtsTxTime);
+			theMpduCtrl.setNAV(remaining.minus(theMac.getPhy().flightTimeTo(aDA)));
 		} else {
 			message("Station " + theMac.getMacAddress() +
 					"generateCTS: backoff entity has pending CTS/ACK frame",

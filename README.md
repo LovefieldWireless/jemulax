@@ -81,3 +81,21 @@ for developing and comparing algorithms.
 ## Acknowledgments
 
 Developed with assistance from OpenAI Codex for implementation, debugging, and code review.
+
+## Time of flight and packet inspection
+
+The [Sat01–Bern RTS/CTS example](my-simulations/scenarios/examples/JemulaX_Sat01_Bern_RTS_CTS_ToF.xml)
+enables distance-based radio propagation using `timeOfFlight="true"` on
+`JEWirelessChannels`. The companion scenario without the `_ToF` suffix keeps
+instantaneous delivery. Both retain the constellation and include a nearby
+Zimmerwald listener to illustrate NAV reservations.
+
+The timeline opens at 5 ms, shows transmitting and NAV-setting stations, and
+uses the station names from XML. It follows the system theme until a manual
+choice is saved. Station and top-control panels hide after three seconds
+and can be pinned by double-clicking their triangle buttons.
+
+Generated Cesium players and their track files live in each result folder's
+`animation/` subfolder. An Animation tab embeds the player alongside Packets,
+Throughput and Delay. See the [user guide](USER_GUIDE.md) for the controls,
+timing assumptions and example parameters.

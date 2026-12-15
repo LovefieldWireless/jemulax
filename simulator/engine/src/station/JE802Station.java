@@ -216,7 +216,7 @@ public class JE802Station extends JEmula {
     }
 
     if (aGui != null) {
-      aGui.setupStation(this.theMac.getMacAddress());
+      aGui.setupStation(this.theMac.getMacAddress(), aTopLevelNode.getAttribute("earthName"));
     }
 
   }

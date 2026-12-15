@@ -7,7 +7,7 @@ from the JemulaX console, or from the repository root:
 .\gradlew.bat :engine:run --args="my-simulations/scenarios/examples/JemulaX_Constellation_64.xml"
 ```
 
-Open `results/JemulaX_Constellation_64/JemulaX_Constellation_64-cesium.html`.
+Open `results/JemulaX_Constellation_64/animation/JemulaX_Constellation_64-cesium.html`.
 The Bern single-satellite pass remains a separate example.
 
 ## Orbital layout
@@ -145,7 +145,7 @@ their model scale; apparent size still varies naturally with perspective. Their
 physical and Google Earth dish diameters remain 20 m.
 
 Cesium exaggerates satellite size separately from the physical 1 km overall span
-and enforces a minimum visible screen size. The [Lovefield rocket](lovefield-rocket.md)
+with a fixed 96 km display span that shrinks naturally when zooming out. The [Lovefield rocket](lovefield-rocket.md)
 stays 20 m tall without screen-size enlargement.
 
 Earth imagery uses one global 4096 × 2048 image downloaded for the viewer session,
@@ -180,3 +180,14 @@ python3 tools/generate_constellation.py --visibility-report
 
 This adds a `visibility` section to the metadata. Visibility above a minimum
 elevation is different from coverage by the configured narrow antenna beams.
+
+## Packet timing examples
+
+The Sat01–Bern diagnostic scenarios retain the constellation geometry and add
+traffic near the overhead pass. The RTS/CTS versions add Zimmerwald as a NAV
+listener. The `_ToF` version enables `timeOfFlight="true"` globally.
+See [the radio timing guide](../USER_GUIDE.md#radio-time-of-flight).
+
+Cesium models now keep a fixed world-space display span, so they shrink with
+zoom distance. Generated players and Cesium track KML live under the result
+folder's `animation/` subfolder. The packet viewer's Animation tab embeds the player.

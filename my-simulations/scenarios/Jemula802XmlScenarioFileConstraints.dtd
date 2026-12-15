@@ -111,3 +111,5 @@
 <!ATTLIST aPhyMode bit_per_symbol NMTOKEN #REQUIRED>
 <!ATTLIST aPhyMode id NMTOKEN #REQUIRED>
 <!ATTLIST aPhyMode bitErrorProbabilitiesPerDb CDATA #REQUIRED>
+
+<!ATTLIST JEWirelessChannels timeOfFlight (true|false) #IMPLIED>

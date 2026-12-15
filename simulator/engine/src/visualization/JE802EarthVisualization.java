@@ -76,6 +76,11 @@ public class JE802EarthVisualization extends JEmula {
         }
     }
 
+    private String animationFile;
+
+    /** Relative player path, available only after a successful trajectory export. */
+    public String animationFile() { return animationFile; }
+
     public void createDOM() {
         message("Generating self-contained Google Earth Web KML ...");
         try {
@@ -99,6 +104,7 @@ public class JE802EarthVisualization extends JEmula {
             }
             if ("true".equals(animation.getAttribute("exportTrajectory"))) {
                 JE802TrajectoryExport.write(animation, stations, document, results, filename);
+                animationFile = "animation/" + filename + "-cesium.html";
                 message("CesiumJS viewer and time-stamped trajectory KML written.");
             }
             message("Google Earth Web files written: " + results.resolve(filename + ".kml"));
