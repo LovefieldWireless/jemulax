@@ -1011,7 +1011,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       var item = document.createElement("button");
       item.textContent = text;
       item.disabled = !!unavailable;
-      if (unavailable) item.title = text === "Spectrum 3D" ? "Spectrum was not recorded for this simulation" : "No animation was generated for this simulation";
+      if (unavailable) item.title = text === "Timeline" ? "Packet timeline was not recorded (showGui=false)"
+        : text === "Spectrum 3D" ? "Spectrum was not recorded for this simulation" : "No animation was generated for this simulation";
       item.setAttribute("role", "menuitem");
       item.className = active ? "currentView" : "";
       item.onclick = function () { panel.hidePopover(); action(); trigger.focus(); };
@@ -1033,12 +1034,12 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     panel.onkeydown = function (event) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
-      var items = Array.from(panel.querySelectorAll("button:not(:disabled)")), index = items.indexOf(document.activeElement);
+      var items = Array.from(panel.querySelectorAll("button:not(:disabled):not([hidden])")), index = items.indexOf(document.activeElement);
       if (!items.length) return;
       items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1) + items.length) % items.length].focus();
     };
     trigger.onkeydown = function (event) {
-      if (event.key === "ArrowDown") { event.preventDefault(); trigger.click(); var first = panel.querySelector("button:not(:disabled)"); if (first) first.focus(); }
+      if (event.key === "ArrowDown") { event.preventDefault(); trigger.click(); var first = panel.querySelector("button:not(:disabled):not([hidden])"); if (first) first.focus(); }
     };
     var helpButton = document.createElement("button");
     helpButton.className = "menuHelp";
@@ -1062,6 +1063,21 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       return item;
     }
     var themeItem = helpItem("", function () { try { viewer.contentWindow.document.getElementById("themeBtn").click(); } catch (notReady) {} });
+    var gridItem = helpItem("", function () {
+      try { viewer.contentWindow.jemulaToggleGrid(); } catch (notReady) {}
+      refreshGrid();
+    });
+    function refreshGrid() {
+      try {
+        var enabled = viewer.contentWindow.jemulaGridEnabled();
+        gridItem.hidden = !viewer.contentWindow.jemulaGridAvailable();
+        gridItem.disabled = false;
+        gridItem.textContent = "Grid: " + (enabled ? "On" : "Off");
+        gridItem.setAttribute("role", "menuitemcheckbox");
+        gridItem.setAttribute("aria-checked", String(enabled));
+      } catch (notReady) { gridItem.textContent = "Grid"; gridItem.disabled = true; gridItem.hidden = true; }
+    }
+    refreshGrid();
     var kmzItem = helpItem("Download kmz", function () { try { viewer.contentWindow.jemulaDownloadKmz(); } catch (notReady) {} });
     function refreshKmz() {
       try { kmzItem.disabled = !viewer.contentWindow.jemulaHasKmz(); } catch (notReady) { kmzItem.disabled = true; }
@@ -1069,6 +1085,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     refreshKmz();
     helpItem("Open Folder", function () { document.getElementById("savedFolder").click(); });
     helpButton.onclick = function () {
+      refreshGrid();
       refreshKmz();
       var dark = document.documentElement.dataset.theme === "dark";
       themeItem.textContent = dark ? "Theme · Dark → Light" : "Theme · Light → Dark";
@@ -1084,7 +1101,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     helpPanel.onkeydown = function (event) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
-      var items = Array.from(helpPanel.querySelectorAll("button:not(:disabled)")), index = items.indexOf(document.activeElement);
+      var items = Array.from(helpPanel.querySelectorAll("button:not(:disabled):not([hidden])")), index = items.indexOf(document.activeElement);
       items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1) + items.length) % items.length].focus();
     };
     helpButton.onkeydown = function (event) {

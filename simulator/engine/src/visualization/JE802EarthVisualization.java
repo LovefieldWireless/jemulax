@@ -87,6 +87,13 @@ public class JE802EarthVisualization extends JEmula {
         message("Generating self-contained Google Earth Web KML ...");
         try {
             Files.createDirectories(results);
+            if ("points".equals(animation.getAttribute("satelliteDisplay"))) {
+                JE802ConstellationExport.write(animation, stations, results, filename);
+                kmzFile = filename + ".kmz";
+                animationFile = "animation/" + filename + "-cesium.html";
+                message("Lightweight constellation snapshot and Cesium animation written.");
+                return;
+            }
             var document = new JE802EarthWebKml(animation, stations, medium, results, filename).build();
             var transformer = TransformerFactory.newInstance().newTransformer();
             transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");

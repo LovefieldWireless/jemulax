@@ -26,7 +26,7 @@ select{padding:5px 7px;margin:8px 10px 0 5px;border:1px solid #7a8c99;border-rad
 <div id="globe"></div>
 <div id="tools"><div class="tools-header"><div class="title-row"><h1>JemulaX</h1><button id="legendToggle" type="button" aria-label="Collapse legend" title="Collapse legend" aria-expanded="true" aria-controls="legendControls">−</button></div><a class="repo-link" href="https://github.com/LovefieldWireless/jemulax" target="_blank" rel="noopener noreferrer">JemulaX@GitHub</a></div>
 <div id="legendControls"><div class="controls"><button id="viewToggle" class="view-switch" role="switch" aria-label="Overview mode" aria-checked="false"><span class="follow-label">Follow</span><span class="switch-track" aria-hidden="true"></span><span class="overview-label">Overview</span></button><select id="followTargetPicker" aria-label="Follow target" title="Follow target" hidden></select><button id="repeatToggle" class="view-switch" role="switch" aria-label="Loop animation" aria-checked="false"><span class="switch-track" aria-hidden="true"></span><span>Loop</span></button><button id="labelsToggle" class="view-switch" role="switch" aria-label="Show labels" aria-checked="true"><span class="switch-track" aria-hidden="true"></span><span>Labels</span></button><button id="trajectoriesToggle" class="view-switch" role="switch" aria-label="Show orbits" aria-checked="false"><span class="switch-track" aria-hidden="true"></span><span>Orbits</span></button><button id="conesToggle" class="view-switch" role="switch" aria-label="Show beams" aria-checked="true"><span class="switch-track" aria-hidden="true"></span><span>Beams</span></button></div>
-<button id="restart">Restart</button></div>
+<div class="camera-actions" style="display:flex;align-items:center;gap:6px;margin-top:4px"><button id="restart" style="margin:0">Restart</button><button id="northButton" type="button" title="Orient camera north" aria-label="Orient camera north" style="display:inline-flex;align-items:center;justify-content:center;padding:4px;margin:0"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#192b38" stroke="#b8c5cf" stroke-width="1.2"/><g id="northNeedle"><path d="M16 7 10.5 16h11z" fill="#ec4545"/><path d="M16 25 10.5 16h11z" fill="#ffffff"/><text x="16" y="6.3" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="5" fill="#ffffff">N</text></g></svg></button></div></div>
 <div id="error" role="alert"></div></div>
 <script>window.CESIUM_BASE_URL="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/";</script>
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Cesium.js" onerror="document.getElementById('error').textContent='CesiumJS could not load. This viewer needs internet access to the Cesium CDN.'"></script>
@@ -53,7 +53,7 @@ __EARTH_DETAIL_SOURCE__
   const kml=new TextDecoder().decode(Uint8Array.from(atob('__KML_BASE64__'),c=>c.charCodeAt(0)));
   try {
     // Render callbacks can run while asynchronous KML loading is still in progress.
-    let following=false,allSelected=false,selectedTarget;
+    let following=false,allSelected=false,selectedTarget,northAligned=false;
     C.Ion.defaultAccessToken='';
     const viewer=new C.Viewer('globe',{
       baseLayer:false,baseLayerPicker:false,geocoder:false,sceneModePicker:false,scene3DOnly:true,
@@ -68,21 +68,15 @@ __EARTH_DETAIL_SOURCE__
     // Native device resolution, without supersampling.
     viewer.useBrowserRecommendedResolution=false;
     viewer.resolutionScale=1;
-    viewer.scene.globe.maximumScreenSpaceError=2;
-    viewer.scene.globe.tileCacheSize=256;
-    // Draw a synchronous textured Earth beneath the terrain surface. Cesium's
-    // globe mesh workers may be blocked for file-open pages; this needs no worker.
+    viewer.scene.globe.maximumScreenSpaceError=0.75;
+    viewer.scene.globe.tileCacheSize=1024;
+    // Keep fallback imagery in the globe's layer stack so it cannot occlude detail tiles.
     const earthTexture='data:image/png;base64,__EARTH_TEXTURE_BASE64__';
-    const earthSurface=viewer.scene.primitives.add(new C.Primitive({
-      geometryInstances:new C.GeometryInstance({modelMatrix:C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationZ(Math.PI)),geometry:new C.EllipsoidGeometry({
-        radii:C.Cartesian3.subtract(C.Ellipsoid.WGS84.radii,new C.Cartesian3(100,100,100),new C.Cartesian3()),
-        stackPartitions:64,slicePartitions:128,
-        vertexFormat:C.MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat})}),
-      appearance:new C.MaterialAppearance({material:C.Material.fromType('Image',{image:earthTexture}),
-        flat:true,closed:true,translucent:false}),asynchronous:false
+    viewer.imageryLayers.addImageryProvider(await C.SingleTileImageryProvider.fromUrl(earthTexture,{
+      rectangle:C.Rectangle.MAX_VALUE,credit:'NASA/Goddard Blue Marble'
     }));
-    // The synchronous surface and detail meshes also work from file:// without workers.
-    viewer.scene.globe.show=false;
+    viewer.scene.globe.enableLighting=false;
+    viewer.scene.globe.show=true;
     const visibility={trajectories:false,cones:true,labels:true};
     const xml=new DOMParser().parseFromString(kml,'application/xml');
     const source=await C.KmlDataSource.load(xml,{camera:viewer.scene.camera,canvas:viewer.scene.canvas});
@@ -189,14 +183,14 @@ __EARTH_DETAIL_SOURCE__
       C.Matrix3.setColumn(rotation,2,up,rotation);
       return C.Matrix4.fromRotationTranslation(rotation,origin);
     }
-    function follow(heading=C.Math.toRadians(70),pitch=-.9,range=tracks.some(track=>track.kml.extendedData.earthModel?.value==='satellite') || !tracks.length ? 1800000 : 300) {
+    function follow(heading=northAligned ? 0 : C.Math.toRadians(70),pitch=-.9,range=tracks.some(track=>track.kml.extendedData.earthModel?.value==='satellite') || !tracks.length ? 1800000 : 300) {
       following=true;allSelected=false;
       syncTargetPicker();
       document.getElementById("viewToggle").setAttribute("aria-checked","false");
       const origin=selectedTarget.position.getValue(viewer.clock.currentTime);
       if(origin) {
         viewer.camera.lookAt(origin,new C.HeadingPitchRange(heading,pitch,range));
-        const frame=followFrame(viewer.clock.currentTime,origin);
+        const frame=northAligned ? C.Transforms.eastNorthUpToFixedFrame(origin) : followFrame(viewer.clock.currentTime,origin);
         if(frame) viewer.camera.lookAtTransform(frame);
       }
     }
@@ -215,6 +209,30 @@ __EARTH_DETAIL_SOURCE__
     }
     follow();
     const detailedEarth=createDetailedEarth(viewer,C);
+    const northNeedle=document.getElementById('northNeedle');
+    let compassAngle;
+    viewer.scene.postRender.addEventListener(()=>{
+      // Camera.heading is measured in local geographic axes, including in Follow.
+      const angle=-C.Math.toDegrees(viewer.camera.heading);
+      if(Number.isFinite(angle) && (compassAngle===undefined || Math.abs(angle-compassAngle)>0.05)){
+        northNeedle.setAttribute('transform','rotate('+angle+' 16 16)');
+        compassAngle=angle;
+      }
+    });
+    document.getElementById('northButton').onclick=()=>{
+      const camera=viewer.camera;
+      const pitch=camera.pitch;
+      const range=C.Cartesian3.magnitude(camera.position);
+      northAligned=true;
+      if(following){
+        const origin=selectedTarget.position.getValue(viewer.clock.currentTime);
+        if(origin)camera.lookAt(origin,new C.HeadingPitchRange(0,pitch,range));
+      }else{
+        camera.lookAtTransform(C.Matrix4.IDENTITY);
+        camera.setView({orientation:{heading:0,pitch:camera.pitch,roll:0}});
+      }
+      viewer.scene.requestRender();
+    };
     document.getElementById('viewToggle').onclick=()=>following ? overview() : follow();
     followTargetPicker.onchange=()=>{
       if(followTargetPicker.value==='all') {
@@ -261,11 +279,11 @@ __EARTH_DETAIL_SOURCE__
         if(origin) {
           // Keep the user's offset in travel-relative axes, on the same side of the orbit.
           const offset=C.Cartesian3.clone(viewer.camera.position);
-          const frame=followFrame(clock.currentTime,origin);
+          const frame=northAligned ? C.Transforms.eastNorthUpToFixedFrame(origin) : followFrame(clock.currentTime,origin);
           if(frame) viewer.camera.lookAtTransform(frame,offset);
         }
       }
-      else {
+      else if(!northAligned) {
         // Retain orbit/zoom in space while Earth turns below the camera.
         const offset=C.Cartesian3.clone(viewer.camera.position);
         viewer.camera.lookAtTransform(inertialFrame(clock.currentTime),offset);

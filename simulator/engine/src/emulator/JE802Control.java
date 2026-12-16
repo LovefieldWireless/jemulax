@@ -330,6 +330,9 @@ public class JE802Control extends JEmula {
 
 		for (int i = 0; i < stationNodeList.getLength(); i++) {
 			Node stationNode = stationNodeList.item(i);
+			// A detached subtree prevents JAXP rebuilding a view of the entire large XML
+			// document for each station-local query in geometry-only constellations.
+			if (!theUniqueWirelessMedium.isRadioEnabled()) stationNode = stationNode.cloneNode(true);
 			JE802Station station = new JE802Station(theUniqueEventScheduler, theUniqueWirelessMedium,
 					theUniqueRandomBaseGenerator, theUniqueGui, theUniqueEarthVisualizer,
 					theUniqueStatisticalEvaluation, stationNode, theListOfPhyModes);

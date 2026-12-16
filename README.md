@@ -17,6 +17,8 @@ or the [moving satellite pass](my-simulations/scenarios/examples/JemulaX_Bern_Sa
 with mobility traces, time-stamped KML, and CesiumJS playback.
 The [64-satellite constellation](my-simulations/scenarios/examples/JemulaX_Constellation_64.xml)
 adds 64 inclined, non-polar orbital planes; see the [constellation guide](docs/satellite-constellation.md).
+The [real Starlink example](docs/starlink-constellation.md) uses a pinned
+11,147-satellite catalogue and SGP4 with radio disabled.
 
 ![JemulaX satellite constellation in Cesium](docs/assets/CesiumExample.png)
 

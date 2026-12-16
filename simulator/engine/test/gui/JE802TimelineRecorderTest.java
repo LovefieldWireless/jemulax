@@ -108,7 +108,7 @@ class JE802TimelineRecorderTest {
 		assertTrue(this.payload(recorder).contains("\"packets\":true"), "showGui=\"true\" is the default");
 		recorder.setPackets(false);
 		assertFalse(recorder.hasPackets());
-		assertTrue(this.payload(recorder).contains("\"packets\":false"), "showGui=\"false\": no Packets tab");
+		assertTrue(this.payload(recorder).contains("\"packets\":false"), "showGui=\"false\": Timeline menu entry is disabled");
 	}
 
 	@Test

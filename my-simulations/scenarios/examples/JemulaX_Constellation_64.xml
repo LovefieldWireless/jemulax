@@ -1303,7 +1303,7 @@
       <JEAntenna xDirection="0" yDirection="0" zDirection="-1" pattern="gaussian" gain_dBi="20" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat64_antenna.txt" />
     </JE80211PHY>
   </JE802Station>
-  <JEWirelessChannels AttenuationCoeff="2" orthogonalChannelDistance="1" CoverageRange_m="600000">
+  <JEWirelessChannels AttenuationCoeff="2" orthogonalChannelDistance="1" CoverageRange_m="600000" timeOfFlight="true">
     <aChannel aChannelNumber="1" dot11FreqBandWidth_MHz="22" dot11CenterFreq_MHz="2412" />
     <aChannel aChannelNumber="6" dot11FreqBandWidth_MHz="22.0" dot11CenterFreq_MHz="2437" />
     <aChannel aChannelNumber="11" dot11FreqBandWidth_MHz="22.0" dot11CenterFreq_MHz="2462" />

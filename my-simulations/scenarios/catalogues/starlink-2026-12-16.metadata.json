@@ -1,0 +1,6 @@
+{
+  "source": "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json",
+  "retrievedUtc": "2026-12-16T18:01:50Z",
+  "sha256": "a657dddd65560d155c1bc1b9d485a6248b4d00114282789182f34505e2fcce03",
+  "catalogueCount": 11147
+}

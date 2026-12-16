@@ -23,6 +23,11 @@ validation procedures and technical notes from the former project README.
 
 ## Working folders
 
+See [Real Starlink](docs/starlink-constellation.md) for full-fleet geometry,
+generation commands and limitations. Animation opens by default on reload when
+available and no positive throughput samples exist. Timeline's Options > Grid
+toggles grid lines and top time labels and appears only in Timeline.
+
 This directory holds the Jemula 802.11 discrete-event simulator, as one
 Gradle project. Everything you edit is in one folder, `my-simulations/`; the
 simulator's code is in its own block:
@@ -77,6 +82,11 @@ java -cp "simulator/engine/build/install/engine/lib/*" emulator.JE802Starter my-
 ./gradlew installDist   # builds what that java command uses
 ./gradlew test          # every test in both modules
 ```
+
+When packet recording is disabled (`showGui="false"`), **View > Timeline**
+stays visible but is grayed out; the first available plot opens instead.
+Enable **Show packet timeline** in the console or set `showGui="true"` and
+rerun to make Timeline available.
 
 Every run writes `timeline.html` into its results folder: one page with the
 run's Throughput and Delay, the plots its algorithms draw (`ShowPlot="true"`),
@@ -561,6 +571,7 @@ the sequence number, destination and access category (e.g. `DA:2 AC:1`), plus
 the PHY mode. Labels remain at the visible left edge while their frames are
 on screen, provided enough visible width remains for the text.
 
+NAV is hidden by default; use the **NAV** button to show its indicators.
 NAV indicators are thin triangles without text labels. The paint order is
 TXOP backgrounds, grid, NAV, backoff bars, frames, then labels. The blue
 backoff window has outlined slots, with the selected countdown filled above
@@ -891,12 +902,12 @@ Rendering is fixed at native device resolution, without a quality picker, and
 playback starts at **5×**. The ground antenna uses **7 dBi**, giving its Gaussian
 3 dB cone a full opening of about **85.2°**.
 
-Earth imagery uses one global 4096 × 2048 Esri World Imagery image, downloaded
-once per viewer load. It remains fixed to Earth throughout the orbit, without
-moving patches or camera-dependent replacements. A synchronous ellipsoid mesh
-works when the HTML is opened directly from disk. The bundled NASA map remains
-the offline fallback. This improves global texture detail without terrain elevation
-or 3D buildings; close-up views have less detail than locally downloaded imagery.
+Earth imagery uses Cesium's standard Esri World Imagery tiles, refining as you
+zoom. The embedded NASA map stays underneath as a fallback imagery layer.
+Serving the player over HTTP allows Cesium's globe workers to load normally.
+Live detail requires internet access; neither imagery source adds terrain height.
+The red/white compass to the right of Restart tracks geographic north as the
+camera turns. Click it to align north, including while following a satellite.
 
 The satellite pass now uses 1,000 evenly spaced orbital positions, including the
 start and end, about 5.73 seconds apart. The example still contains one satellite;

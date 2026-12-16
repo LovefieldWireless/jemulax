@@ -73,6 +73,8 @@ public class JEWirelessMedium extends JEEventHandler {
    */
   private final double theOrthogonalChannelDistance;
 
+  private final boolean radioEnabled;
+
   private final List<JE802Phy> allPhys;
 
   // Lookup table for attenuation factors, indexed [txMacAddress][rxMacAddress].
@@ -119,6 +121,7 @@ public class JEWirelessMedium extends JEEventHandler {
     stationRegistered = new boolean[0];
     allPhys = new ArrayList<>();
     Element wirelessElem = (Element) aTopLevelNode;
+    radioEnabled = !"false".equals(wirelessElem.getAttribute("radioEnabled"));
     timeOfFlight = Boolean.parseBoolean(wirelessElem.getAttribute("timeOfFlight"));
     String model = wirelessElem.getAttribute("receptionModel");
     if (!model.isEmpty() && !model.equals("legacy") && !model.equals("power"))
@@ -197,10 +200,13 @@ public class JEWirelessMedium extends JEEventHandler {
     }
   }
 
+  public boolean isRadioEnabled() { return radioEnabled; }
+
   @Override
   public void event_handler(final JEEvent anEvent) {
     String eventName = anEvent.getName();
     if (eventName.equals("MEDIUM_TxStart_req")) {
+      if (!radioEnabled) this.error("radioEnabled=false: disable all traffic generators for a geometry-only run");
       this.attenuationUpdate(anEvent);
       if (timeOfFlight || powerReception) scheduleSignals(anEvent);
       else this.transmitStart(anEvent);
@@ -895,6 +901,7 @@ public class JEWirelessMedium extends JEEventHandler {
   }
 
   private void updateAttenuations(JE802Phy newPhy) {
+    if (!radioEnabled) return; // No dense radio table or all-pairs work for geometry-only scenes.
     JE802ChannelEntry entry = theChannels.get(newPhy.getCurrentChannelId());
     int newMac = newPhy.getMac().getMacAddress();
     ensureStationCapacity(newMac);

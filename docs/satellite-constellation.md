@@ -76,6 +76,8 @@ width for satellites and 85.2° for ground stations. Illustrated cones and footp
 rings are geometry, not a radio-service guarantee. Traffic is disabled; this
 example does not validate an 802.11 satellite link budget. Regional coverage
 analysis is not part of the default generation step.
+The scenario enables `timeOfFlight="true"`; without traffic there are no packet
+propagation delays to observe. Cesium animation and KMZ export remain enabled.
 
 ## Viewer controls
 
@@ -94,6 +96,11 @@ The legend includes a **JemulaX@GitHub** link and a −/+ collapse button. Colla
 the legend preserves the selected target and display settings. The viewer uses
 lovefield.ch's embedded favicon. Rendering uses native device resolution with no
 quality picker.
+The larger red/white compass beside Restart rotates with the camera: its red
+pointer indicates geographic north. Clicking it points the camera north without
+leaving Follow mode. Once
+pressed, following uses local east/north/up axes so orbital motion does not
+rotate north away. Dragging the camera still adjusts the viewing angle.
 
 ### Follow and Overview
 
@@ -147,10 +154,11 @@ physical and Google Earth dish diameters remain 20 m.
 Cesium exaggerates satellite size separately from the physical 1 km overall span
 with a fixed 96 km display span that shrinks naturally when zooming out.
 
-Earth imagery uses one global 4096 × 2048 image downloaded for the viewer session,
-without camera-following detail patches. The bundled NASA map is the fallback
-during loading or download failure. The surface is an ellipsoid, without terrain
-elevation or 3D buildings.
+Earth imagery uses Cesium's standard Esri World Imagery tiles, refining as you
+zoom. The bundled NASA image is the base imagery layer while tiles load or when
+network imagery is unavailable. Keep it in the same layer stack: a separate
+fallback sphere can hide the sharper tiles. The surface remains an ellipsoid,
+without terrain elevation. Live detail needs HTTP access and internet imagery.
 
 Orbit curves are stored once and moved using primitive transforms. Satellite cones
 use 16 side panels in large constellations and 48 in the single-satellite example.

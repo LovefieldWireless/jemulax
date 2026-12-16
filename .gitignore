@@ -38,3 +38,7 @@ node_modules/
 
 # Local project notes and regression artifacts.
 /_project/
+
+# Regenerated from the versioned Starlink GP snapshot and generator.
+/my-simulations/scenarios/traces/JemulaX_Starlink_Real*/
+/my-simulations/scenarios/examples/JemulaX_Starlink_Real*.xml

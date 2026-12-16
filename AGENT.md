@@ -18,6 +18,16 @@ Earth obstruction and Doppler remain outside this implementation.
 Viewer templates live in simulator/engine/webui/viewer. Cesium lives in
 simulator/engine/webui/cesium-trajectory.html. Change templates for future runs.
 Existing result pages are copies and may need refreshing during manual checks.
+Full-fleet Cesium uses cesium-constellation.html; see docs/starlink-constellation.md.
+Keep unsupported Beams visible but disabled and selected orbits enabled initially.
+Geometry-only radioEnabled=false bypasses the dense radio cache and rejects traffic.
+Options > Grid appears only in Timeline and toggles grid lines and time labels.
+With no positive throughput samples, default to Animation when available.
+Detailed Earth imagery uses Cesium globe layers over the embedded NASA base;
+never add a fallback sphere that can occlude the detailed imagery. The red/white
+compass follows geographic heading and resets north while preserving Follow.
+Starlink generation uses versioned catalogue provenance, not file modification dates.
+Run tools/tests/constellation-navigation.cjs for the full-fleet HTTP browser check.
 Animation files belong in the result folder's animation subfolder. Keep their
 relative links valid both through the console and when opened from disk.
 
@@ -128,3 +138,9 @@ and use the actual selected fill for frame text contrast.
 Backoff windows retain their fill and show slot borders above the countdown
 fill, using cwTime/CW for spacing. Skip internal dividers only below one pixel
 per slot; keep the outer border and the positive countdown visible.
+
+NAV visualization defaults off. Keep its toggle available when NAV data exists;
+turning display off does not change NAV recording or active-station filtering.
+
+Keep View > Timeline visible but disabled when packets=false. Menu indices
+always reserve its first position, including embedded console menus.

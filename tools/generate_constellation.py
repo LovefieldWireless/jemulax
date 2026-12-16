@@ -92,6 +92,7 @@ def generate(root,include_visibility=False):
     tree=ET.parse(source);scenario=tree.getroot()
     stations=scenario.findall('JE802Station');template=deepcopy(stations[1]);scenario.remove(stations[1])
     control=scenario.find('JE802Control')
+    scenario.find('JEWirelessChannels').set('timeOfFlight','true')
     control.find('JE802StatEval').set('Path2Results','results/'+NAME)
     animation=control.find('JE802Animation')
     animation.set('title','JemulaX · 64 satellites · 48 at 53 degrees + 16 at 72 degrees')

@@ -23,6 +23,7 @@ if (process.argv.includes('--no-theme')) {
 }
 html = html.replace('<script src="timeline.js"></script>', `<script>
 window.testLabels = [];
+window.testAxisLabels = [];
 window.testErrors = [];
 window.testTxops = [];
 window.testBackoffs = [];
@@ -47,6 +48,7 @@ CanvasRenderingContext2D.prototype.fillRect = function(x,y,w,h) {
 window.addEventListener('error', event => window.testErrors.push(event.message));
 const originalText = CanvasRenderingContext2D.prototype.fillText;
 CanvasRenderingContext2D.prototype.fillText = function(text,x,y) {
+  if (y===22) window.testAxisLabels.push(text);
   if (/^(Ground Station |Zimmerwald|data |NAV |TXOP |Sat|[0-9]+[/])/.test(text)) window.testLabels.push({text,x,y,font:this.font,color:this.fillStyle});
   return originalText.apply(this,arguments);
 };
@@ -62,6 +64,10 @@ window.addEventListener('load', async function() {
   const dialog = document.getElementById('stationDialog');
   try {
     check(count()==='Stations: 4/78','Transmitting and NAV stations initially visible');
+    const navToggle=document.getElementById('navBtn');
+    check(!navToggle.disabled && navToggle.getAttribute('aria-pressed')==='false' && !navToggle.classList.contains('on'),'NAV hidden by default, toggle available');
+    navToggle.click();check(navToggle.getAttribute('aria-pressed')==='true','NAV can be enabled');
+    navToggle.click();check(navToggle.getAttribute('aria-pressed')==='false','NAV can be hidden again');
     if (window.JEMULA_TIMELINE.txops) {
       check(window.testTxops.length > 0 && window.testTxops.every(rect => rect.w > 0 && rect.h === 70), 'TXOP stays within its transmitting station lane');
       check(window.testLabels.some(l=>l.text==='TXOP 2.000 ms'),'TXOP occupied duration label');
@@ -196,7 +202,40 @@ window.addEventListener('load', async function() {
     check(frameMode.textContent==='Frames: hidden' && !window.testLabels.some(l=>l.text.startsWith('data ')),'Hidden mode retained');
     window.testFrameFills.length=0;frameMode.click();check(frameMode.textContent==='Frames: channel','Cycle restores channel coloring');
     check(phyFill && window.testFrameFills[0] && phyFill!==window.testFrameFills[0],'PHY and channel modes use different frame fills');
+    window.jemulaApply({...original,packets:false,frames:[],backoffs:[],navs:[],txops:[]});
+    let viewItems=Array.from(document.querySelectorAll('#tabs [role="menuitem"]'));
+    check(viewItems[0].textContent==='Timeline' && viewItems[0].disabled,'Missing timeline remains visible and disabled');
+    check(viewItems[0].title.includes('not recorded'),'Disabled timeline explains why');
+    check(document.querySelector('#tabs .currentView').textContent===original.plots[0].title,'First plot opens with correct menu selection');
+    const delayTab=viewItems.findIndex(item=>item.textContent==='Delay');
+    check(delayTab>0,'Delay menu entry available');window.jemulaSelectTab(delayTab);
+    check(document.querySelector('#tabs .currentView').textContent==='Delay','Plot indices stay correct without timeline data');
+    window.jemulaSelectTab(0);
+    check(document.querySelector('#tabs .currentView').textContent==='Delay','Disabled timeline cannot be selected');
+    window.jemulaApply({...original,packets:false,frames:[],backoffs:[],navs:[],txops:[],plots:[]});
+    check(Array.from(document.querySelectorAll('#tabs [role="menuitem"]')).some(item=>item.textContent==='Timeline' && item.disabled),'Timeline remains visible when there are no plots');
+    window.jemulaApply(original);window.jemulaSelectTab(0);
+    check(!document.querySelector('#tabs [role="menuitem"]').disabled,'Recorded timeline becomes selectable again');
+    check(window.jemulaGridEnabled(),'Grid visible by default');
+    const options=document.querySelector('#tabs .menuHelp');options.click();
+    let gridItem=Array.from(document.querySelectorAll('#tabs [role="menuitemcheckbox"]')).find(item=>item.textContent.startsWith('Grid'));
+    check(gridItem && gridItem.getAttribute('aria-checked')==='true','Grid option reflects enabled state');
+    window.testAxisLabels.length=0;gridItem.click();
+    check(!window.jemulaGridEnabled() && window.testAxisLabels.length===0,'Grid option also hides time labels');
+    options.click();gridItem.click();
+    check(window.jemulaGridEnabled() && window.testAxisLabels.length>0,'Grid option restores time labels');
+    window.jemulaSelectTab(delayTab);
+    check(document.querySelector('#tabs [role="menuitemcheckbox"]').hidden,'Grid option hidden outside Timeline');
+    window.jemulaSelectTab(0);
+    check(!document.querySelector('#tabs [role="menuitemcheckbox"]').hidden,'Grid option restored in Timeline');
     check(window.testErrors.length===0,'No viewer JavaScript errors: '+window.testErrors.join('; '));
+    const geometryOnly=JSON.parse(JSON.stringify(window.JEMULA_TIMELINE));
+    geometryOnly.scenario='default-animation-check.xml';geometryOnly.packets=false;
+    geometryOnly.animationFile='animation/check.html';
+    geometryOnly.plots=[{title:'Throughput',series:[{x:[0],y:[0]}]}];
+    window.jemulaSelectTab(0);
+    window.jemulaApply(geometryOnly);
+    check(!document.getElementById('animation').hidden,'No throughput defaults to Animation');
     document.body.dataset.testResult='PASS';
   } catch(error) {document.body.dataset.testResult='FAIL: '+error.message;}
 });

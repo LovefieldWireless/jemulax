@@ -132,3 +132,8 @@
 
 <!-- Optional uniform-size lower bound (data and saturation traffic). -->
 <!ATTLIST JE802TrafficGen min_packet_size_byte NMTOKEN #IMPLIED>
+
+<!-- Geometry-only constellations do not register pairwise radio attenuation. -->
+<!ATTLIST JEWirelessChannels radioEnabled (true|false) "true">
+<!ATTLIST JE802Animation satelliteDisplay (models|points) "models">
+<!ATTLIST JE802Animation catalogueMetadata CDATA #IMPLIED>
