@@ -128,3 +128,15 @@ Use **Options > Download kmz** for the self-contained Google Earth snapshot.
 Try the [mobile ETH Zurich example](my-simulations/scenarios/examples/JemulaX_ETH_Zurich_Mobile.xml).
 With heatmaps enabled, the KMZ includes black and white ground planes and a
 semi-transparent received-power layer. White and power are enabled by default.
+
+## Transmission opportunities
+
+TXOP bursting is configured per access category with `dot11EDCATXOPLimit`
+in XML (microseconds). Defaults are AC 1: 1504, AC 2: 3008, AC 3/4: 0.
+Set a category to zero for one exchange per contention win. See the
+[TXOP guide](USER_GUIDE.md#transmission-opportunities-txop) for timing,
+propagation accounting, and model limits. The
+[200 ms saturation example](my-simulations/scenarios/examples/JemulaX_TXOP_AC1_AC2_Saturation.xml)
+compares two TXOP limits with uniform packet sizes, three senders, and a silent
+NAV listener. The timeline marks successful TXOPs and provides a default-on
+TXOPs toggle, channel/PHY frame colors, and outlined backoff slots.

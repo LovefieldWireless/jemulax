@@ -20,6 +20,14 @@ public interface JE802TimelineSink {
 
 	void addNav(JETime aStart, JETime aDur, Integer aSta, Integer anAC, int channel);
 
+	/** Record a TXOP confirmed by an ACK; retain holder and peer as station metadata. */
+	default int addTxop(JETime start, JETime duration, int station, int peer, int ac, int channel) {
+		return -1;
+	}
+
+	/** Update the observed occupied duration, rather than displaying the configured maximum. */
+	default void updateTxop(int index, JETime duration) {}
+
 	void addText(JETime aTime, Integer aSta, String aText, int channel);
 
 	/** Declares a station, in the order its row should appear. */

@@ -102,6 +102,7 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
 	private final Column frames = new Column(9);
 	private final Column backoffs = new Column(7);
 	private final Column navs = new Column(5);
+	private final Column txops = new Column(6);
 	private final Column texts = new Column(4);
     private final Column spectrum = new Column(11);
     static final int MAX_SPECTRUM_SIGNALS = 100_000;
@@ -298,6 +299,21 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
 	}
 
 	@Override
+	public synchronized int addTxop(JETime start, JETime duration, int station, int peer, int ac, int channel) {
+		this.noteChannel(channel);
+		if (!this.take(start.getTimeMs())) return -1;
+		this.txops.add(start.getTimeMs(), duration.getTimeMs(), this.row(station), this.row(peer), ac, channel);
+		return this.txops.rows.size() - 1;
+	}
+
+	@Override
+	public synchronized void updateTxop(int index, JETime duration) {
+		if (index >= 0 && index < this.txops.rows.size()) {
+			this.txops.rows.get(index)[1] = Math.max(0, duration.getTimeMs());
+		}
+	}
+
+	@Override
 	public synchronized void addText(JETime aTime, Integer aSta, String aText, int channel) {
 		this.noteChannel(channel);
 		if (!this.take(aTime.getTimeMs())) {
@@ -345,7 +361,7 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
 	/** @return how many drawables were recorded, for the run's console summary. */
 	public synchronized int size() {
 		return this.frames.rows.size() + this.backoffs.rows.size() + this.navs.rows.size()
-				+ this.texts.rows.size();
+				+ this.texts.rows.size() + this.txops.rows.size();
 	}
 
 	/**
@@ -460,6 +476,8 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
 		writeColumn(out, "backoffs", this.backoffs, maxRowsPerKind);
 		out.write(",\n\"navFields\":[\"t\",\"dur\",\"row\",\"ac\",\"ch\"],\n");
 		writeColumn(out, "navs", this.navs, maxRowsPerKind);
+		out.write(",\n\"txopFields\":[\"t\",\"dur\",\"row\",\"peerRow\",\"ac\",\"ch\"],\n");
+		writeColumn(out, "txops", this.txops, maxRowsPerKind);
 		out.write(",\n\"textFields\":[\"t\",\"row\",\"ch\",\"label\"],\n");
 		writeColumn(out, "texts", this.texts, maxRowsPerKind);
 		// Where the timeline stops, if it was cut off: the viewer says so there.

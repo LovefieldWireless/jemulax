@@ -23,8 +23,6 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline:2px soli
 #surface { width:100%; height:clamp(380px,57vh,730px); }
 #power { width:100%; }
 .channelPower { width:100%; height:300px; }
-#playback { display:flex; align-items:center; gap:12px; padding:8px 18px; }
-#time { flex:1; min-width:60px; accent-color:var(--accent); }
 #clock { min-width:100px; font-variant-numeric:tabular-nums; }
 #metrics { display:flex; flex-wrap:wrap; gap:10px 28px; padding:8px 18px; background:var(--panel); }
 #metrics strong { font-variant-numeric:tabular-nums; }
@@ -49,12 +47,7 @@ td,th { text-align:left; border-bottom:1px solid var(--line); padding:7px 9px; }
 </div>
 
 <div id="surface" aria-label="Interactive three dimensional power spectral density plot"></div>
-<div id="playback">
-  <button id="play">Play</button>
-  <input id="time" type="range" min="0" max="10000" value="0" step="1" aria-label="Inspect simulation time">
-  <output id="clock"></output>
-</div>
-<div id="metrics"><span>Total <strong id="total"></strong></span><span>Packet energy <strong id="signal"></strong></span><span>Noise <strong id="noise"></strong></span></div>
+<div id="metrics"><span>At <strong id="clock"></strong></span><span>Total <strong id="total"></strong></span><span>Packet energy <strong id="signal"></strong></span><span>Noise <strong id="noise"></strong></span></div>
 <div id="power" aria-label="Received channel power step traces"></div>
 <table><thead><tr><th>Active packet</th><th>Received power</th><th>Arrival</th><th>Departure</th></tr></thead><tbody id="packets"></tbody></table>
 <p id="modelNote">Illustrative OFDM-like envelope: flat over 90% of the channel bandwidth, with smooth shoulders extending to 140% total width.
@@ -62,7 +55,7 @@ The envelope preserves recorded packet power and lets neighboring channel shapes
 The subtle floor texture is decorative only and does not alter recorded power or reception.
 This display shape does not simulate individual OFDM subcarriers or change the receiver model. Noise and packet powers are added in mW before conversion to dB.
 All channels combines one independently selected station viewpoint per channel; it does not represent one physical observation point.
-Drag the 3D plot to rotate, scroll to zoom, or move the time slider to inspect individual packets.</p>
+Drag the 3D plot to rotate, scroll to zoom, or click the surface to inspect individual packets.</p>
 </main>
 <script src="timeline.js"></script>
 <script src="plotly-3.1.0.min.js"></script>

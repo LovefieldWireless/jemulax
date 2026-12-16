@@ -51,6 +51,7 @@ class PowerReceptionTest(unittest.TestCase):
             antenna.attrib.update(xDirection="1", yDirection="0", zDirection="0", angle_degrees="180", gain_dBi="0")
             node.find(".//MIB802.11-1999").set("dot11RTSThreshold", "2346")
             edca = node.find(".//MIB802.11e")
+            edca.set("dot11EDCATXOPLimit", "0")
             edca.set("dot11EDCACWmin", "0")
             edca.set("dot11EDCACWmax", "0")
             # One attempt makes capture outcomes unambiguous.

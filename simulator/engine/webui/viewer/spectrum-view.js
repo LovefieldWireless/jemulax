@@ -96,8 +96,8 @@
 
   const $ = id => document.getElementById(id);
   const PAGE_SIZE = 1500;
-  let data = {}, records = [], intervals = [], origin = 0, page = 0, visible = [], cursor = 0;
-  let animation, playing = false, lastFrame = 0, ready = false, drawVersion = 0;
+  let data = {}, records = [], intervals = [], origin = 0, page = 0, visible = [];
+  let ready = false, drawVersion = 0;
   let pendingData, updateTimer;
   let powerPlots = [];
   let availableChannels = new Map(), selectedReceivers = new Map(), viewBands = [];
@@ -143,7 +143,7 @@
   }
 
   function updateChannels() {
-    pause();
+
     const all=$('channel').value==='all';
     $('receiver').disabled=all;
     $('receiver').parentElement.hidden=all;
@@ -161,7 +161,7 @@
   }
 
   function rebuild() {
-    pause();records=[];viewBands=[];
+    records=[];viewBands=[];
     const channels=$('channel').value==='all'?[...availableChannels.keys()].sort((a,b)=>a-b):[Number($('channel').value)];
     for(const channel of channels) {
       const receiver=selectedReceivers.get(channel), rows=signals(data,receiver,channel);
@@ -243,7 +243,13 @@
     const pages = Math.ceil(intervals.length/PAGE_SIZE);
     $("previous").disabled = page===0; $("next").disabled = page>=pages-1;
     ready = true;
-    $("time").value = "0";
+    if (!$("surface").jemulaInspectBound) {
+      $("surface").on("plotly_click", event => {
+        const time = Number(event.points?.[0]?.x);
+        if (Number.isFinite(time)) inspect(time);
+      });
+      $("surface").jemulaInspectBound = true;
+    }
     inspect(visible[0].a);
     document.documentElement.dataset.spectrumReady = "true";
   }
@@ -256,7 +262,6 @@
 
   function inspect(time) {
     if (!ready || !visible.length) return;
-    cursor=time;
     const interval=intervalAt(time),hz=records[0].bandwidth*1e6;
     $("clock").textContent=`${time.toFixed(3)} ms`;
     $("total").textContent=`${dbm(interval.total).toFixed(2)} dBm`;
@@ -283,30 +288,10 @@
       line:{color:"#8998a1",width:1,dash:"dot"}}]});
   }
 
-  function pause() {playing=false;cancelAnimationFrame(animation);$("play").textContent="Play";}
-  function play(now) {
-    if(!playing)return;
-    if(now-lastFrame>=100) {
-      const first=visible[0].a,last=visible[visible.length-1].b;
-      const next=cursor+(last-first)*(now-lastFrame)/8000;
-      lastFrame=now;
-      inspect(Math.min(last,next));
-      $("time").value=String(Math.round((Math.min(last,next)-first)/(last-first)*10000));
-      if(next>=last){pause();return;}
-    }
-    animation=requestAnimationFrame(play);
-  }
-  $("play").onclick=()=>{
-    if(playing){pause();return;}
-    if(!ready)return;
-    if(cursor>=visible[visible.length-1].b)inspect(visible[0].a);
-    playing=true;lastFrame=performance.now();$("play").textContent="Pause";animation=requestAnimationFrame(play);
-  };
-  $("time").oninput=()=>{pause();if(visible.length)inspect(visible[0].a+(visible[visible.length-1].b-visible[0].a)*Number($("time").value)/10000);};
   $("receiver").onchange=()=>{selectedReceivers.set(Number($("channel").value),Number($("receiver").value));page=0;rebuild();};
   $("channel").onchange=updateChannels;
-  $("previous").onclick=()=>{pause();page--;render();};
-  $("next").onclick=()=>{pause();page++;render();};
+  $("previous").onclick=()=>{page--;render();};
+  $("next").onclick=()=>{page++;render();};
   $("reset").onclick=()=>Plotly.relayout($("surface"),{"scene.camera":camera});
   window.addEventListener("storage",()=>render());
   const preference=window.matchMedia && matchMedia("(prefers-color-scheme: dark)");
@@ -316,17 +301,17 @@
     if(layoutFrame)return;
     layoutFrame=requestAnimationFrame(()=>{
       layoutFrame=undefined;
-      // Give the 3D plot the available viewport; keep playback and power readouts visible.
+      // Give the 3D plot the available viewport; keep power readouts visible.
       // The separate channel graphs remain in the scrollable content below.
       $("surface").style.height=topFolded
-        ? Math.max(foldedMinimum,180,window.innerHeight-$("playback").offsetHeight-$("metrics").offsetHeight)+"px"
+        ? Math.max(foldedMinimum,180,window.innerHeight-$("metrics").offsetHeight)+"px"
         : "";
       if(ready){Plotly.Plots.resize($("surface"));for(const plot of powerPlots)Plotly.Plots.resize(plot);}
     });
   }
   window.addEventListener("resize",layoutSpectrum);
   const detailsObserver=new ResizeObserver(layoutSpectrum);
-  detailsObserver.observe($("playback"));detailsObserver.observe($("metrics"));
+  detailsObserver.observe($("metrics"));
   window.jemulaSpectrumApply=incoming=>{
     pendingData=incoming;
     clearTimeout(updateTimer);

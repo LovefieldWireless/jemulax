@@ -72,3 +72,59 @@ Ground backdrops are opaque terrain-draped rectangles under translucent power.
 Cell towers reuse Antenna.dae geometry/material colors. Optional showBuildings
 loads public Swiss 3D Tiles and normalizes their display ground elevation; it
 does not change simulation coordinates or add building attenuation.
+
+TXOP uses per-AC MIB802.11e dot11EDCATXOPLimit in integer microseconds,
+without a global flag. Omitted defaults follow Jemula's priority order:
+AC 1=1504, AC 2=3008, AC 3/4=0. Shipped scenarios declare the defaults.
+Explicit zero must preserve single-exchange behavior. Admit subsequent queued
+same-peer exchanges only if SIFS plus the full RTS/CTS/DATA/ACK exchange and
+all ToF legs fit before the original TXOP deadline. End on failure, queue
+exhaustion, peer change, channel switch, or shutdown. NAV announces the current
+and one admitted next exchange, not an unused full limit. No aggregation,
+CF-End cancellation, or PIFS recovery is modeled. Run tools/tests/test_txop.py
+after installDist; assert actual frame timing, not only parsed configuration.
+
+Timeline TXOP spans are recorded on successful DATA acknowledgments, using the
+original transmit start. Initial failures produce no span; later failures must
+not extend it beyond the last successful ACK. Keep this observational:
+no scheduler events, random draws, or MAC decisions may depend on recording.
+The optional txops payload stores holder/peer rows, AC, channel, start and
+occupied duration. Render a borderless translucent background and duration
+label only in the transmitting station row; hide them when that station is
+hidden. Keep the background behind the grid and frames, and tolerate older
+payloads without txops. Browser check:
+node tools/tests/timeline-navigation.cjs --txop.
+
+The saturated AC 1/AC 2 example runs for 200 ms, keeps a silent NAV listener,
+and sets its two TXOP limits explicitly. Nonzero TXOP prefetches a saturation
+successor through the existing empty_queue_ind path; keep explicit-zero timing
+unchanged. Optional min_packet_size_byte bounds uniform data/saturation sizes
+without changing RNG draws when omitted. TXOP duration labels belong above
+frames, honor Labels, and use occupied time. Spectrum has no playback controls;
+click its surface for instantaneous packet/power details.
+
+Run node tools/tests/spectrum-navigation.cjs after spectrum UI changes; it checks
+static rendering, click inspection and folded layout in headless Chrome.
+
+Frame labels anchor inside the visible portion while panning. NAV triangles
+have no text labels; the Labels control still governs frames, backoff and TXOPs.
+
+Timeline paint order: TXOP background, grid, NAV triangles, backoff bars,
+frames, then event labels. Keep both backoff bars above NAV and below frames.
+
+TXOP labels use the frame labels' bold 10px font. They are white in dark mode;
+in light mode they use the shared frameLabelColor rule.
+
+Always draw positive backoff/CW durations at least one pixel wide. The ten-pixel
+threshold applies only to backoff labels, never to the countdown rectangles.
+
+The timeline TXOPs button defaults on and toggles both shading and duration
+labels together, without hiding frames, NAVs, or backoff bars.
+
+Frames cycles channel (default), PHY mode, outline, hidden. PHY palette keys
+come from the recorded frame PHY label; preserve stable colors across channels
+and use the actual selected fill for frame text contrast.
+
+Backoff windows retain their fill and show slot borders above the countdown
+fill, using cwTime/CW for spacing. Skip internal dividers only below one pixel
+per slot; keep the outer border and the positive countdown visible.

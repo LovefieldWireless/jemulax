@@ -25,8 +25,10 @@
   --frame-fill: #ddc073;
   --frame-line: #787884;
   --nav: #00a048;
+  --txop: rgba(122, 99, 171, 0.16);
   --backoff-window: #a8bde4;
   --backoff-elapsed: #4d78c8;
+  --backoff-slot: #5e79aa;
 }
 :root[data-theme="dark"] {
   --bg: #181a22;
@@ -39,8 +41,10 @@
   --frame-fill: #ddc073;
   --frame-line: #fff;
   --nav: #00c85a;
+  --txop: rgba(162, 139, 210, 0.22);
   --backoff-window: #2f4a7a;
   --backoff-elapsed: #6f9be8;
+  --backoff-slot: #91acd7;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -259,11 +263,12 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   <div id="toolbar">
     <button id="backoffBtn" class="on packetsOnly">Backoff</button>
     <button id="navBtn" class="on packetsOnly">NAV</button>
+    <button id="txopBtn" class="on packetsOnly" aria-pressed="true">TXOPs</button>
     <button id="channelBtn" class="packetsOnly">Channel: all</button>
     <button id="stationsBtn" class="packetsOnly">Stations</button>
     <button id="pngBtn" class="plotOnly" title="Save this plot as a PNG image, as it looks now">Save PNG</button>
     <button id="labelsBtn" class="on packetsOnly" aria-pressed="true">Labels</button>
-    <button id="framesBtn" class="on packetsOnly">Frames: filled</button>
+    <button id="framesBtn" class="on packetsOnly">Frames: channel</button>
     <button id="timelineHelp" class="packetsOnly">Help</button>
     <button id="themeBtn">Theme: Light</button>
 
@@ -430,6 +435,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   }
   var STATION_H = 50;
   var STATION_GAP = 10;
+  var TXOP_HEADER = 0;
   var LANE = STATION_H + STATION_GAP;
   var TOP = 44;             // room for the time axis
   var hiddenStations = new Set(), stationRows = [], visibleStationCount = 0;
@@ -462,10 +468,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   var LABEL_ZOOM_MIN = 20;  // thePixel_per_ms_LABELS
   var MIN_WIDTH_FOR_ANY_LABEL = 45;
   var MIN_WIDTH_FOR_END_TIME_LABEL = 100;
-  var MIN_WIDTH_TO_DRAW_BAR = 10;
+  var MIN_WIDTH_FOR_BACKOFF_LABEL = 10;
 
-  // JE802GuiTimePanel.CHANNEL_PALETTE - frames are coloured by their RF
-  // channel, not by a single fixed fill.
+  // Stable palette for channel or PHY-mode frame coloring.
   var CHANNEL_PALETTE = [
     [120, 170, 214], [100, 188, 178], [220, 136, 150], [140, 184, 116],
     [170, 156, 214], [224, 146, 96], [216, 184, 92], [128, 134, 208],
@@ -473,7 +478,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   ];
 
   var view = { t0: 0, pxPerMs: 10 };
-  var show = { labels: true, backoff: true, nav: true, frameMode: "filled", channel: 0 };
+  var show = { labels: true, backoff: true, nav: true, txops: true, frameMode: "channel", channel: 0 };
   var span = { min: 0, max: 0 };
 
   if (!data) {
@@ -528,7 +533,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     return lo;
   };
 
-  var FW, BW, NW, frames, backoffs, navs, labels, stations, channels;
+  var FW, BW, NW, TW, frames, backoffs, navs, txops, labels, stations, channels;
   var cutMs = null, lastMs = 0;
   // Scrollbar positions: fine enough that dragging moves smoothly even zoomed
   // in on a long run (1000 steps jumped 100 ms at a time over 100 s).
@@ -606,6 +611,10 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     FW = d.frameFields.length;
     BW = d.backoffFields.length;
     NW = d.navFields.length;
+    TW = (d.txopFields || [0, 1, 2, 3, 4, 5]).length;
+    txops = new Track(d.txops || [], TW);
+    TXOP_HEADER = txops.n ? 16 : 0;
+    LANE = STATION_H + STATION_GAP + TXOP_HEADER;
     frames   = new Track(d.frames,   FW);
     backoffs = new Track(d.backoffs, BW);
     navs     = new Track(d.navs,     NW);
@@ -677,7 +686,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 
   function computeSpan() {
     var max = 0, min = Infinity;
-    [frames, backoffs, navs].forEach(function (track) {
+    [frames, backoffs, navs, txops].forEach(function (track) {
       for (var i = 0; i < track.n; i++) {
         var t = track.a[i * track.w], d = track.a[i * track.w + 1];
         if (t + d > max) max = t + d;
@@ -752,7 +761,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   function timeToX(ms) { return GUTTER + (ms - view.t0) * view.pxPerMs; }
   function xToTime(x)  { return view.t0 + (x - GUTTER) / view.pxPerMs; }
   /** JE802Frame.boxFor: the block spans its station's whole lane. */
-  function frameTop(sta) { return TOP + 2 + stationRows[sta] * LANE - stationScroll.scrollTop; }
+  function frameTop(sta) { return TOP + TXOP_HEADER + 2 + stationRows[sta] * LANE - stationScroll.scrollTop; }
   function frameHeight() { return STATION_H - 4; }
 
   /** JE802Drawable.bandHeight: a quarter-lane, floored at 12px. */
@@ -761,7 +770,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   /** JE802Drawable.bandTop/bandBottom: the middle 60% of the AC's quarter. */
   function bandEdge(sta, ac, fraction) {
     var h = bandHeight();
-    return TOP + fraction * h + (ac - 1) * h + stationRows[sta] * LANE - stationScroll.scrollTop;
+    return TOP + TXOP_HEADER + fraction * h + (ac - 1) * h + stationRows[sta] * LANE - stationScroll.scrollTop;
   }
 
   function channelColor(rf) {
@@ -769,12 +778,23 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     return "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
   }
 
+  function phyPaletteIndex(mode) {
+    var rates = [6, 9, 12, 18, 24, 36, 48, 54];
+    var rate = parseFloat(mode), index = rates.indexOf(rate);
+    if (index >= 0) return index;
+    // Other PHY tables retain deterministic colors, independent of frame order.
+    var key = String(mode || "unknown"), hash = 0;
+    for (var i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    return hash % CHANNEL_PALETTE.length;
+  }
+
   /**
    * JE802GuiTimePanel.contrastingTextColor - black or white, whichever
    * actually contrasts better, by WCAG contrast ratio rather than by a
    * threshold on a weighted RGB average.
    */
-  function contrastingText(rf) {
+  function contrastingText(rf, phyMode) {
+    if (show.frameMode === "phy" && phyMode) rf = phyPaletteIndex(phyMode);
     var c = CHANNEL_PALETTE[((rf % CHANNEL_PALETTE.length) + CHANNEL_PALETTE.length) % CHANNEL_PALETTE.length];
     function channel(v) {
       v /= 255;
@@ -847,6 +867,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       return;
     }
 
+    drawTxops(w, h);
+
     // time axis
     // Tick spacing and label precision are chosen together, because each
     // depends on the other: more decimals means a wider label, which needs a
@@ -890,14 +912,47 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     // drawFrameLabels() for why the text is a separate pass.
     ctx.save();
     ctx.beginPath(); ctx.rect(0, TOP, w - 18, Math.max(0, h - TOP)); ctx.clip();
-    if (show.frameMode !== "hidden") drawFrames();
-    drawBackoffs(false);
     if (show.nav) drawNavs();
+    drawBackoffs(false);
+    if (show.frameMode !== "hidden") drawFrames();
     if (show.labels) drawBackoffs(true);
     if (show.labels && show.frameMode !== "hidden") drawFrameLabels();
+    if (show.labels) drawTxops(w, h, true);
     if (openFraction > 0) {
       ctx.translate(stationWidth * (openFraction - 1), 0);
       drawStationLabels(w);
+    }
+    ctx.restore();
+  }
+
+  // Keep the TXOP wash and its label inside the transmitting station lane.
+  function drawTxops(w, h, labelsOnly) {
+    if (!show.txops) return;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(GUTTER, TOP, Math.max(0, w - GUTTER - 18), Math.max(0, h - TOP)); ctx.clip();
+    ctx.fillStyle = css("--txop");
+    ctx.font = "bold 10px " + getComputedStyle(document.body).fontFamily;
+    var a = txops.a, end = view.t0 + visibleMs();
+    for (var i = txops.from(view.t0); i < txops.n; i++) {
+      var o = i * TW, t = a[o], dur = a[o + 1];
+      if (t > end) break;
+      if (show.channel !== 0 && a[o + 5] !== show.channel) continue;
+      if (t + dur < view.t0 || dur <= 0) continue;
+      var holder = a[o + 2];
+      if (stationRows[holder] < 0) continue;
+      var laneTop = frameTop(holder) - 2;
+      var top = laneTop - TXOP_HEADER, bottom = laneTop + STATION_H + 4;
+      var x = timeToX(t), width = Math.max(1, dur * view.pxPerMs);
+      if (!labelsOnly) {
+        ctx.fillRect(x, top, width, bottom - top);
+      } else {
+        ctx.fillStyle = document.documentElement.dataset.theme === "dark" ? "#fff" : frameLabelColor(a[o + 5]);
+        var text = "TXOP " + formatTime(dur, 3);
+        var left = Math.max(GUTTER + 3, x + 5);
+        if (left + ctx.measureText(text).width < Math.min(w - 18, x + width) - 3) {
+          ctx.fillText(text, left, top + 12);
+        }
+      }
     }
     ctx.restore();
   }
@@ -914,11 +969,11 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       var x = timeToX(t);
       var wpx = Math.max(1, Math.round(a[o + 1] * view.pxPerMs));
       var y = frameTop(a[o + 2]);
-      // Rounded 2px box filled in the RF channel's colour, outlined - the
-      // shape JE802Frame.drawBlock produces.
+      // Rounded 2px box, colored by channel or PHY mode when filled.
       roundRect(x, y, wpx, h, 2);
-      if (show.frameMode === "filled") {
-        ctx.fillStyle = channelColor(a[o + 3]);
+      if (show.frameMode === "channel" || show.frameMode === "phy") {
+        var colorKey = show.frameMode === "phy" ? phyPaletteIndex(labels[a[o + 6]]) : a[o + 3];
+        ctx.fillStyle = channelColor(colorKey);
         ctx.fill();
       }
       ctx.strokeStyle = outline;
@@ -935,6 +990,11 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
    * ruinous for text, which stops being readable the moment anything crosses
    * it. Shapes first, then all labels, so text uniformly wins.
    */
+  function frameLabelColor(channel, phyMode) {
+    return show.frameMode === "channel" || show.frameMode === "phy" ? contrastingText(channel, phyMode)
+      : (document.documentElement.dataset.theme === "dark" ? "#fff" : "#000");
+  }
+
   function drawFrameLabels() {
     if (view.pxPerMs <= LABEL_ZOOM_MIN) return;
     var end = view.t0 + visibleMs();
@@ -950,6 +1010,10 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       var wpx = Math.max(1, Math.round(a[o + 1] * view.pxPerMs));
       if (wpx < MIN_WIDTH_FOR_ANY_LABEL) continue;
       var x = timeToX(t), y = frameTop(a[o + 2]);
+      // Keep labels inside the visible portion when the frame starts off screen.
+      var labelX = Math.max(GUTTER + 2, x + 2);
+      var right = Math.min(x + wpx, canvas.getBoundingClientRect().width - 18);
+      var labelWidth = right - labelX - 2;
       // Priority order is the Java's: what the frame is, who it is for, how
       // fast it went, when it started.
       var seq = FW > 8 ? a[o + 8] : -1;
@@ -957,15 +1021,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       var lines = [seq >= 0 ? type + " " + seq : type, labels[a[o + 7]] || "",
                    labels[a[o + 6]] || "", formatTime(t)];
       var toDraw = Math.min(maxLines, lines.length);
-      ctx.fillStyle = show.frameMode === "outline"
-        ? (document.documentElement.dataset.theme === "dark" ? "#fff" : "#000")
-        : contrastingText(a[o + 3]);
+      ctx.fillStyle = frameLabelColor(a[o + 3], labels[a[o + 6]]);
       var ty = y + ascent;
       for (var k = 0; k < toDraw; k++) {
         // Text wider than the block it belongs to reads as if it belonged to the
         // next one along. Click the block for the values that did not fit.
-        if (ctx.measureText(lines[k]).width + 4 <= wpx) {
-          ctx.fillText(lines[k], x + 2, ty);
+        if (ctx.measureText(lines[k]).width <= labelWidth) {
+          ctx.fillText(lines[k], labelX, ty);
         }
         ty += lineHeight;
       }
@@ -973,7 +1035,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       // until the start time (lowest priority) has made the cut.
       if (toDraw === lines.length && wpx >= MIN_WIDTH_FOR_END_TIME_LABEL) {
         var endLabel = formatTime(t + a[o + 1]);
-        if (ctx.measureText(endLabel + lines[0]).width + 10 > wpx) continue;
+        if (x + wpx > right || ctx.measureText(endLabel + lines[0]).width + 6 > labelWidth) continue;
         ctx.fillText(endLabel, x + wpx - ctx.measureText(endLabel).width - 2, y + ascent);
       }
     }
@@ -984,8 +1046,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     // Two bars from the same instant filling the AC's band: the whole
     // contention window first, then the remaining backoff on top.
     // Independent durations - the window may be the wider - so neither can
-    // be derived from the other. JE802Backoff.draw, and it skips bars under
-    // 10px because a sliver is noise rather than information.
+    // be derived from the other. Keep every positive duration visible, even
+    // when a short countdown occupies less than ten pixels at this zoom.
     var labelEnds = new Map();
     if (labelsOnly) ctx.font = "600 11px " + getComputedStyle(document.body).fontFamily;
     var win = css("--backoff-window"), el = css("--backoff-elapsed");
@@ -993,7 +1055,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     for (var i = backoffs.from(view.t0); i < backoffs.n; i++) {
       var o = i * BW, t = a[o];
       if (t > end) break;
-      var elapsed = a[o + 1], cwTime = a[o + 5], ac = a[o + 3], sta = a[o + 2];
+      var elapsed = a[o + 1], cwTime = a[o + 5], ac = a[o + 3], sta = a[o + 2], cw = a[o + 4];
       if (!visible(t, Math.max(elapsed, cwTime), a[o + 6], sta)) continue;
       var x = timeToX(t);
       var yTop = bandEdge(sta, ac, 0.2);
@@ -1001,9 +1063,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       var wWin = Math.round(Math.max(1, cwTime * view.pxPerMs));
       var wEl = Math.round(Math.max(1, elapsed * view.pxPerMs));
       if (labelsOnly) {
-        if (Math.max(wWin, wEl) <= MIN_WIDTH_TO_DRAW_BAR || cwTime <= 0) continue;
+        if (Math.max(wWin, wEl) <= MIN_WIDTH_FOR_BACKOFF_LABEL || cwTime <= 0) continue;
         // Both durations use the same slot time, including resumed backoffs.
-        var cw = a[o + 4], slots = Math.round(elapsed * cw / cwTime);
+        var slots = Math.round(elapsed * cw / cwTime);
         var text = slots + "/" + cw;
         var width = ctx.measureText(text).width;
         var left = x - width - 5, baseline = yTop + hpx / 2 + 4;
@@ -1021,8 +1083,29 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
         ctx.fillText(text, left, baseline);
         continue;
       }
-      if (wWin > MIN_WIDTH_TO_DRAW_BAR) { ctx.fillStyle = win; ctx.fillRect(x, yTop, wWin, hpx); }
-      if (wEl > MIN_WIDTH_TO_DRAW_BAR)  { ctx.fillStyle = el;  ctx.fillRect(x, yTop, wEl, hpx); }
+      if (cwTime > 0) { ctx.fillStyle = win; ctx.fillRect(x, yTop, wWin, hpx); }
+      if (elapsed > 0) { ctx.fillStyle = el; ctx.fillRect(x, yTop, wEl, hpx); }
+      if (cwTime > 0 && cw > 0) {
+        // Slot outlines stay visible over both window and countdown fills.
+        ctx.save();
+        ctx.strokeStyle = css("--backoff-slot");
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, yTop + 0.5, Math.max(0, wWin - 1), Math.max(0, hpx - 1));
+        var slotWidth = wWin / cw;
+        // Below one pixel per slot, retain the outline without merging dividers into a solid bar.
+        if (slotWidth >= 1) {
+          var firstSlot = Math.max(1, Math.ceil((GUTTER - x) / slotWidth));
+          var lastSlot = Math.min(cw - 1, Math.floor((canvas.getBoundingClientRect().width - 18 - x) / slotWidth));
+          ctx.beginPath();
+          for (var slot = firstSlot; slot <= lastSlot; slot++) {
+            var sx = Math.round(x + slot * slotWidth) + 0.5;
+            ctx.moveTo(sx, yTop + 0.5);
+            ctx.lineTo(sx, yTop + hpx - 0.5);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
   }
 
@@ -1033,9 +1116,6 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     // band so it lines up with that category's backoff bar.
     ctx.strokeStyle = css("--nav");
     ctx.lineWidth = 1;
-    var labelEnds = new Map();
-    ctx.font = "600 11px " + getComputedStyle(document.body).fontFamily;
-    ctx.fillStyle = css("--ink");
     var viewEnd = view.t0 + visibleMs(), a = navs.a;
     for (var i = navs.from(view.t0); i < navs.n; i++) {
       var o = i * NW, t = a[o];
@@ -1052,18 +1132,6 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       ctx.moveTo(x, top); ctx.lineTo(tip, mid);
       ctx.stroke();
 
-      // Closely spaced updates share a lane. Keep the first readable label.
-      if (!show.labels) continue;
-      var text = "NAV " + a[o + 1].toFixed(3) + " ms";
-      var left = x - ctx.measureText(text).width - 5;
-      if (left < (labelEnds.get(mid) || GUTTER + 2)) continue;
-      ctx.save();
-      ctx.strokeStyle = css("--bg");
-      ctx.lineWidth = 3;
-      ctx.strokeText(text, left, mid + 4);
-      ctx.fillText(text, left, mid + 4);
-      ctx.restore();
-      labelEnds.set(mid, x + 3);
     }
   }
 
@@ -1390,6 +1458,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   backoffBtn.onclick = function () {
     show.backoff = !show.backoff; backoffBtn.classList.toggle("on", show.backoff); draw();
   };
+  var txopBtn = document.getElementById("txopBtn");
+  txopBtn.onclick = function () {
+    show.txops = !show.txops;
+    txopBtn.classList.toggle("on", show.txops);
+    txopBtn.setAttribute("aria-pressed", String(show.txops));
+    draw();
+  };
   var labelsBtn = document.getElementById("labelsBtn");
   labelsBtn.onclick = function () {
     show.labels = !show.labels;
@@ -1399,9 +1474,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   };
   var framesBtn = document.getElementById("framesBtn");
   framesBtn.onclick = function () {
-    var modes = ["filled", "outline", "hidden"];
+    var modes = ["channel", "phy", "outline", "hidden"];
     show.frameMode = modes[(modes.indexOf(show.frameMode) + 1) % modes.length];
-    framesBtn.textContent = "Frames: " + show.frameMode;
+    framesBtn.textContent = "Frames: " + (show.frameMode === "phy" ? "PHY mode" : show.frameMode);
     framesBtn.classList.toggle("on", show.frameMode !== "hidden");
     if (show.frameMode === "hidden") inspect.hidden = true;
     draw();

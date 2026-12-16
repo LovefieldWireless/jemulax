@@ -60,6 +60,20 @@ class JE802TimelineRecorderTest {
 		return new JETime(ms);
 	}
 
+	@Test
+	void txop_updates_occupied_time_without_adding_another_event() throws IOException {
+		JE802TimelineRecorder recorder = new JE802TimelineRecorder("txop.xml", 2);
+		recorder.setupStation(10);
+		recorder.setupStation(20);
+		int index = recorder.addTxop(ms(1), ms(0.4), 10, 20, 2, 6);
+		recorder.updateTxop(index, ms(2.5));
+		recorder.updateTxop(-1, ms(9));
+		assertEquals(1, recorder.size());
+		String json = this.payload(recorder);
+		assertTrue(json.contains("\"txopFields\":[\"t\",\"dur\",\"row\",\"peerRow\",\"ac\",\"ch\"]"));
+		assertTrue(json.contains("\"txops\":[1,2.5,0,1,2,6]"), json);
+	}
+
 	private String payload(JE802TimelineRecorder recorder) throws IOException {
 		recorder.writeTo(this.dir.toFile());
 		return Files.readString(this.dir.resolve("timeline.js"), StandardCharsets.UTF_8);

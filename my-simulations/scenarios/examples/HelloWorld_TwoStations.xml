@@ -47,7 +47,7 @@
 				<MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmax="1023"
 					dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000"
 					dot11EDCAPF="2.0"
-					dot11EDCATXOPLimit="0" />
+					dot11EDCATXOPLimit="3008" />
 			</JE802BackoffEntity>
 
 			<MIB802.11-1999 dot11BroadcastAddress="255"
@@ -86,7 +86,7 @@
 				<MIB802.11e dot11EDCAAIFSN="4" dot11EDCACWmax="1023"
 					dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000"
 					dot11EDCAPF="2.0"
-					dot11EDCATXOPLimit="0" />
+					dot11EDCATXOPLimit="3008" />
 			</JE802BackoffEntity>
 			<MIB802.11-1999 dot11BroadcastAddress="255"
 				dot11FragmentationThreshold="2346" dot11LongRetryLimit="4"

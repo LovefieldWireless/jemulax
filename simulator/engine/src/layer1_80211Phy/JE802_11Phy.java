@@ -508,6 +508,7 @@ public class JE802_11Phy extends JE802Phy {
 				}
 			}
 			String label = "DA:" + aMpdu.getDA();
+			if (aMpdu.isData()) label += " AC:" + aMpdu.getAC();
 			// Guard the TCP payload, not just the IP packet above it.
 			// This checked getPayload() and then dereferenced
 			// getPayload().getPayload(), so any frame whose IP packet

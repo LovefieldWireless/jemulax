@@ -156,21 +156,36 @@ class JE802_11BackoffEntityStateTest {
     assertEquals(1023, entity.getDot11EDCACWmax());
     assertEquals(2, entity.getDot11EDCAAIFSN());
     assertEquals(2.0, entity.getDot11EDCAPF(), 1e-9);
-    // Round-trip only, and deliberately labelled as such: nothing in the
-    // simulator reads dot11EDCATXOPLimit for behaviour, so this pins that the
-    // attribute is parsed, not that TXOP bursting works. If TXOP is ever
-    // implemented, this assertion keeps passing while saying nothing about it.
-    //
-    // The fixture's 0 is now also the only value that loads at all - see
-    // JE802_11BackoffEntity.txopProblem, which rejects a scenario asking for
-    // a burst the model cannot perform. That guard is tested in
-    // JE802UnsupportedFeatureGuardTest; this line is not it.
+    // Explicit zero retains one exchange per contention win.
     assertEquals(0, entity.getDot11EDCATXOPLimit());
-    // Unlike the TXOP line above, this one now has behaviour behind it:
     // the value is what discardExpiredFrames enforces. The expiry logic
     // itself is tested in JE802_11TransmitQueueTest; this still only pins
     // the parse.
     assertEquals(1000.0, entity.getDot11EDCAMMSDULifeTime().getTimeMs(), 1e-9);
+  }
+
+  @Test
+  void txop_limits_are_loaded_per_category_without_a_flag() throws Exception {
+    for (int ac = 1; ac <= 4; ac++) {
+      Node xml = parseBackoffElement();
+      ((org.w3c.dom.Element) xml).setAttribute("AC", Integer.toString(ac));
+      org.w3c.dom.Element mib = (org.w3c.dom.Element) xml.getFirstChild();
+      mib.removeAttribute("dot11EDCATXOPLimit");
+      JE802_11BackoffEntity configured = new JE802_11BackoffEntity(
+          scheduler, new Random(42), null, xml, mac, vch);
+      assertEquals(new int[] {1504, 3008, 0, 0}[ac - 1], configured.getDot11EDCATXOPLimit());
+    }
+  }
+
+  @Test
+  void txop_accepts_custom_microseconds_and_rejects_negative_limits() {
+    entity.setDot11EDCATXOPLimit(2000);
+    assertEquals(2000, entity.getDot11EDCATXOPLimit());
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+        () -> entity.setDot11EDCATXOPLimit(-1));
+    assertEquals(2000, entity.getDot11EDCATXOPLimit());
+    entity.setDot11EDCATXOPLimit(0);
+    assertEquals(0, entity.getDot11EDCATXOPLimit());
   }
 
   @Test

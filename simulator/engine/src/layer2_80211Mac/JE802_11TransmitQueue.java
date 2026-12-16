@@ -70,6 +70,11 @@ final class JE802_11TransmitQueue {
 		return frames.remove(0).frame();
 	}
 
+	/** Inspect the next exchange before admitting it to the remaining TXOP. */
+	JE802_11Mpdu peek() {
+		return frames.isEmpty() ? null : frames.get(0).frame();
+	}
+
 	/**
 	 * Removes every frame that has waited longer than {@code lifetime} and
 	 * returns them oldest first, for the caller to account for and report.

@@ -124,28 +124,12 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	 */
 	private JETime dot11EDCAMMSDULifeTime;
 
-	/**
-	 * Parsed from every scenario, and <b>read by no logic in this
-	 * simulator</b>. There is no TXOP bursting here: a station that wins
-	 * contention transmits one frame exchange and contends again.
-	 *
-	 * <p>Stated at the field because everything around it suggests otherwise.
-	 * {@code dot11EDCATXOPLimit} is {@code #REQUIRED} by the DTD, all 339
-	 * {@code <MIB802.11e>} elements in the repository set it to 3008, it is
-	 * faithfully parsed here, and a getter and setter expose it - so a
-	 * scenario author, or a student reading one, has every reason to believe
-	 * transmission opportunities are modelled. Only the absence of any reader
-	 * says otherwise, and absence is not something you notice.
-	 *
-	 * <p>Kept rather than removed: the attribute is required by the schema and
-	 * set by every scenario, so deleting it would mean editing all twenty
-	 * scenario files and the DTD to remove a value that costs nothing to
-	 * carry. Implementing TXOP is the other way to resolve this, and it is a
-	 * modelling change that would move every published number - recorded in
-	 * {@code _project/notes/correctness-defects-and-fixes.md} rather than
-	 * taken.
-	 */
+	/** Burst limit in microseconds; zero means one exchange per contention win. */
 	private int dot11EDCATXOPLimit;
+	private JETime txopEnd;
+	private JETime txopStart;
+	private int timelineTxop = -1;
+	private boolean txopContinuation;
 
 	private int theShortRetryCnt;
 
@@ -270,7 +254,8 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 				dot11EDCAPF = Double.valueOf(mibElem.getAttribute("dot11EDCAPF"));
 				dot11EDCAAIFSN = Integer.valueOf(mibElem.getAttribute("dot11EDCAAIFSN"));
 				dot11EDCAMMSDULifeTime = new JETime(Double.valueOf(mibElem.getAttribute("dot11EDCAMSDULifetime")));
-				dot11EDCATXOPLimit = Integer.valueOf(mibElem.getAttribute("dot11EDCATXOPLimit"));
+				String limit = mibElem.getAttribute("dot11EDCATXOPLimit");
+				dot11EDCATXOPLimit = limit.isEmpty() ? defaultTxopLimit(theAC) : Integer.parseInt(limit);
 				String txopProblem = txopProblem(dot11EDCATXOPLimit);
 				if (txopProblem != null) {
 					error("Station " + theMac.getMacAddress() + ": " + txopProblem);
@@ -335,6 +320,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	}
 
 	private void event_virtual_collision_ind(JEEvent anEvent) {
+		endTxop();
 		theTxState = txState.idle;
 		updateBackoffTimer();
 	}
@@ -669,6 +655,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	}
 
 	private void event_tx_timeout_ind(JEEvent anEvent) {
+		endTxop();
 		if (theTxState == txState.txRts) { // RTS was sent, but station did not receive CTS frame
 			theTxState = txState.idle;
 			stats.countCollision();
@@ -934,6 +921,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 				error("Station " + theMac.getMacAddress() + " receiveAck: station has no data frame");
 			}
 			JE802_11Mpdu receivedData = theMpduData; // store for forwarding
+			recordSuccessfulTxop(receivedData);
 			parameterlist.clear();
 			parameterlist.add(receivedData);
 
@@ -954,7 +942,10 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 			theTxTimeoutTimer.stop();
 			send(new JEEvent("MSDU_delivered_ind", theMac.getHandlerId(),
 					theUniqueEventScheduler.now(), parameterlist));
-			deferForIFS();
+			if (!continueTxop(receivedData.getDA())) {
+				endTxop();
+				deferForIFS();
+			}
 		} else {
 			keep_going();
 		}
@@ -1111,6 +1102,16 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 			theMpduData.setTxTime(calcTxTime(theMpduData));
 			theMpduData.setNAV(dataNav);
 			generateRts();
+			if (dot11EDCATXOPLimit > 0 && theQueue.isEmpty()) {
+				// Saturation sources need a successor ready before this packet's ACK.
+				// Other traffic types ignore the existing queue-empty indication.
+				send(new JEEvent("empty_queue_ind", theMac, theUniqueEventScheduler.now(),
+						new ArrayList<>(List.of(theAC))));
+			}
+			if (txopContinuation) {
+				theInterFrameSpaceTimer.start(theSIFS);
+				return;
+			}
 			boolean busy = cca_busy();
 			if (!theBackoffTimer.is_active()) {
 				if (!busy) {
@@ -1220,6 +1221,41 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 
 	private void tx(JE802_11Mpdu aTxPdu, JETime aTimeout) {
 
+		if (aTxPdu.isData() || aTxPdu.isRts()) {
+			if (dot11EDCATXOPLimit > 0 && txopEnd == null
+					&& aTxPdu.getDA() != theMac.getDot11BroadcastAddress()) {
+				txopStart = theUniqueEventScheduler.now();
+				txopEnd = txopStart.plus(new JETime((long) dot11EDCATXOPLimit));
+			}
+			if (txopEnd != null) {
+				JE802PhyMode basic = theMac.getPhy().getBasicPhyMode(theMpduData.getPhyMode());
+				JETime ackTime = calcTxTime(0, theMac.getDot11MacHeaderACK_byte(), basic);
+				JETime flight = theMac.getPhy().flightTimeTo(aTxPdu.getDA());
+				if (aTxPdu.isRts()) {
+					aTxPdu.setNAV(rtsNavDuration(aTxPdu.getTxTime(),
+							theMac.getPhy().getPLCPPreambleAndHeaderDuration(), theSIFS,
+							calcTxTime(0, theMac.getDot11MacHeaderCTS_byte(), basic),
+							theMpduData.getTxTime(), ackTime).plus(flight.times(3)));
+				} else {
+					aTxPdu.setNAV(dataNavDuration(aTxPdu.getTxTime(),
+							theMac.getPhy().getPLCPPreambleAndHeaderDuration(), theSIFS, ackTime).plus(flight));
+				}
+				// Protect the current exchange and, when it fits, the queued next one.
+				// This avoids reserving an unused full limit when the queue empties.
+				JETime completion = theUniqueEventScheduler.now().plus(exchangeDuration(theMpduData, aTxPdu.isRts()));
+				discardExpiredFrames();
+				JE802_11Mpdu next = theQueue.peek();
+				if (next != null && next.getDA() == aTxPdu.getDA()) {
+					next.setPhyMode(theMac.getPhy().getCurrentPhyMode());
+					JETime nextCompletion = completion.plus(theSIFS).plus(exchangeDuration(next, true));
+					if (!nextCompletion.isLaterThan(txopEnd)) completion = nextCompletion;
+				}
+				JETime reservation = completion.minus(theUniqueEventScheduler.now())
+						.minus(theMac.getPhy().getPLCPPreambleAndHeaderDuration());
+				if (reservation.isLaterThan(aTxPdu.getNav())) aTxPdu.setNAV(reservation);
+			}
+			txopContinuation = false;
+		}
 		parameterlist.clear();
 		parameterlist.add(aTxPdu);
 		send(new JEEvent("txattempt_req", theVch, theUniqueEventScheduler.now(), parameterlist));
@@ -1346,6 +1382,13 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 					theMac.getPhy().getBasicPhyMode(theMpduRx.getPhyMode())));
 			theMpduCtrl.setNAV(ackNavDuration(theMpduCtrl.getTxTime(),
 					theMac.getPhy().getPLCPPreambleAndHeaderDuration()));
+			JETime ordinaryNav = dataNavDuration(theMpduRx.getTxTime(),
+					theMac.getPhy().getPLCPPreambleAndHeaderDuration(), theSIFS, theMpduCtrl.getTxTime())
+					.plus(theMac.getPhy().flightTimeTo(theMpduRx.getSA()));
+			if (theMpduRx.getNav().isLaterThan(ordinaryNav)) {
+				JETime remaining = theMpduRx.getNav().minus(theMpduRx.getTxTime()).minus(theSIFS);
+				if (remaining.isLaterThan(theMpduCtrl.getNav())) theMpduCtrl.setNAV(remaining);
+			}
 			theMpduCtrl.setSA(theMac.getMacAddress());
 			theMpduCtrl.setPhyMode(theMac.getPhy().getBasicPhyMode(theMpduRx.getPhyMode()));
 			// set seqno
@@ -1368,7 +1411,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 			return false; // no RTS to send
 		}
 		if (theMpduRts.isRts()) {
-			if (IfsExpired) { // we are now at the end of the IFS
+			if (IfsExpired && !txopContinuation) { // new contention, except inside a TXOP
 				boolean busy = cca_busy();
 				if (theBackoffTimer.is_paused() && !busy) {
 					theBackoffTimer.resume(cca_busy()); // continue downcounting
@@ -1390,6 +1433,11 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 				tx(theMpduRts, aTimeout);
 				return true; // RTS was sent (if no error occurred. But then we are in trouble anyway.)
 			} else {
+				if (txopContinuation) {
+					endTxop();
+					deferForIFS();
+					return true;
+				}
 				return false;
 			}
 		} else {
@@ -1432,7 +1480,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		}
 		boolean busy = cca_busy();
 		if (theMpduData.isData()) {
-			if (IfsExpired && !theTxState.equals(txState.txRts)) {
+			if (IfsExpired && !txopContinuation && !theTxState.equals(txState.txRts)) {
 				if (theBackoffTimer.is_paused() && !busy) {
 					theBackoffTimer.resume(cca_busy()); // continue down counting
 				}
@@ -1456,6 +1504,11 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 				this.tx(theMpduData, aTimeout);
 				return true;
 			} else {
+				if (txopContinuation) {
+					endTxop();
+					deferForIFS();
+					return true;
+				}
 				return false;
 			}
 		} else {
@@ -1511,38 +1564,72 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		return dot11EDCAMMSDULifeTime;
 	}
 
-	/**
-	 * Rejects a scenario that asks for a transmission opportunity, because
-	 * this simulator does not implement TXOP bursting: a station that wins
-	 * contention sends one frame exchange and contends again.
-	 *
-	 * <p>Every scenario shipped {@code dot11EDCATXOPLimit="3008"}, which
-	 * claims a station may hold the medium for just over 3ms - long enough
-	 * for several frames. It never did. 802.11 spells "no bursting" as zero,
-	 * so the scenarios now say zero, which is the truth, and any other value
-	 * stops the run rather than being ignored. See
-	 * {@link JE802_11Mac#fragmentationProblem} for the same argument made at
-	 * greater length.
-	 *
-	 * @param txopLimit the configured {@code dot11EDCATXOPLimit}
-	 * @return a message naming the problem, or {@code null} if zero
-	 */
-	static String txopProblem(final int txopLimit) {
-		if (txopLimit == 0) {
-			return null;
-		}
-		return "dot11EDCATXOPLimit is " + txopLimit + ", which asks a station to hold"
-				+ " the medium for a burst of frames after winning contention - and this"
-				+ " simulator sends one frame exchange per win, so the airtime and delay"
-				+ " it reports would describe a different configuration. Set it to 0,"
-				+ " 802.11's value for no transmission opportunity, which is what the"
-				+ " model actually does.";
+	/** Jemula priority order: AC 1 voice, 2 video, 3 best effort, 4 background. */
+	static int defaultTxopLimit(int ac) {
+		return switch (ac) {
+			case 1 -> 1504;
+			case 2 -> 3008;
+			default -> 0;
+		};
 	}
 
-	/**
-	 * @return the configured TXOP limit, which nothing in this simulator acts
-	 *         on - see {@link #dot11EDCATXOPLimit}
-	 */
+	static String txopProblem(final int txopLimit) {
+		return txopLimit < 0
+				? "dot11EDCATXOPLimit must be nonnegative (microseconds); use 0 for one exchange." : null;
+	}
+
+	/** Show only acknowledged exchanges; a failed attempt never creates a shaded TXOP. */
+	private void recordSuccessfulTxop(JE802_11Mpdu frame) {
+		if (theUniqueGui == null || txopEnd == null) return;
+		JETime duration = theUniqueEventScheduler.now().minus(txopStart);
+		if (timelineTxop < 0) {
+			timelineTxop = theUniqueGui.addTxop(txopStart, duration, theMac.getMacAddress(),
+					frame.getDA(), theAC, theMac.getPhy().getCurrentChannelId());
+		} else {
+			theUniqueGui.updateTxop(timelineTxop, duration);
+		}
+	}
+
+	private void endTxop() {
+		timelineTxop = -1;
+		txopStart = null;
+		txopEnd = null;
+		txopContinuation = false;
+	}
+
+	/** Full exchange at the sender, including every propagation leg and response. */
+	private JETime exchangeDuration(JE802_11Mpdu frame, boolean includeRts) {
+		JE802PhyMode basic = theMac.getPhy().getBasicPhyMode(frame.getPhyMode());
+		JETime flight = theMac.getPhy().flightTimeTo(frame.getDA());
+		JETime duration = calcTxTime(frame).plus(theSIFS)
+				.plus(calcTxTime(0, theMac.getDot11MacHeaderACK_byte(), basic)).plus(flight.times(2));
+		if (includeRts && needsRtsProtection(frame)) {
+			duration = duration.plus(calcTxTime(0, theMac.getDot11MacHeaderRTS_byte(), basic))
+					.plus(calcTxTime(0, theMac.getDot11MacHeaderCTS_byte(), basic))
+					.plus(theSIFS.times(2)).plus(flight.times(2));
+		}
+		return duration;
+	}
+
+	/** Continue only a queued unicast to the same peer; never wait for new traffic. */
+	private boolean continueTxop(int peer) {
+		if (txopEnd == null || isShutDown) return false;
+		discardExpiredFrames();
+		JE802_11Mpdu next = theQueue.peek();
+		if (next == null || next.getDA() != peer) return false;
+		next.setPhyMode(theMac.getPhy().getCurrentPhyMode());
+		JETime completion = theUniqueEventScheduler.now().plus(theSIFS).plus(exchangeDuration(next, true));
+		if (completion.isLaterThan(txopEnd)) return false;
+		txopContinuation = true;
+		theLongRetryCnt = 0;
+		theShortRetryCnt = 0;
+		List<Object> parameters = new ArrayList<>();
+		parameters.add(theQueue.dequeue());
+		event_MPDUDeliv_req(new JEEvent("MPDUDeliv_req", this, theUniqueEventScheduler.now(), parameters));
+		return true;
+	}
+
+	/** @return configured limit in microseconds; zero disables bursting. */
 	public int getDot11EDCATXOPLimit() {
 		return dot11EDCATXOPLimit;
 	}
@@ -1617,6 +1704,9 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	}
 
 	public void setDot11EDCATXOPLimit(Integer dot11edcatxopLimit) {
+		String problem = txopProblem(dot11edcatxopLimit);
+		if (problem != null) throw new IllegalArgumentException(problem);
+		endTxop();
 		dot11EDCATXOPLimit = dot11edcatxopLimit;
 	}
 
@@ -1650,6 +1740,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	 * which is the most likely thing the author's TODO was about.
 	 */
 	public void discardQueue() {
+		endTxop();
 		final int queuedBefore = theQueue.size();
 		int pushedBack = 0;
 		while (!theQueue.isEmpty()) {
@@ -1710,10 +1801,12 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	}
 
 	public void setShutDown(boolean isShutDown) {
+		if (isShutDown) endTxop();
 		this.isShutDown = isShutDown;
 	}
 
 	public void shutDown() {
+		endTxop();
 		this.isShutDown = true;
 	}
 

@@ -74,8 +74,10 @@ public final class JERandomVar extends JEmula {
 	 *
 	 * <p>Note also that {@code theMax} is derived from the mean alone and
 	 * ignores {@code aMinValue}, so a non-zero minimum shifts the realised
-	 * mean to {@code aMeanValue + aMinValue / 2}. Every current caller passes
-	 * {@code 0.0}, so this is a latent API trap rather than a live bug.
+	 * mean to {@code aMeanValue + aMinValue / 2}. Legacy callers use {@code 0.0}.
+	 * Traffic generators with an explicit
+	 * minimum intentionally pass half their desired upper bound to preserve
+	 * this constructor contract; their arrival mean uses the true size mean.
 	 *
 	 * @param aGenerator   shared RNG; passing the simulation's single
 	 *                     generator is what keeps runs reproducible

@@ -18,7 +18,7 @@
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
-        <MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmax="127" dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000" dot11EDCAPF="2.0" dot11EDCATXOPLimit="0" />
+        <MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmax="127" dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000" dot11EDCAPF="2.0" dot11EDCATXOPLimit="3008" />
       </JE802BackoffEntity>
       <MIB802.11-1999 dot11BroadcastAddress="255" dot11FragmentationThreshold="2346" dot11LongRetryLimit="4" dot11MACAddress="1" dot11MaxReceiveLifetime="1000" dot11MaxTransmitMSDULifetime="1000" dot11RTSThreshold="100" dot11ShortRetryLimit="7" />
     </JE80211MAC>
@@ -35,7 +35,7 @@
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
-        <MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmax="127" dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000" dot11EDCAPF="2.0" dot11EDCATXOPLimit="0" />
+        <MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmax="127" dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000" dot11EDCAPF="2.0" dot11EDCATXOPLimit="3008" />
       </JE802BackoffEntity>
       <MIB802.11-1999 dot11BroadcastAddress="255" dot11FragmentationThreshold="2346" dot11LongRetryLimit="4" dot11MACAddress="2" dot11MaxReceiveLifetime="1000" dot11MaxTransmitMSDULifetime="1000" dot11RTSThreshold="100" dot11ShortRetryLimit="7" />
     </JE80211MAC>
@@ -56,7 +56,7 @@
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
-        <MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmax="127" dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000" dot11EDCAPF="2.0" dot11EDCATXOPLimit="0" />
+        <MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmax="127" dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000" dot11EDCAPF="2.0" dot11EDCATXOPLimit="3008" />
       </JE802BackoffEntity>
       <MIB802.11-1999 dot11BroadcastAddress="255" dot11FragmentationThreshold="2346" dot11LongRetryLimit="4" dot11MACAddress="3" dot11MaxReceiveLifetime="1000" dot11MaxTransmitMSDULifetime="1000" dot11RTSThreshold="100" dot11ShortRetryLimit="7" />
     </JE80211MAC>
@@ -77,7 +77,7 @@
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
-        <MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmax="127" dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000" dot11EDCAPF="2.0" dot11EDCATXOPLimit="0" />
+        <MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmax="127" dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000" dot11EDCAPF="2.0" dot11EDCATXOPLimit="3008" />
       </JE802BackoffEntity>
       <MIB802.11-1999 dot11BroadcastAddress="255" dot11FragmentationThreshold="2346" dot11LongRetryLimit="4" dot11MACAddress="4" dot11MaxReceiveLifetime="1000" dot11MaxTransmitMSDULifetime="1000" dot11RTSThreshold="100" dot11ShortRetryLimit="7" />
     </JE80211MAC>

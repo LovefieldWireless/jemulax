@@ -84,6 +84,8 @@ public class JE802TrafficGen extends JEEventHandler {
 
 	private long dataSizeByte;
 
+	private int minPacketSizeByte;
+
 	private int max_packet_size_byte; // maximum size of packet [byte]
 
 	private double mean_load_Mbps; // load [Mb/s]
@@ -141,8 +143,10 @@ public class JE802TrafficGen extends JEEventHandler {
 			this.initFromXml(trafficElem);
 
 			if (this.type == TrafficType.data) {
-				this.var_data_size_byte = new JERandomVar(aGenerator, "Uniform", 0.0, this.max_packet_size_byte / 2.0);
-				this.var_interarr_ms = new JERandomVar(aGenerator, "NegExp", 0.0, (this.max_packet_size_byte / 2.0 * 8.0)
+				this.var_data_size_byte = new JERandomVar(aGenerator, "Uniform",
+						this.minPacketSizeByte, this.max_packet_size_byte / 2.0);
+				this.var_interarr_ms = new JERandomVar(aGenerator, "NegExp", 0.0,
+						((this.minPacketSizeByte + this.max_packet_size_byte) / 2.0 * 8.0)
 						/ this.mean_load_Mbps * 1e3 / 1e6);
 
 			} else if (this.type == TrafficType.cbr) {
@@ -151,14 +155,15 @@ public class JE802TrafficGen extends JEEventHandler {
 						* 1e3 / 1e6);
 
 			} else if (this.type == TrafficType.saturation) {
-				this.var_data_size_byte = new JERandomVar(aGenerator, "Uniform", 0.0, this.max_packet_size_byte / 2.0);
+				this.var_data_size_byte = new JERandomVar(aGenerator, "Uniform",
+						this.minPacketSizeByte, this.max_packet_size_byte / 2.0);
 				this.var_interarr_ms = null;
 
 			} else if (this.type == TrafficType.disabled) {
 				// no activity, this generator remains in sleep mode, define
 				// default 'cbr' anyway
 				this.var_data_size_byte = new JERandomVar("cbr", this.max_packet_size_byte);
-				this.var_interarr_ms = new JERandomVar("cbr", (this.max_packet_size_byte / 2.0 * 8.0)
+				this.var_interarr_ms = new JERandomVar("cbr", ((this.minPacketSizeByte + this.max_packet_size_byte) / 2.0 * 8.0)
 						/ this.mean_load_Mbps * 1e3 / 1e6);
 
 			} else if (this.type == TrafficType.saturation_fixed) {
@@ -395,7 +400,12 @@ public class JE802TrafficGen extends JEEventHandler {
 					+ " data, saturation, saturation_fixed, cbr and disabled.");
 		}
 		this.seqNo = 0;
+		String minimumSize = trafficElem.getAttribute("min_packet_size_byte");
+		minPacketSizeByte = minimumSize.isEmpty() ? 0 : Integer.parseInt(minimumSize);
 		this.max_packet_size_byte = Integer.valueOf(trafficElem.getAttribute("max_packet_size_byte")); // packet
+		if (minPacketSizeByte < 0 || (minPacketSizeByte > 0 && minPacketSizeByte >= max_packet_size_byte)) {
+			error("min_packet_size_byte must be nonnegative and below max_packet_size_byte");
+		}
 		// size
 		this.mean_load_Mbps = Double.valueOf(trafficElem.getAttribute("mean_load_Mbps")); // offered
 		// traffic

@@ -9,6 +9,13 @@ const directory = path.resolve('results/JemulaX_Sat01_Bern_RTS_CTS');
 const testDirectory = fs.mkdtempSync(path.resolve('results/timeline-navigation-'));
 const target = path.join(testDirectory, 'navigation-check.html');
 fs.copyFileSync(path.join(directory, 'timeline.js'), path.join(testDirectory, 'timeline.js'));
+if (process.argv.includes('--txop')) {
+  fs.appendFileSync(path.join(testDirectory, 'timeline.js'), `
+const txopFixture = window.JEMULA_TIMELINE;
+txopFixture.txopFields = ['t','dur','row','peerRow','ac','ch'];
+txopFixture.txops = [txopFixture.frames[0], 2, txopFixture.frames[2], 0, 2, txopFixture.frames[4]];
+`);
+}
 const chrome = process.env.CHROME_BIN || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 let html = fs.readFileSync('simulator/engine/webui/viewer/timeline.html', 'utf8');
 if (process.argv.includes('--no-theme')) {
@@ -17,10 +24,30 @@ if (process.argv.includes('--no-theme')) {
 html = html.replace('<script src="timeline.js"></script>', `<script>
 window.testLabels = [];
 window.testErrors = [];
+window.testTxops = [];
+window.testBackoffs = [];
+window.testSlotDividers = [];
+const originalMoveTo = CanvasRenderingContext2D.prototype.moveTo;
+CanvasRenderingContext2D.prototype.moveTo = function(x,y) {
+  if (this.strokeStyle==='#91acd7' || this.strokeStyle==='#5e79aa') window.testSlotDividers.push({x,y});
+  return originalMoveTo.apply(this,arguments);
+};
+window.testFrameFills = [];
+const originalFillPath = CanvasRenderingContext2D.prototype.fill;
+CanvasRenderingContext2D.prototype.fill = function() {
+  window.testFrameFills.push(this.fillStyle);
+  return originalFillPath.apply(this,arguments);
+};
+const originalFill = CanvasRenderingContext2D.prototype.fillRect;
+CanvasRenderingContext2D.prototype.fillRect = function(x,y,w,h) {
+  if (/rgba[(].*0[.](16|22)[)]/.test(this.fillStyle)) window.testTxops.push({x,y,w,h});
+  if (this.fillStyle==='#6f9be8' || this.fillStyle==='#4d78c8') window.testBackoffs.push({x,y,w,h});
+  return originalFill.apply(this,arguments);
+};
 window.addEventListener('error', event => window.testErrors.push(event.message));
 const originalText = CanvasRenderingContext2D.prototype.fillText;
 CanvasRenderingContext2D.prototype.fillText = function(text,x,y) {
-  if (/^(Ground Station |Zimmerwald|data |NAV |Sat|[0-9]+[/])/.test(text)) window.testLabels.push({text,y});
+  if (/^(Ground Station |Zimmerwald|data |NAV |TXOP |Sat|[0-9]+[/])/.test(text)) window.testLabels.push({text,x,y,font:this.font,color:this.fillStyle});
   return originalText.apply(this,arguments);
 };
 </script><script src="timeline.js"></script>`);
@@ -35,6 +62,22 @@ window.addEventListener('load', async function() {
   const dialog = document.getElementById('stationDialog');
   try {
     check(count()==='Stations: 4/78','Transmitting and NAV stations initially visible');
+    if (window.JEMULA_TIMELINE.txops) {
+      check(window.testTxops.length > 0 && window.testTxops.every(rect => rect.w > 0 && rect.h === 70), 'TXOP stays within its transmitting station lane');
+      check(window.testLabels.some(l=>l.text==='TXOP 2.000 ms'),'TXOP occupied duration label');
+      const txopText=window.testLabels.find(label=>label.text.startsWith('TXOP '));
+      const dataText=window.testLabels.find(label=>label.text.startsWith('data '));
+      check(dataText && txopText.font===dataText.font,'TXOP and frame label fonts match');
+      check(txopText.color===(document.documentElement.dataset.theme==='dark'?'#ffffff':dataText.color),'TXOP labels are white in dark mode');
+      const txopToggle=document.getElementById('txopBtn');
+      check(txopToggle.getAttribute('aria-pressed')==='true','TXOPs visible by default');
+      window.testTxops.length=0;freshLabels();txopToggle.click();
+      check(txopToggle.getAttribute('aria-pressed')==='false','TXOP toggle switches off');
+      check(window.testTxops.length===0 && !window.testLabels.some(l=>l.text.startsWith('TXOP ')),'Hide TXOP backgrounds and labels');
+      check(window.testLabels.some(l=>l.text.startsWith('data ')),'Frames remain visible');
+      txopToggle.click();
+      check(window.testTxops.length>0 && window.testLabels.some(l=>l.text.startsWith('TXOP ')),'Restore TXOPs');
+    }
     check(parseFloat(document.getElementById('zoomText').firstChild.textContent)===5,'Opening window is 5 ms');
     check(window.testLabels.some(l=>l.text==='Zimmerwald'),'NAV-only listener visible');
     check(window.testLabels.some(l=>l.text==='Ground Station Bern'),'Bern name');
@@ -49,11 +92,11 @@ window.addEventListener('load', async function() {
       return;
     }
     check(window.testLabels.some(l=>l.text==='10/15'),'Backoff slots and CW label');
-    check(window.testLabels.some(l=>l.text==='NAV 1.588 ms'),'Zimmerwald NAV duration');
+    check(window.testLabels.every(l=>!l.text.startsWith('NAV ')),'NAV triangles have no labels');
     const toggle=document.getElementById('labelsBtn');
     check(toggle.getAttribute('aria-pressed')==='true','Labels default on');
     freshLabels(); toggle.click();
-    check(window.testLabels.every(l=>!l.text.startsWith('NAV ') && !l.text.startsWith('data ') && l.text!=='10/15'),'Hide event labels');
+    check(window.testLabels.every(l=>!l.text.startsWith('NAV ') && !l.text.startsWith('TXOP ') && !l.text.startsWith('data ') && l.text!=='10/15'),'Hide event labels');
     check(window.testLabels.some(l=>l.text==='Sat01'),'Station names remain');
     freshLabels(); toggle.click();
     check(window.testLabels.some(l=>l.text==='10/15'),'Restore labels');
@@ -74,7 +117,7 @@ window.addEventListener('load', async function() {
     check(window.testLabels.some(label=>label.text==='Sat64' && label.y>=44 && label.y<canvas.clientHeight), 'Last station can be scrolled into the viewport');
     scroll.scrollTop=0; await settle();
     const rect=canvas.getBoundingClientRect();
-    for(const type of ['pointerdown','pointerup']) canvas.dispatchEvent(new PointerEvent(type,{clientX:rect.left+30,clientY:rect.top+65,pointerId:1,bubbles:true}));
+    for(const type of ['pointerdown','pointerup']) canvas.dispatchEvent(new PointerEvent(type,{clientX:rect.left+30,clientY:rect.top+65+(window.JEMULA_TIMELINE.txops?16:0),pointerId:1,bubbles:true}));
     check(count()==='Stations: 77/78','Clicking station label hides its row');
     freshLabels(); window.jemulaApply(window.JEMULA_TIMELINE);
     check(count()==='Stations: 77/78','Hidden selection survives live snapshot');
@@ -87,7 +130,7 @@ window.addEventListener('load', async function() {
     freshLabels(); document.getElementById('stationsActive').click();
     check(count()==='Stations: 4/78','Active filter includes both NAV listeners');
     check(scroll.scrollHeight===scroll.clientHeight,'Filtering compacts rows and removes vertical overflow');
-    check(window.testLabels.some(label=>label.text==='Sat01' && label.y<200),'Sat01 reflows into active rows');
+    check(window.testLabels.some(label=>label.text==='Sat01' && label.y<44+4*(60+(window.JEMULA_TIMELINE.txops?16:0))),'Sat01 reflows into active rows');
     document.getElementById('stationsAll').click();
     check(count()==='Stations: 78/78','Show all restores every station');
     document.getElementById('stationsClose').click();
@@ -119,6 +162,40 @@ window.addEventListener('load', async function() {
     }
     typeZoom('2 h','Escape');
     check(zoomLabel.textContent===unchanged,'Escape cancels typed zoom');
+    // A long frame must keep its label at the visible left edge while panning.
+    const original=window.JEMULA_TIMELINE;
+    const fw=original.frameFields.length;
+    let firstData;
+    for(let i=0;i<original.frames.length;i+=fw) {
+      if(original.labels[original.frames[i+5]]==='data') {firstData=original.frames.slice(i,i+fw);break;}
+    }
+    check(firstData,'DATA frame available for pan check');
+    const station=firstData[2];firstData[2]=0;
+    const later=firstData.slice();later[0]+=20;later[8]+=1;
+    window.testBackoffs.length=0;
+    window.jemulaApply({...original,stations:[original.stations[station]],stationNames:[original.stationNames[station]],
+      frames:[...firstData,...later],backoffs:[firstData[0]+firstData[1]+0.1,0.018,0,1,7,0.063,firstData[4]],navs:[],txops:[]});
+    scroll.scrollTop=0;typeZoom('5ms');
+    const pan=document.getElementById('scrollbar');pan.value=Math.ceil((firstData[0]+firstData[1]*0.2)/(later[0]+later[1])*100000);pan.dispatchEvent(new Event('input'));
+    freshLabels();window.dispatchEvent(new Event('resize'));await settle();
+    const frameText='data '+firstData[8];
+    const beforePan=window.testLabels.find(label=>label.text===frameText);
+    check(beforePan,'Frame label visible before pan');
+    freshLabels();document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+    const afterPan=window.testLabels.find(label=>label.text===frameText);
+    check(afterPan && afterPan.x===beforePan.x,'Frame label sticks to visible left edge while frame scrolls');
+    check(window.testBackoffs.some(rect=>rect.w>0 && rect.w<10),'Short nonzero countdown remains visible below ten pixels');
+    check(window.testSlotDividers.length>0,'Contention window has visible slot dividers');
+    const frameMode=document.getElementById('framesBtn');
+    check(frameMode.textContent==='Frames: channel','Channel coloring is the default');
+    freshLabels();window.testFrameFills.length=0;frameMode.click();
+    const phyFill=window.testFrameFills[0];
+    check(frameMode.textContent==='Frames: PHY mode' && window.testLabels.some(l=>l.text===frameText),'PHY-mode coloring retains frame labels');
+    frameMode.click();check(frameMode.textContent==='Frames: outline','Outline mode retained');
+    freshLabels();frameMode.click();
+    check(frameMode.textContent==='Frames: hidden' && !window.testLabels.some(l=>l.text.startsWith('data ')),'Hidden mode retained');
+    window.testFrameFills.length=0;frameMode.click();check(frameMode.textContent==='Frames: channel','Cycle restores channel coloring');
+    check(phyFill && window.testFrameFills[0] && phyFill!==window.testFrameFills[0],'PHY and channel modes use different frame fills');
     check(window.testErrors.length===0,'No viewer JavaScript errors: '+window.testErrors.join('; '));
     document.body.dataset.testResult='PASS';
   } catch(error) {document.body.dataset.testResult='FAIL: '+error.message;}

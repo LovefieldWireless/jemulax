@@ -8,26 +8,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-/**
- * Scenarios may not ask for two 802.11 features this simulator does not have.
- *
- * <p>Both were configured by every scenario in the tree and implemented by
- * nothing: {@code dot11FragmentationThreshold="512"} against 1500-byte data
- * frames, and {@code dot11EDCATXOPLimit="3008"}. Parsed, stored, exposed by
- * getters, and never read. Every visible sign said they worked.
- *
- * <p>The fix has two halves and neither works alone. The scenarios now declare
- * what the model actually does - no fragmentation, no transmission opportunity
- * - and asking for anything else stops the run. Changing only the values would
- * leave the next author free to set 512 again and get silence; adding only the
- * guard would reject all twenty shipped scenarios.
- *
- * <p>This is the same trade already made for a missing algorithm class, an
- * unknown traffic type and an inconsistent PHY-mode table: a scenario that
- * cannot be simulated as written should fail rather than produce plausible
- * numbers for a different configuration.
- */
-@DisplayName("Guards on unimplemented 802.11 features")
+/** Reject fragmentation settings that the engine cannot simulate. */
+@DisplayName("Guards on unimplemented fragmentation")
 class JE802UnsupportedFeatureGuardTest {
 
   @Nested
@@ -86,29 +68,4 @@ class JE802UnsupportedFeatureGuardTest {
     }
   }
 
-  @Nested
-  @DisplayName("Transmission opportunity")
-  class Txop {
-
-    @Test
-    void zero_is_accepted_because_that_is_what_the_model_does() {
-      assertNull(JE802_11BackoffEntity.txopProblem(0));
-    }
-
-    @Test
-    void the_value_every_scenario_used_to_ship_is_rejected() {
-      String problem = JE802_11BackoffEntity.txopProblem(3008);
-
-      assertNotNull(problem);
-      assertTrue(problem.contains("3008"), problem);
-      assertTrue(problem.contains("Set it to 0"), problem);
-    }
-
-    @Test
-    void any_non_zero_limit_is_rejected_not_just_the_shipped_one() {
-      // The guard is about the feature, not about one number.
-      assertNotNull(JE802_11BackoffEntity.txopProblem(1));
-      assertNotNull(JE802_11BackoffEntity.txopProblem(32767));
-    }
-  }
 }

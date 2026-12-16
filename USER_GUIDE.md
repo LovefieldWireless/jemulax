@@ -16,6 +16,7 @@ validation procedures and technical notes from the former project README.
 - [Adding a scenario](#adding-a-scenario)
 - [Comparing two scenarios](#comparing-two-scenarios-read-this-before-reporting-a-difference)
 - [Control frames and basic rates](#control-frames-and-basic-rates)
+- [Transmission opportunities (TXOP)](#transmission-opportunities-txop)
 - [What the model does not include](#what-the-model-does-not-include)
 - [What is experimental](#what-is-experimental)
 - [Layout](#layout)
@@ -490,6 +491,101 @@ every scenario already declares which of its rates are basic. Note that
 enabling it invalidates that scenario's existing baseline, so re-run
 `run_harness.py baseline` afterwards.
 
+## Transmission opportunities (TXOP)
+
+A contention win can carry multiple queued unicast exchanges from one access
+category. After a successful ACK the next exchange starts after SIFS, without
+another AIFS or random backoff, provided its complete duration fits in the
+remaining TXOP. The budget starts with the first RTS (or DATA without RTS).
+It includes RTS/CTS when required, DATA/ACK, every SIFS, and all propagation
+legs when time of flight is enabled.
+
+Set `dot11EDCATXOPLimit` on the access category's `MIB802.11e`, in **microseconds**:
+
+```xml
+<JE802BackoffEntity AC="2" queuesize="100">
+  <MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmin="15"
+    dot11EDCACWmax="1023" dot11EDCAPF="2.0"
+    dot11EDCAMSDULifetime="1000" dot11EDCATXOPLimit="3008" />
+</JE802BackoffEntity>
+```
+
+There is no enable flag. An omitted value uses the following defaults; shipped
+scenarios declare these values explicitly. Jemula uses lower AC numbers for
+higher priority (these numbers are not IEEE user-priority/TID encodings):
+
+| Jemula access category | Default limit | Typical traffic |
+|---|---|---|
+| 1 | 1504 us (1.504 ms) | Voice |
+| 2 | 3008 us (3.008 ms) | Video |
+| 3 | 0 | Best effort |
+| 4 | 0 | Background |
+
+An explicit `dot11EDCATXOPLimit="0"` retains a single exchange per contention
+win. Positive integers override the default in simulator microseconds, rather
+than the encoded 32 us units of an over-the-air WMM parameter. Negative values
+are rejected. These defaults change previous scenarios that explicitly used
+zero: use zero on every AC to reproduce simulations without bursting.
+
+This implementation sends individual DATA/ACK exchanges, without aggregation
+or Block ACK. Bursts continue only to the same destination, use queued packets
+that have not expired, and retain RTS/CTS per exchange when the threshold
+requires it. An empty queue, destination change, failure, or insufficient
+remaining budget ends the burst; subsequent attempts contend normally. The
+initial unfragmented exchange may exceed a nonzero limit, but no additional
+exchange may exceed it. This also prevents long time-of-flight links from
+being blocked by a default shorter than their round trip.
+
+NAV protects the current exchange and one queued following exchange when it
+fits; DATA and ACK refresh that reservation as the burst progresses. It does
+not reserve an unused full TXOP. If an admitted exchange fails or its queued
+packet expires, the announced reservation may last until that exchange's
+reserved end; CF-End cancellation and PIFS recovery are not modeled.
+The timeline shows SIFS-spaced exchanges and extended NAV. A translucent violet
+rectangle marks each successful TXOP within its transmitting station row. Its
+width ends at the last successful ACK, and its duration label sits at the top
+of that row. Initial RTS/CTS or DATA/ACK failures leave the colliding frames
+visible without a TXOP rectangle or label. A later failure does not extend
+the rectangle through the failed attempt or response timeout.
+
+The **TXOPs** button hides or shows both the shading and duration labels; it
+is enabled by default. Hiding a transmitting station also hides its TXOPs.
+TXOP labels use the frame labels' bold 10px font and are white in dark mode.
+Explicit-zero categories have no TXOP shading. Regenerate results to record
+TXOP spans; older timeline data remains readable without the shading.
+
+The **Frames** button cycles through channel coloring (default), PHY-mode
+coloring, outline, and hidden. PHY colors are stable by rate across stations
+and channels; frame text contrast follows the selected fill. DATA labels show
+the sequence number, destination and access category (e.g. `DA:2 AC:1`), plus
+the PHY mode. Labels remain at the visible left edge while their frames are
+on screen, provided enough visible width remains for the text.
+
+NAV indicators are thin triangles without text labels. The paint order is
+TXOP backgrounds, grid, NAV, backoff bars, frames, then labels. The blue
+backoff window has outlined slots, with the selected countdown filled above
+it. Every positive countdown remains at least one pixel wide. Below one
+pixel per slot, only the window's outer outline is drawn; zoom in to resolve
+the individual slots. The backoff label remains the slot count/window, such
+as `2/7`.
+
+Try [JemulaX_TXOP_AC1_AC2_Saturation.xml](my-simulations/scenarios/examples/JemulaX_TXOP_AC1_AC2_Saturation.xml)
+for a 200 ms saturated UDP experiment. Station 1 uses AC 1 with a 3008 us
+TXOP; stations 4 and 5 use AC 2 with 1504 us. All send to station 2, while
+station 3 remains silent and shows NAV on both categories. Application sizes
+are uniformly distributed over integer bytes 100..1499, with a tuned 500-byte
+MAC-body RTS threshold and 12 Mbps PHY. There is no packet-count limit.
+`min_packet_size_byte` optionally sets the uniform lower bound for `data` and
+`saturation`; omitting it preserves the original zero lower bound. Saturation
+with nonzero TXOP prefetches one successor while the current packet is served,
+so a burst need not end while waiting for a queue-empty refill. Each TXOP has
+its occupied duration labeled along the top; the Labels control hides it.
+
+After building with `./gradlew test :engine:installDist`, run
+`python -m unittest discover -s tools/tests -p test_txop.py` for frame-level
+checks of bursting, explicit zero, category defaults, empty queues, failures,
+and propagation budgets.
+
 ## What the model does not include
 
 Several MIB attributes are `#REQUIRED` by the scenario DTD and read by no
@@ -504,13 +600,11 @@ the replacement — rather than being silently ignored:
 | attribute | scenarios declare | meaning | what is missing |
 |---|---|---|---|
 | `dot11FragmentationThreshold` | `2346` | 802.11's "do not fragment" | no fragmentation — frames go out whole |
-| `dot11EDCATXOPLimit` | `0` | no transmission opportunity | no bursting — one exchange per contention win |
 
-Those values used to be `512` and `3008`, which claimed three-fragment bursts
-and a 3 ms hold on the medium. Neither happened. Changing the values alone
-would have left the next author free to write `512` again and get silence;
-guarding alone would have rejected every shipped scenario. Both together make
-the scenario file a description of what the simulator does.
+The fragmentation threshold used to be `512`, claiming fragmentation that
+never happened. The guard rejects such configurations instead of silently
+simulating whole frames. TXOP, formerly guarded in the same way, is now
+implemented as described above.
 
 **These are still inert**, though none of them distorts a result any more:
 
@@ -964,8 +1058,9 @@ or random error decisions. It also works with `showGui="false"`.
 Choose a receiver and listening channel. Drag the surface to rotate it and scroll
 to zoom. Height and the dark-blue/cyan/green/yellow/red scale show power spectral density
 in dBm/Hz. The lower plot shows total received channel power in dBm, its noise
-floor, and contributions from individual senders. The time slider and Play button
-show which packets contribute at each instant, including signals that fail decoding.
+floor, and contributions from individual senders. Click the 3D surface to inspect which packets contribute at that instant,
+including signals that fail decoding. There is no Play button or time slider. Run `node tools/tests/spectrum-navigation.cjs`
+after generating the three-channel result to check rendering and inspection.
 A departure removes its power; simultaneous arrivals and departures share one step.
 
 The display uses an **illustrative OFDM-like envelope**: a flat center covering
@@ -1012,7 +1107,7 @@ No station is retuned and the simulation's radio model is unchanged.
 
 Folding the top header also hides spectrum station/channel selectors and the
 Previous/Next controls. The 3D plot expands to fill the viewport above its
-playback controls and power readouts; the 2D channel graphs remain below,
+power readouts; the 2D channel graphs remain below,
 available by scrolling. Expanding the triangle restores the normal plot height
 and the selectors.
 
