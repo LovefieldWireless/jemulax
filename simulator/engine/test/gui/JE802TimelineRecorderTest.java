@@ -21,6 +21,41 @@ class JE802TimelineRecorderTest {
 	@TempDir
 	Path dir;
 
+    @Test
+    void kmz_is_exported_independently_of_animation() throws IOException {
+        JE802TimelineRecorder recorder = new JE802TimelineRecorder("map.xml");
+        assertFalse(payload(recorder).contains("mapFile"));
+        recorder.setKmzFile("map.kmz");
+        String output = payload(recorder);
+        assertFalse(output.contains("mapFile"));
+        assertTrue(output.contains("\"kmzFile\":\"map.kmz\""));
+        assertFalse(output.contains("animationFile"));
+        assertFalse(Files.exists(dir.resolve("scenario-map.html")));
+    }
+
+    @Test
+    void spectrum_is_optional_and_preserves_tiny_radio_powers() throws IOException {
+        JE802TimelineRecorder recorder = new JE802TimelineRecorder("spectrum.xml");
+        assertFalse(payload(recorder).contains("spectrumEnabled"));
+        recorder.setSpectrumEnabled(30);
+        recorder.addSpectrumSignal(ms(1), ms(.2), 1, 6, 2, "data", 1, 1e-9, 3e-12, 2437, 22);
+        String output = payload(recorder);
+        assertTrue(output.contains("1.0E-9,3.0E-12"));
+        assertTrue(output.contains("\"spectrumCutMs\":null"));
+        assertTrue(Files.exists(dir.resolve("spectrum.html")));
+        assertTrue(Files.size(dir.resolve("plotly-3.1.0.min.js")) > 1_000_000);
+    }
+
+    @Test
+    void spectrum_limit_marks_incomplete_time_without_spending_packet_budget() throws IOException {
+        JE802TimelineRecorder recorder = new JE802TimelineRecorder("spectrum.xml", 1);
+        recorder.setSpectrumEnabled(200_000);
+        for (int i = 0; i <= JE802TimelineRecorder.MAX_SPECTRUM_SIGNALS; i++)
+            recorder.addSpectrumSignal(ms(i), ms(1), 1, 6, 2, "data", i, 1e-9, 3e-12, 2437, 22);
+        assertEquals(0, recorder.size());
+        assertEquals("100000", field(payload(recorder), "spectrumCutMs"));
+    }
+
 	private static JETime ms(double ms) {
 		return new JETime(ms);
 	}

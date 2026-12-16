@@ -25,10 +25,12 @@
 <!ATTLIST JE802Animation minTxdBm NMTOKEN #REQUIRED>
 <!ATTLIST JE802Animation PixelSize_m NMTOKEN #REQUIRED>
 <!ATTLIST JE802Animation generateGoogleEarth NMTOKEN #REQUIRED>
-<!ATTLIST JE802Animation lovefieldRocket (true|false) "false">
 <!-- Google Earth Web: one static snapshot, rendered with native KML geometry. -->
 <!ATTLIST JE802Animation title CDATA #IMPLIED>
 <!ATTLIST JE802Animation snapshotTime_ms NMTOKEN #IMPLIED>
+<!ATTLIST JE802Animation showBuildings (true|false) "false">
+<!ATTLIST JE802Animation heatmapMaxGrid NMTOKEN #IMPLIED>
+<!ATTLIST JE802Animation heatmapSources (all|fixed) "all">
 <!ATTLIST JE802Animation showHeatmaps (true|false) "true">
 <!ATTLIST JE802Animation exportTrajectory (true|false) "false">
 <!ATTLIST JE802Animation trajectoryInterval_ms NMTOKEN #IMPLIED>
@@ -45,7 +47,7 @@
 <!ATTLIST JE802RoutingParameters helloInterval_ms NMTOKEN #REQUIRED>
 <!ATTLIST JE802RoutingParameters channelSwitchingDelay_ms NMTOKEN #REQUIRED>
 <!ELEMENT JE802Station (JE802Mobility|JE802TCP|JE802SME|JE80211PHY|JE80211MAC|JE802TrafficGen)*>
-<!ATTLIST JE802Station earthModel (auto|accessPoint|mobile|satellite|groundStation) "auto">
+<!ATTLIST JE802Station earthModel (auto|accessPoint|mobile|satellite|groundStation|cellTower) "auto">
 <!ATTLIST JE802Station earthName CDATA #IMPLIED>
 <!ATTLIST JE802Station earthScale_m NMTOKEN #IMPLIED>
 <!ATTLIST JE802Station earthHeading_deg NMTOKEN #IMPLIED>
@@ -115,3 +117,12 @@
 <!ATTLIST JEWirelessChannels timeOfFlight (true|false) #IMPLIED>
 
 <!ATTLIST JE802Control startDateTime CDATA #IMPLIED>
+
+<!-- Power reception is independently opt-in to preserve legacy numerical output. -->
+<!ATTLIST JEWirelessChannels receptionModel (legacy|power) "legacy">
+<!ATTLIST JE80211PHY rxDetectionThreshold_dBm CDATA #IMPLIED>
+<!ATTLIST JE80211PHY rxSyncThreshold_dB CDATA #IMPLIED>
+<!ATTLIST JE80211PHY captureMargin_dB CDATA #IMPLIED>
+<!ATTLIST JE80211PHY captureWindow_ms CDATA #IMPLIED>
+
+<!ATTLIST JEWirelessChannels recordSpectrum (true|false) "false">

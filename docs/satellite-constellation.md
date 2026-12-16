@@ -145,8 +145,7 @@ their model scale; apparent size still varies naturally with perspective. Their
 physical and Google Earth dish diameters remain 20 m.
 
 Cesium exaggerates satellite size separately from the physical 1 km overall span
-with a fixed 96 km display span that shrinks naturally when zooming out. The [Lovefield rocket](lovefield-rocket.md)
-stays 20 m tall without screen-size enlargement.
+with a fixed 96 km display span that shrinks naturally when zooming out.
 
 Earth imagery uses one global 4096 × 2048 image downloaded for the viewer session,
 without camera-following detail patches. The bundled NASA map is the fallback

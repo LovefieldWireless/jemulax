@@ -116,6 +116,15 @@ public abstract class JE802Phy extends JEEventHandler {
 
   protected double theBusyThreshold_dBm;
 
+  /** Absolute signal-power gate for acquisition, distinct from energy-based CCA. */
+  protected double detectionThresholdDbm;
+
+  public double getRxDetectionThresholdDbm() { return detectionThresholdDbm; }
+
+  /** Header timing for receiver-local power histories. */
+  public abstract JETime getPLCPPreambleAndHeaderDuration();
+
+
   public JE802Phy(JEEventScheduler aScheduler, JE802StatEval statEval, Random aGenerator, JEWirelessMedium aChannel,
       JE802TimelineSink aGui, Node aTopLevelNode) throws XPathExpressionException {
 

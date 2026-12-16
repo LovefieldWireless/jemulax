@@ -691,19 +691,40 @@ public final class JE802WebConsole {
 			if (!current.equals(root) && current.startsWith(root) && Files.isDirectory(current)
                     && current.toRealPath().startsWith(root)) parent = current.getParent();
 		}
-		StringBuilder json = new StringBuilder("[");
-		try (Stream<Path> paths = Files.list(parent)) {
-			for (Path folder : paths.filter(Files::isDirectory).sorted().collect(Collectors.toList())) {
-				if (!folder.toRealPath().startsWith(root) || !Files.isRegularFile(folder.resolve("timeline.html"))) continue;
-				if (json.length() > 1) json.append(',');
-				String relative = root.relativize(folder).toString().replace('\\', '/');
-				json.append("{\"name\":").append(jsonString(folder.getFileName().toString()))
-					.append(",\"path\":").append(jsonString("results/" + relative))
-					.append(",\"url\":").append(jsonString("/saved/" + relative + "/timeline.html")).append('}');
-			}
-		}
+		record Saved(Path folder, long timestamp) { }
+        var saved = new java.util.ArrayList<Saved>();
+        try (Stream<Path> paths = Files.list(parent)) {
+            for (Path folder : paths.filter(Files::isDirectory).collect(Collectors.toList())) {
+                if (!folder.toRealPath().startsWith(root) || !Files.isRegularFile(folder.resolve("timeline.html"))) continue;
+                saved.add(new Saved(folder, savedResultTime(folder)));
+            }
+        }
+        saved.sort(java.util.Comparator.comparingLong(Saved::timestamp).reversed().thenComparing(item -> item.folder().toString()));
+        StringBuilder json = new StringBuilder("[");
+        for (Saved item : saved) {
+            Path folder = item.folder();
+            if (json.length() > 1) json.append(',');
+            String relative = root.relativize(folder).toString().replace('\\', '/');
+            json.append("{\"name\":").append(jsonString(folder.getFileName().toString()))
+                .append(",\"path\":").append(jsonString("results/" + relative))
+                .append(",\"timestamp\":").append(item.timestamp())
+                .append(",\"url\":").append(jsonString("/saved/" + relative + "/timeline.html")).append('}');
+        }
 		sendJson(exchange, 200, json.append(']').toString());
 	}
+
+    /** Run wall-clock time, independent of simulation calendar dates and viewer refreshes. */
+    static long savedResultTime(Path folder) throws IOException {
+        Path data = folder.resolve("timeline.js");
+        if (Files.isRegularFile(data)) {
+            try (var input = Files.newInputStream(data)) {
+                String header = new String(input.readNBytes(4096), StandardCharsets.UTF_8);
+                var match = java.util.regex.Pattern.compile("\\\"runStartedAt\\\"\\s*:\\s*([0-9]+)").matcher(header);
+                if (match.find()) try { return Long.parseLong(match.group(1)); } catch (NumberFormatException ignored) { }
+            }
+        }
+        return Files.getLastModifiedTime(Files.isRegularFile(data) ? data : folder.resolve("timeline.html")).toMillis();
+    }
 
 	/** Serve persisted results with canonical containment checks. */
 	private void handleSavedFile(HttpExchange exchange) throws IOException {

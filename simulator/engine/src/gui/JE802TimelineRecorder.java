@@ -51,13 +51,16 @@ import plot.JEPlots;
  * fine either way. Double-clicking the HTML works, and so does serving the
  * folder over HTTP.
  */
-public final class JE802TimelineRecorder implements JE802TimelineSink {
+public final class JE802TimelineRecorder implements JE802TimelineSink, JE802SpectrumSink {
 
 	/** Times are milliseconds; three decimals is well under one microsecond. */
 	private static final int TIME_DECIMALS = 3;
 
 	private final String scenarioName;
+    private final long runStartedAt = System.currentTimeMillis();
 	private String animationFile;
+    private String kmzFile;
+    public synchronized void setKmzFile(String kmz) { kmzFile = kmz; }
 
 	/** Link the completed run to its sibling Cesium player. */
 	public synchronized void setAnimationFile(String file) {
@@ -100,6 +103,69 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 	private final Column backoffs = new Column(7);
 	private final Column navs = new Column(5);
 	private final Column texts = new Column(4);
+    private final Column spectrum = new Column(11);
+    static final int MAX_SPECTRUM_SIGNALS = 100_000;
+    private boolean spectrumEnabled;
+    private double spectrumEndMs;
+    private double spectrumCutMs = -1;
+
+    /** Spectrum collection is separate from packet drawing and its event budget. */
+    public synchronized void setSpectrumEnabled(double endMs) {
+        spectrumEnabled = true;
+        spectrumEndMs = endMs;
+    }
+
+    @Override
+    public synchronized void addSpectrumSignal(JETime start, JETime duration, int receiver, int channel,
+            int source, String type, long sequence, double powerMw, double noiseMw,
+            double centerMhz, double bandwidthMhz) {
+        if (!spectrumEnabled) return;
+        if (spectrum.rows.size() >= MAX_SPECTRUM_SIGNALS) {
+            if (spectrumCutMs < 0) spectrumCutMs = start.getTimeMs();
+            return;
+        }
+        if (!Double.isFinite(powerMw) || powerMw < 0 || !Double.isFinite(noiseMw) || noiseMw <= 0
+                || !Double.isFinite(centerMhz) || !Double.isFinite(bandwidthMhz) || bandwidthMhz <= 0) {
+            throw new IllegalArgumentException("Spectrum samples require finite power and positive noise/bandwidth");
+        }
+        this.row(receiver);
+        spectrum.add(start.getTimeMs(), duration.getTimeMs(), receiver, channel, source, labelId(type),
+                sequence, powerMw, noiseMw, centerMhz, bandwidthMhz);
+    }
+
+    private void writeSpectrum(Writer out) throws IOException {
+        if (!spectrumEnabled) return;
+        out.write(",\n\"spectrumEnabled\":true,\n\"spectrumEndMs\":" + spectrumEndMs);
+        out.write(",\n\"spectrumCutMs\":" + (spectrumCutMs < 0 ? "null" : spectrumCutMs));
+        out.write(",\n\"spectrumFields\":[\"t\",\"dur\",\"receiver\",\"channel\",\"source\",\"type\",\"seq\","
+                + "\"power_mW\",\"noise_mW\",\"center_MHz\",\"bandwidth_MHz\"]");
+        out.write(",\n\"spectrum\":[");
+        boolean first = true;
+        for (double[] sample : spectrum.rows) {
+            for (double value : sample) {
+                if (!first) out.write(',');
+                // Tiny RF powers must not be rounded by the packet-coordinate formatter.
+                out.write(Double.toString(value));
+                first = false;
+            }
+        }
+        out.write(']');
+    }
+
+    private void copySpectrumResources(File directory) throws IOException {
+        String[][] resources = {{"/viewer/spectrum.html", "spectrum.html"},
+                {"/viewer/spectrum-view.js", "spectrum-view.js"},
+                {"/lib/plotly-3.1.0.min.js", "plotly-3.1.0.min.js"},
+                {"/lib/plotly-LICENSE.txt", "plotly-LICENSE.txt"}};
+        for (String[] resource : resources) {
+            Path target = directory.toPath().resolve(resource[1]);
+            if (resource[1].startsWith("plotly-") && Files.exists(target)) continue;
+            try (var input = JE802TimelineRecorder.class.getResourceAsStream(resource[0])) {
+                if (input == null) throw new IOException("Missing spectrum resource " + resource[0]);
+                Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+    }
 
 	/** One drawable kind's parallel arrays. */
 	private static final class Column {
@@ -333,6 +399,8 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 		}
 		File viewer = new File(directory, "timeline.html");
 		copyViewerTemplate(viewer);
+        if (spectrumEnabled) copySpectrumResources(directory);
+
 		return viewer;
 	}
 
@@ -340,6 +408,10 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 		out.write("window.JEMULA_TIMELINE = {\n");
 		out.write("\"scenario\":");
 		writeJsonString(out, this.scenarioName);
+        out.write(",\n\"runStartedAt\":" + runStartedAt);
+        if (kmzFile != null) {
+            out.write(",\n\"kmzFile\":"); writeJsonString(out, kmzFile);
+        }
 		if (animationFile != null) {
 			out.write(",\n\"animationFile\":");
 			writeJsonString(out, animationFile);
@@ -399,6 +471,7 @@ public final class JE802TimelineRecorder implements JE802TimelineSink {
 		}
 		out.write(",\n\"skipped\":" + this.skipped + ",\n\"lastMs\":");
 		writeNumber(out, this.latestMs);
+		writeSpectrum(out);
 		writePlots(out);
 		out.write("\n};\n");
 	}

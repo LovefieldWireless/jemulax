@@ -25,3 +25,6 @@ gradlew   text eol=lf
 *.zip     binary
 *.pdf     binary
 *.ttf     binary
+
+# Keep upstream generated bundles intact, including whitespace in shader strings.
+simulator/engine/webui/lib/*.min.js -whitespace linguist-vendored=true

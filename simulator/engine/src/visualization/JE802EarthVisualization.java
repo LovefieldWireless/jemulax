@@ -77,6 +77,8 @@ public class JE802EarthVisualization extends JEmula {
     }
 
     private String animationFile;
+    private String kmzFile;
+    public String kmzFile() { return kmzFile; }
 
     /** Relative player path, available only after a successful trajectory export. */
     public String animationFile() { return animationFile; }
@@ -102,6 +104,7 @@ public class JE802EarthVisualization extends JEmula {
                 zip.write(kml);
                 zip.closeEntry();
             }
+            kmzFile = filename + ".kmz";
             if ("true".equals(animation.getAttribute("exportTrajectory"))) {
                 JE802TrajectoryExport.write(animation, stations, document, results, filename);
                 animationFile = "animation/" + filename + "-cesium.html";

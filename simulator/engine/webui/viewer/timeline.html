@@ -149,7 +149,7 @@ dialog span { color: var(--muted); }
 #scenarioTitle[href] { text-decoration: none; }
 #scenarioTitle[href]:hover { color: var(--accent); }
 #runHeader { display: flex; background: var(--toolbar); align-items: stretch; }
-#animation { border: 0; width: 100%; flex: 1; min-height: 0; }
+#animation, #spectrum { border: 0; width: 100%; flex: 1; min-height: 0; }
 #toolbar[hidden] { display: none; }
 #tabs { flex-shrink: 1; min-width: 0; }
 #runBrand img { order: 1; }
@@ -244,6 +244,12 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 .viewMenuPanel button:hover, .viewMenuPanel button:focus-visible { background: var(--control-active); }
 .viewMenuPanel .currentView { box-shadow: inset 2px 0 var(--brand-gold); }
 #themeBtn { display: none; }
+
+#zoomText { cursor: text; border-radius: 4px; }
+#zoomText:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#zoomInput { width: 145px; max-width: 40vw; padding: 6px; border: 1px solid var(--muted);
+  border-radius: 4px; color: var(--ink); background: var(--control-bg); font: inherit; text-align: center; }
+.viewMenuPanel button:disabled { opacity:.4; cursor:default; background:transparent; }
 </style>
 </head>
 <body>
@@ -258,11 +264,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     <button id="pngBtn" class="plotOnly" title="Save this plot as a PNG image, as it looks now">Save PNG</button>
     <button id="labelsBtn" class="on packetsOnly" aria-pressed="true">Labels</button>
     <button id="framesBtn" class="on packetsOnly">Frames: filled</button>
+    <button id="timelineHelp" class="packetsOnly">Help</button>
     <button id="themeBtn">Theme: Light</button>
 
   </div>
   </div></div>
   <button id="topToggle" aria-expanded="true" aria-pressed="true" aria-label="Toggle top controls. Double-click to unpin" title="Double-click to unpin">▲</button>
+  <iframe id="spectrum" title="Receiver spectrum" hidden></iframe>
   <iframe id="animation" title="Cesium animation" hidden></iframe>
   <div id="plot">
     <canvas id="canvas"></canvas>
@@ -272,7 +280,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     <div id="empty"></div>
     <div id="zoom">
       <button id="zoomOut" class="icon" aria-label="Zoom out">&minus;</button>
-      <div id="zoomText" title="How much simulated time the view shows">&ndash;<small>0 &ndash; 0 ms</small></div>
+      <div id="zoomText" role="button" tabindex="0" title="Click to enter a time window, for example 100 us, 5 ms, 2 s, 1 min or 0.5 h">&ndash;<small>0 &ndash; 0 ms</small></div>
+      <input id="zoomInput" type="text" hidden aria-label="Visible time window" autocomplete="off" spellcheck="false">
       <button id="zoomIn" class="icon" aria-label="Zoom in">+</button>
     </div>
   </div>
@@ -283,7 +292,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 <dialog id="help">
   <h2>Navigating the timeline</h2>
   <div class="body">
-    <p><b>Pan</b><br><span>Scroll the wheel or use the right-hand scrollbar to move vertically. Drag to pan in both directions. Shift+wheel or Left/Right pans time; Up/Down scrolls stations. Ctrl+wheel zooms time.</span></p>
+    <p><b>Pan</b><br><span>Scroll the wheel or use the right-hand scrollbar to move vertically. Drag to pan in both directions. Shift+wheel or Left/Right pans time; Up/Down scrolls stations. Ctrl+wheel zooms time. Click the zoom value to enter us, ms, s, min or h. Enter applies, Escape cancels, and invalid values are ignored.</span></p>
     <p><b>Backoff</b><br><span>10/15 means 10 backoff slots remaining out of a contention window of 15 slots.</span></p>
     <p><b>Stations</b><br><span>Active stations transmit frames or set a NAV timer. They appear by default. Station names slide away after 3 seconds. Click the triangle to show them, double-click to pin or unpin, or press P. Click a station label on the left to hide its row. Use Stations to restore rows, show all, or show only active stations.</span></p>
     <p><b>Zoom</b><br><span>The + and &minus; buttons, the I and O keys, Ctrl+wheel, or pinch on a touch screen.</span></p>
@@ -308,11 +317,19 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   var topInner = document.getElementById("topControlsInner");
   var topToggle = document.getElementById("topToggle");
   var topOpen = true, topPinned = true, topTimer;
+  var spectrumTopOpen = true;
+  window.jemulaTopOpen = function () { return topOpen; };
+  window.jemulaSetTopState = function (open) {
+    spectrumTopOpen = open;
+    var frame = document.getElementById('spectrum');
+    if (frame && frame.contentWindow.jemulaSpectrumTop) frame.contentWindow.jemulaSpectrumTop(open);
+  };
   function layoutTop() {
     topControls.style.height = (topOpen ? topInner.scrollHeight : 0) + "px";
   }
   function setTop(open) {
     topOpen = open;
+    window.jemulaSetTopState(open);
     topControls.classList.toggle("collapsed", !open);
     topToggle.textContent = open ? "▲" : "▼";
     topToggle.setAttribute("aria-expanded", String(open));
@@ -561,8 +578,21 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   }
 
   var animationUrl = "", animationView = document.getElementById("animation");
+  var kmzUrl = "";
+  var spectrumUrl = "", spectrumView = document.getElementById("spectrum"), spectrumData;
+  spectrumView.onload = function () {
+    if (spectrumView.contentWindow.jemulaSpectrumApply) spectrumView.contentWindow.jemulaSpectrumApply(spectrumData);
+    var open = spectrumTopOpen;
+    if (window.parent !== window && window.parent.jemulaTopOpen) open = window.parent.jemulaTopOpen();
+    window.jemulaSetTopState(open);
+  };
   function applyData(d, resultsBase) {
     if (!d) return;
+    kmzUrl = d.kmzFile ? new URL(d.kmzFile.split("/").map(encodeURIComponent).join("/"), resultsBase || location.href).href : "";
+    spectrumData = d;
+    var nextSpectrum = d.spectrumEnabled ? new URL("spectrum.html", resultsBase || location.href).href : "";
+    if (nextSpectrum !== spectrumUrl) { spectrumView.removeAttribute("src"); spectrumUrl = nextSpectrum; }
+    else if (spectrumView.contentWindow.jemulaSpectrumApply) spectrumView.contentWindow.jemulaSpectrumApply(d);
     var nextUrl = d.animationFile ? new URL(d.animationFile.split("/").map(encodeURIComponent).join("/"), resultsBase || location.href).href : "";
     if (nextUrl !== animationUrl) {
       animationView.removeAttribute("src");
@@ -1091,7 +1121,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   function zoomAt(factor, anchorX) {
     stopFollowing();
     var anchorT = xToTime(anchorX);
-    view.pxPerMs = Math.min(100000, Math.max(1e-8, view.pxPerMs * factor));
+    view.pxPerMs = Math.min(1e9, Math.max(1e-8, view.pxPerMs * factor));
     view.t0 = anchorT - (anchorX - GUTTER) / view.pxPerMs;
     refresh();
   }
@@ -1112,10 +1142,57 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
    */
   function formatZoom() {
     var ms = visibleMs();
+    if (ms >= 3600000) return (ms / 3600000).toFixed(ms >= 36000000 ? 0 : 1) + " h";
+    if (ms >= 60000) return (ms / 60000).toFixed(ms >= 600000 ? 0 : 1) + " min";
     if (ms >= 1000) return (ms / 1000).toFixed(ms >= 10000 ? 0 : 1) + " s";
     if (ms >= 1) return ms.toFixed(ms >= 100 ? 0 : 1) + " ms";
     return (ms * 1000).toFixed(ms >= 0.1 ? 0 : 1) + " µs";
   }
+
+  var zoomText = document.getElementById("zoomText");
+  var zoomInput = document.getElementById("zoomInput");
+  function beginZoomEdit() {
+    zoomInput.value = formatZoom();
+    zoomText.hidden = true;
+    zoomInput.hidden = false;
+    zoomInput.focus();
+    zoomInput.select();
+  }
+  function finishZoomEdit(apply) {
+    if (zoomInput.hidden) return;
+    var match = zoomInput.value.trim().match(/^([+]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:e[+-]?[0-9]+)?)\s*(us|µs|μs|ms|s|min|h)?$/i);
+    if (apply && match) {
+      var units = {us: 0.001, "µs": 0.001, "μs": 0.001, ms: 1, s: 1000, min: 60000, h: 3600000};
+      var duration = Number(match[1]) * units[(match[2] || "ms").toLowerCase()];
+      var pixels = plotWidth() / duration;
+      if (Number.isFinite(duration) && duration > 0 && Number.isFinite(pixels) && pixels >= 1e-8 && pixels <= 1e9) {
+        var center = view.t0 + visibleMs() / 2;
+        stopFollowing();
+        view.pxPerMs = pixels;
+        view.t0 = center - duration / 2;
+      }
+    }
+    zoomInput.hidden = true;
+    zoomText.hidden = false;
+    refresh();
+  }
+  zoomText.onclick = beginZoomEdit;
+  zoomText.onkeydown = function (event) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      beginZoomEdit();
+    }
+  };
+  zoomInput.onkeydown = function (event) {
+    event.stopPropagation();
+    if (event.key === "Enter" || event.key === "Escape") {
+      event.preventDefault();
+      finishZoomEdit(event.key === "Enter");
+      zoomText.focus();
+    }
+  };
+  zoomInput.onblur = function () { finishZoomEdit(true); };
 
   // ---- inspector ----------------------------------------------------------
   var inspect = document.getElementById("inspect");
@@ -1356,6 +1433,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     themeBtn.textContent = "Theme: " + (mode === "dark" ? "Dark" : "Light");
     themeBtn.classList.toggle("on", mode === "dark");
     draw();
+    if (spectrumView.contentWindow.jemulaSpectrumTheme) spectrumView.contentWindow.jemulaSpectrumTheme();
     if (shown >= 0) renderPlot();
     // Embedded, this toolbar is the only theme control on screen, so the page
     // around it follows rather than carrying a second toggle of its own.
@@ -1369,7 +1447,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   // the console the tabs are in its header; anywhere else - opened on its own,
   // or embedded in a notebook - this page shows them in a bar of its own.
   var plotsData = [];
-  var wanted = null;   // the plot tab picked, by plotKeys(); null for Packets
+  var wanted = new URLSearchParams(location.search).get("view");
+  if (["spectrum", "animation"].indexOf(wanted) < 0) wanted = null;
   var shown = -1;      // the plot on screen, by index; -1 for Packets
   // False when the run recorded no packet timeline (showGui="false"): then
   // there is no Packets tab, and the first plot - Throughput - opens instead.
@@ -1412,11 +1491,14 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     var i = wanted === null ? -1 : plotKeys().indexOf(wanted);
     if (i < 0 && !hasPackets && plotsData.length) i = 0;
     var playing = wanted === "animation" && !!animationUrl;
+    var spectrum = wanted === "spectrum" && !!spectrumUrl;
+    spectrumView.hidden = !spectrum;
     animationView.hidden = !playing;
-    document.getElementById("toolbar").hidden = playing;
-    if (playing) {
-      if (!animationView.hasAttribute("src")) animationView.src = animationUrl;
-      shown = -2;
+    document.getElementById("toolbar").hidden = playing || spectrum;
+    if (playing || spectrum) {
+      if (spectrum && !spectrumView.hasAttribute("src")) spectrumView.src = spectrumUrl;
+      if (playing && !animationView.hasAttribute("src")) animationView.src = animationUrl;
+      shown = spectrum ? -3 : -2;
       document.getElementById("plot").hidden = true;
       document.getElementById("scroll").hidden = true;
       plotsView.hidden = true;
@@ -1454,22 +1536,35 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   }
   function tabLabels() {
     var labels = plotsData.map(function (plot, i) { return plot.title || ("Plot " + (i + 1)); });
-    if (animationUrl) labels.splice(animationIndex(), 0, "Animation");
-    return hasPackets ? ["Packets"].concat(labels) : labels;
+    labels.splice(animationIndex(), 0, "Animation");
+    labels.splice(animationIndex(), 0, "Spectrum 3D");
+    return hasPackets ? ["Timeline"].concat(labels) : labels;
   }
   /** Picks a tab by its position in tabLabels(). */
   function selectTab(k) {
     var index = hasPackets ? k - 1 : k;
-    if (animationUrl && index === animationIndex()) {
-      wanted = "animation";
-      showView();
-    } else selectView(animationUrl && index > animationIndex() ? index - 1 : index);
+    var base = animationIndex(), animationPosition = base + 1;
+    if (index === base) { if (!spectrumUrl) return; wanted = "spectrum"; showView(); }
+    else if (index === animationPosition) { if (!animationUrl) return; wanted = "animation"; showView(); }
+    else {
+      var original = index;
+      if (index > base) original--;
+      if (index > animationPosition) original--;
+      selectView(original);
+    }
   }
   window.jemulaSelectTab = selectTab;
+  window.jemulaHasKmz = function () { return !!kmzUrl; };
+  window.jemulaDownloadKmz = function () {
+    if (!kmzUrl) return;
+    var link = document.createElement('a'); link.href = kmzUrl; link.download = '';
+    document.body.appendChild(link); link.click(); link.remove();
+  };
 
 
 
-  function buildViewMenu(container, labels, selected, choose) {
+  function buildViewMenu(container, labels, selected, choose, disabled) {
+    disabled = disabled || [];
     container.hidden = false;
     container.removeAttribute("role");
     container.replaceChildren();
@@ -1483,16 +1578,18 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     panel.className = "viewMenuPanel";
     panel.setAttribute("role", "menu");
     panel.setAttribute("popover", "auto");
-    function addItem(text, action, active) {
+    function addItem(text, action, active, unavailable) {
       var item = document.createElement("button");
       item.textContent = text;
+      item.disabled = !!unavailable;
+      if (unavailable) item.title = text === "Spectrum 3D" ? "Spectrum was not recorded for this simulation" : "No animation was generated for this simulation";
       item.setAttribute("role", "menuitem");
       item.className = active ? "currentView" : "";
       item.onclick = function () { panel.hidePopover(); action(); trigger.focus(); };
       panel.appendChild(item);
     }
     labels.forEach(function (label, index) {
-      addItem(label, function () { choose(index); }, index === selected);
+      addItem(label, function () { choose(index); }, index === selected, disabled.indexOf(index) >= 0);
     });
 
     trigger.onclick = function () {
@@ -1507,11 +1604,12 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     panel.onkeydown = function (event) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
-      var items = Array.from(panel.children), index = items.indexOf(document.activeElement);
+      var items = Array.from(panel.querySelectorAll("button:not(:disabled)")), index = items.indexOf(document.activeElement);
+      if (!items.length) return;
       items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1) + items.length) % items.length].focus();
     };
     trigger.onkeydown = function (event) {
-      if (event.key === "ArrowDown") { event.preventDefault(); trigger.click(); panel.firstChild.focus(); }
+      if (event.key === "ArrowDown") { event.preventDefault(); trigger.click(); var first = panel.querySelector("button:not(:disabled)"); if (first) first.focus(); }
     };
     var helpButton = document.createElement("button");
     helpButton.className = "menuHelp";
@@ -1535,8 +1633,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       return item;
     }
     var themeItem = helpItem("", function () { document.getElementById("themeBtn").click(); });
-    helpItem("Data Folder", function () { document.getElementById("savedFolder").click(); });
-    helpItem("Help", function () { document.getElementById("help").showModal(); });
+    var kmzItem = helpItem("Download kmz", function () { window.jemulaDownloadKmz(); });
+    kmzItem.disabled = !kmzUrl;
+    helpItem("Open Folder", function () { document.getElementById("savedFolder").click(); });
     helpButton.onclick = function () {
       var dark = document.documentElement.dataset.theme === "dark";
       themeItem.textContent = dark ? "Theme · Dark → Light" : "Theme · Light → Dark";
@@ -1552,7 +1651,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     helpPanel.onkeydown = function (event) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
-      var items = Array.from(helpPanel.children), index = items.indexOf(document.activeElement);
+      var items = Array.from(helpPanel.querySelectorAll("button:not(:disabled)")), index = items.indexOf(document.activeElement);
       items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1) + items.length) % items.length].focus();
     };
     helpButton.onkeydown = function (event) {
@@ -1563,15 +1662,16 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 
   function renderTabs() {
     var labels = tabLabels();
-    var selected = shown === -2 ? animationIndex() : shown;
-    if (animationUrl && shown >= animationIndex()) selected++;
+    var selected = shown === -3 ? animationIndex() : shown === -2 ? animationIndex() + 1 : shown;
+    if (shown >= animationIndex()) selected += 2;
     if (hasPackets) selected++;
+    var disabled = labels.map(function (label, index) { return ((label === "Animation" && !animationUrl) || (label === "Spectrum 3D" && !spectrumUrl)) ? index : -1; }).filter(function (index) { return index >= 0; });
     if (hostTabs) {
       tabsBar.hidden = true;
-      try { window.parent.jemulaTabs(labels, selected); } catch (hostGone) { /* nothing to tell */ }
+      try { window.parent.jemulaTabs(labels, selected, disabled); } catch (hostGone) { /* nothing to tell */ }
       return;
     }
-    buildViewMenu(tabsBar, labels, selected, selectTab);
+    buildViewMenu(tabsBar, labels, selected, selectTab, disabled);
   }
 
   function renderPlot() {
@@ -1847,7 +1947,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   window.addEventListener("resize", function () { if (shown >= 0) renderPlot(); });
 
   var help = document.getElementById("help");
-  window.jemulaShowHelp = function () { help.showModal(); };
+  window.jemulaShowHelp = function () { if (shown === -1 && hasPackets) help.showModal(); };
+  document.getElementById("timelineHelp").onclick = window.jemulaShowHelp;
   document.getElementById("helpClose").onclick = function () { help.close(); };
 
   document.title = "Jemula802 timeline · " + (data.scenario || "").split(/[\\/]/).pop();
@@ -1879,9 +1980,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       const response = await fetch("/api/saved?current=" + encodeURIComponent(current));
       if (!response.ok) return;
       items = await response.json();
+      items.sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)||a.name.localeCompare(b.name));
       picker.replaceChildren();
       for (const item of items) {
-        const option = new Option(item.name, item.url);
+        const date = item.timestamp ? new Date(item.timestamp).toLocaleString(undefined, {
+          year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false
+        }) : "";
+        const option = new Option(date ? date + " · " + item.name : item.name, item.url);
         option.selected = item.path === current;
         picker.add(option);
       }

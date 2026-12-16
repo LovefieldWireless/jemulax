@@ -17,6 +17,31 @@ import org.w3c.dom.Element;
 
 class JE802TrajectoryExportTest {
     @TempDir Path results;
+    @Test void stationaryOnlySceneHasAnExplicitSimulationClockWithoutInventingMobileTracks() throws Exception {
+        String xml="<JE802><JE802Control startDateTime='2026-12-16T12:00:00Z'><JE802Animation baseLatitude='46.9' baseLongitude='7.4' showHeatmaps='false'/></JE802Control>"
+                +"<JE802Station earthModel='groundStation' earthName='Receiver'><MIB802.11-1999 dot11MACAddress='1'/></JE802Station></JE802>";
+        var factory=DocumentBuilderFactory.newInstance(); factory.setNamespaceAware(true);
+        Document input=factory.newDocumentBuilder().parse(new java.io.ByteArrayInputStream(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        Element animation=(Element)input.getElementsByTagName("JE802Animation").item(0);
+        var device=mock(station.JE802Station.class,RETURNS_DEEP_STUBS);
+        when(device.getMac().getMacAddress()).thenReturn(1);
+        when(device.getPhy().getAntenna()).thenReturn(new JEAntenna(0,0,1,0,180));
+        when(device.getStatEval().getEvaluationStarttime()).thenReturn(new JETime(0));
+        when(device.getStatEval().getEvaluationEnd()).thenReturn(new JETime(1000.0));
+        when(device.getTrafficGenList()).thenReturn(List.of());
+        var stations=List.of(device);
+        Document snapshot=new JE802EarthWebKml(animation,stations,mock(JEWirelessMedium.class),results,"Static").build();
+        JE802TrajectoryExport.write(animation,stations,snapshot,results,"Static");
+        Document exported=factory.newDocumentBuilder().parse(results.resolve("animation/Static-cesium-track.kml").toFile());
+        assertEquals(0,exported.getElementsByTagNameNS(JE802TrajectoryExport.GX,"Track").getLength());
+        assertTrue(exported.getElementsByTagNameNS(JE802EarthWebKml.NS,"Polygon").getLength()>0);
+        String html=java.nio.file.Files.readString(results.resolve("animation/Static-cesium.html"));
+        assertTrue(html.contains("2026-12-16T12:00:00Z"));
+        assertTrue(html.contains("2026-12-16T12:00:01Z"));
+        assertFalse(html.contains("__SIMULATION_"));
+
+    }
+
     @Test void kmlTimestampsPositionsAndViewerAllUseTheSimulationMobility() throws Exception {
         String xml="<JE802><JE802Animation baseLatitude='46.9481' baseLongitude='7.4474' showHeatmaps='false' snapshotTime_ms='300000' trajectoryInterval_ms='10000' trajectoryEpoch='2026-12-05T12:00:00Z'/>"
                 +"<JE802Station earthModel='satellite' earthScale_m='20000'><MIB802.11-1999 dot11MACAddress='2'/>"
@@ -39,7 +64,17 @@ class JE802TrajectoryExportTest {
         when(station.getTrafficGenList()).thenReturn(List.of());
         var stations=List.of(station);
         Document snapshot=new JE802EarthWebKml(animation,stations,mock(JEWirelessMedium.class),results,"Pass").build();
+        Element snapshotRoot=(Element)snapshot.getElementsByTagNameNS(JE802EarthWebKml.NS,"Document").item(0);
+        Element ground=snapshot.createElementNS(JE802EarthWebKml.NS,"Folder");
+        Element groundName=snapshot.createElementNS(JE802EarthWebKml.NS,"name");groundName.setTextContent("Ground heatmaps - sampled native polygons");ground.appendChild(groundName);
+        for(String layer:List.of("Black ground plane","White ground plane","Radio Power")) {
+            Element f=snapshot.createElementNS(JE802EarthWebKml.NS,"Folder"),n=snapshot.createElementNS(JE802EarthWebKml.NS,"name");
+            n.setTextContent(layer);f.appendChild(n);ground.appendChild(f);
+        }
+        snapshotRoot.appendChild(ground);
         Document track=JE802TrajectoryExport.build(animation,stations,snapshot);
+        var xpath=javax.xml.xpath.XPathFactory.newInstance().newXPath();
+        assertEquals("3",xpath.evaluate("count(//*[local-name()='Folder'][starts-with(*[local-name()='name'],'Ground heatmaps')]/*[local-name()='Folder'])",track),"Keep all ground layers even when the scenario has moving stations");
         var whens=track.getElementsByTagNameNS(JE802EarthWebKml.NS,"when");
         var coords=track.getElementsByTagNameNS(JE802TrajectoryExport.GX,"coord");
         assertEquals(62,whens.getLength(),"61 regular samples plus the off-grid turning waypoint");
@@ -64,9 +99,17 @@ class JE802TrajectoryExportTest {
         animation.setAttribute("trajectoryPlayback","step");
         JE802TrajectoryExport.write(animation,stations,snapshot,results,"Pass");
         String html=java.nio.file.Files.readString(results.resolve("animation/Pass-cesium.html"));
+        assertFalse(html.contains("__SIMULATION_START__"));
+        assertFalse(html.contains("__SIMULATION_END__"));
+        assertTrue(html.contains("2026-12-05T12:00:00Z"));
+        assertTrue(html.contains("2026-12-05T12:10:00Z"));
+        assertFalse(html.contains("__PERSON_MESH_JSON__"));
+        assertFalse(html.contains("__TOWER_MESH_JSON__"));
+        assertFalse(html.contains("__BUILDINGS_ENABLED__"));
+        assertFalse(html.contains("__SCENE_LONGITUDE__"));
+        assertTrue(html.contains("enabled:false,ready:false"));
         assertFalse(html.contains("__KML_BASE64__"));
         assertFalse(html.contains("__EARTH_TEXTURE_BASE64__"));
-        assertFalse(html.contains("__ROCKET_MODEL_BASE64__"));
         assertFalse(html.contains("__EARTH_DETAIL_SOURCE__"));
         assertTrue(html.contains("function createDetailedEarth"));
         assertTrue(html.contains("data:image/png;base64,iVBOR"),"Embed Earth imagery so file-open and tile outages retain a globe");

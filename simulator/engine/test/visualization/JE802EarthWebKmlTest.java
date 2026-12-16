@@ -44,6 +44,54 @@ class JE802EarthWebKmlTest {
         return station;
     }
 
+    @Test void ground_layers_default_to_translucent_power_over_white_with_black_optional() throws Exception {
+        Element config=animation("");config.setAttribute("showHeatmaps","true");
+        config.setAttribute("PixelSize_m","20");
+        JE802Station station=satellite();
+        when(station.getPhy().getCurrentTransmitPower_mW()).thenReturn(1.0);
+        when(station.getPhy().getCurrentChannel().getNoiseLevel_mW()).thenReturn(1e-12);
+        JEWirelessMedium medium=mock(JEWirelessMedium.class);
+        when(medium.getCoverageRange_m()).thenReturn(50.0);
+        when(medium.calcPathloss(any(),any(Vector3d.class),any())).thenReturn(1e-6);
+        Document scene=new JE802EarthWebKml(config,List.of(station),medium,output,"Layers").build();
+        var xpath=javax.xml.xpath.XPathFactory.newInstance().newXPath();
+        assertEquals("0",xpath.evaluate("//*[local-name()='Folder'][*[local-name()='name']='Black ground plane']/*[local-name()='visibility']",scene));
+        assertEquals("",xpath.evaluate("//*[local-name()='Folder'][*[local-name()='name']='White ground plane']/*[local-name()='visibility']",scene));
+        assertEquals("",xpath.evaluate("//*[local-name()='Folder'][*[local-name()='name']='Radio Power']/*[local-name()='visibility']",scene));
+        String alpha=xpath.evaluate("//*[local-name()='Folder'][*[local-name()='name']='Radio Power']//*[local-name()='PolyStyle']/*[local-name()='color']",scene);
+        assertTrue(alpha.startsWith("96"),"Radio power is 150/255 opaque: " + alpha);
+        String white=xpath.evaluate("//*[local-name()='Placemark'][*[local-name()='name']='White ground plane']//*[local-name()='coordinates']",scene);
+        String power=xpath.evaluate("//*[local-name()='Folder'][*[local-name()='name']='Radio Power']//*[local-name()='coordinates']",scene);
+        assertTrue(white.contains(",0.0"));assertTrue(power.contains(",0.0"));
+        assertEquals("clampToGround",xpath.evaluate("//*[local-name()='Placemark'][*[local-name()='name']='White ground plane']//*[local-name()='altitudeMode']",scene));
+        assertEquals("1",xpath.evaluate("//*[local-name()='Placemark'][*[local-name()='name']='White ground plane']//*[local-name()='tessellate']",scene));
+        String radio="//*[local-name()='Folder'][*[local-name()='name']='Radio Power']";
+        assertEquals("0",xpath.evaluate("count("+radio+"//*[local-name()='Polygon'][*[local-name()='altitudeMode']!='clampToGround'])",scene));
+        assertEquals("00000000",xpath.evaluate(radio+"//*[local-name()='LineStyle']/*[local-name()='color']",scene));
+        assertEquals("0",xpath.evaluate(radio+"//*[local-name()='LineStyle']/*[local-name()='width']",scene));
+        assertEquals("0",xpath.evaluate(radio+"//*[local-name()='PolyStyle']/*[local-name()='outline']",scene));
+
+    }
+
+    @Test void heatmap_can_keep_fine_grid_and_limit_sources_to_fixed_stations() throws Exception {
+        Element config=animation("");config.setAttribute("showHeatmaps","true");
+        config.setAttribute("PixelSize_m","20");config.setAttribute("heatmapMaxGrid","4");config.setAttribute("heatmapSources","fixed");
+        JE802Station fixed=satellite(),moving=satellite();
+        when(moving.isMobile()).thenReturn(true);when(moving.getMac().getMacAddress()).thenReturn(3);
+        when(fixed.getPhy().getCurrentTransmitPower_mW()).thenReturn(1.0);
+        when(fixed.getPhy().getCurrentChannel().getNoiseLevel_mW()).thenReturn(1e-12);
+        JEWirelessMedium medium=mock(JEWirelessMedium.class);when(medium.getCoverageRange_m()).thenReturn(100.0);
+        when(medium.calcPathloss(any(),any(Vector3d.class),any())).thenReturn(1e-6);
+        Document scene=new JE802EarthWebKml(config,List.of(fixed,moving),medium,output,"Fixed sources").build();
+        var xpath=javax.xml.xpath.XPathFactory.newInstance().newXPath();
+        assertEquals("16",xpath.evaluate("count(//*[local-name()='Folder'][*[local-name()='name']='Radio Power']//*[local-name()='Polygon'])",scene));
+        verify(medium,never()).calcPathloss(eq(moving.getPhy()),any(Vector3d.class),any());
+        for(String invalid:List.of("0","129","2.5")) {
+            config.setAttribute("heatmapMaxGrid",invalid);
+            assertThrows(IllegalArgumentException.class,()->new JE802EarthWebKml(config,List.of(fixed),medium,output,"Invalid grid").build());
+        }
+    }
+
     @Test void bernSceneContainsPortable3dGeometryAndGroundFootprint() throws Exception {
         JEWirelessMedium medium = mock(JEWirelessMedium.class);
         when(medium.getCoverageRange_m()).thenReturn(600000.0);
@@ -137,7 +185,7 @@ class JE802EarthWebKmlTest {
             when(station.getPhy().getAntenna()).thenReturn(new JEAntenna(0,0,1,0,360));
             Document scene = new JE802EarthWebKml(options,List.of(station),mock(JEWirelessMedium.class),output,"WiFi").build();
             var polygons=scene.getElementsByTagNameNS(JE802EarthWebKml.NS,"Polygon");
-            assertEquals(mobile ? 12 : 18,polygons.getLength());
+            assertEquals(mobile ? 486 : 18,polygons.getLength());
             for(int i=0;i<polygons.getLength();i++) {
                 Element polygon=(Element)polygons.item(i);
                 assertEquals("relativeToGround",polygon.getElementsByTagNameNS(JE802EarthWebKml.NS,"altitudeMode").item(0).getTextContent());
@@ -178,20 +226,46 @@ class JE802EarthWebKmlTest {
         assertEquals(12,maxHeight,1e-6);
     }
 
-    @Test void enabledRocketIsImportedAsNativeTwentyMetrePolygons() throws Exception {
-        Element options=animation("lovefieldRocket='true'");
-        Document scene=new JE802EarthWebKml(options,List.of(satellite()),mock(JEWirelessMedium.class),output,"Rocket").build();
-        Element landmark=null;
-        var folders=scene.getElementsByTagNameNS(JE802EarthWebKml.NS,"Folder");
-        for(int i=0;i<folders.getLength();i++) if(((Element)folders.item(i)).getAttribute("id").equals("lovefield-rocket-landmark")) landmark=(Element)folders.item(i);
-        assertNotNull(landmark);
-        assertEquals(0,landmark.getElementsByTagNameNS(JE802EarthWebKml.NS,"Model").getLength());
-        var coordinates=landmark.getElementsByTagNameNS(JE802EarthWebKml.NS,"coordinates");
+    @Test void tower_type_uses_declared_height_and_hidden_marker_icons() throws Exception {
+        Element options=animation("");
+        Element definition=(Element)options.getOwnerDocument().getElementsByTagName("JE802Station").item(0);
+        definition.setAttribute("earthModel","cellTower");definition.setAttribute("earthScale_m","20");
+        JE802Station station=satellite();Vector3d ground=new Vector3d();ground.setLatLong(46.9481,7.4474);
+        when(station.getXLocation(any())).thenReturn(ground.getX());
+        when(station.getYLocation(any())).thenReturn(ground.getY());
+        when(station.getZLocation(any())).thenReturn(ground.getZ());
+        when(station.getPhy().getAntenna()).thenReturn(new JEAntenna(0,0,1,0,360));
+        Document scene=new JE802EarthWebKml(options,List.of(station),mock(JEWirelessMedium.class),output,"Tower").build();
+        var xpath=javax.xml.xpath.XPathFactory.newInstance().newXPath();
+        assertTrue(scene.getDocumentElement().getTextContent().contains("Original Jemula tower triangle"));
+        assertEquals("0",xpath.evaluate("//*[local-name()='IconStyle']/*[local-name()='scale']",scene));
+        var coordinates=scene.getElementsByTagNameNS(JE802EarthWebKml.NS,"coordinates");
         double max=0;
-        for(int i=0;i<coordinates.getLength();i++) for(String point:coordinates.item(i).getTextContent().split("\\s+")) {
-            double height=Double.parseDouble(point.split(",")[2]);assertTrue(height>=0 && height<=20);max=Math.max(max,height);
+        for(int j=0;j<coordinates.getLength();j++)for(String point:coordinates.item(j).getTextContent().trim().split("\\s+"))
+            max=Math.max(max,Double.parseDouble(point.split(",")[2]));
+        assertEquals(20,max,1e-5);
+        assertEquals(0,scene.getElementsByTagNameNS(JE802EarthWebKml.NS,"Model").getLength());
+    }
+
+    @Test void original_tower_mesh_preserves_normalized_height_and_material_colors() {
+        double[] mesh=JE802CellTowerMesh.vertices();
+        assertEquals(656*12,mesh.length);
+        double low=Double.POSITIVE_INFINITY,high=Double.NEGATIVE_INFINITY;
+        java.util.Set<String> colors=new java.util.HashSet<>();
+        for(int i=0;i<mesh.length;i+=12) {
+            for(int j=0;j<9;j++)assertTrue(Double.isFinite(mesh[i+j]));
+            for(int j=2;j<9;j+=3){low=Math.min(low,mesh[i+j]);high=Math.max(high,mesh[i+j]);}
+            for(int j=9;j<12;j++)assertTrue(mesh[i+j]>=0 && mesh[i+j]<=255);
+            colors.add(mesh[i+9]+","+mesh[i+10]+","+mesh[i+11]);
         }
-        assertEquals(20,max);
+        assertEquals(0,low,1e-7);assertEquals(1,high,1e-7);assertTrue(colors.size()>1);
+    }
+
+    @Test void original_person_mesh_is_normalized_for_xml_height() {
+        double[] vertices=JE802PersonMesh.vertices();double low=Double.POSITIVE_INFINITY,high=Double.NEGATIVE_INFINITY;
+        assertEquals(486*9,vertices.length);
+        for(int i=0;i<vertices.length;i++){assertTrue(Double.isFinite(vertices[i]));if(i%3==2){low=Math.min(low,vertices[i]);high=Math.max(high,vertices[i]);}}
+        assertEquals(0,low,1e-7);assertEquals(1,high,1e-7);
     }
 
     @Test void snapshotMustFallInsideTheEvaluatedSimulation() throws Exception {

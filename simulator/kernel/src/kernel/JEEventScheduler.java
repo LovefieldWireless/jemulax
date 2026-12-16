@@ -39,6 +39,9 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.TreeMap;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Map.Entry;
 
@@ -49,6 +52,40 @@ public final class JEEventScheduler extends JEmula {
 	private JETime now;
 
 	private final JEEventList eventList;
+
+    private final TreeMap<Integer, LinkedHashMap<Object, Runnable>> deferred = new TreeMap<>();
+    private int completedPhase = -1;
+
+    /**
+     * Run once for a key after ordinary events at now() drain, in ascending phase order.
+     * Same-phase/key registrations coalesce. Callbacks may create ordinary events at now(),
+     * which drain before the next phase. A closed phase cannot be reopened at this timestamp.
+     * Exceptions propagate because these callbacks affect simulation correctness.
+     */
+    public void deferAtCurrentTime(int phase, Object key, Runnable action) {
+        if (phase < 0 || phase <= completedPhase) {
+            throw new IllegalStateException("Timestamp phase " + phase + " is already closed at " + now);
+        }
+        Objects.requireNonNull(key, "Deferred-work key");
+        Objects.requireNonNull(action, "Deferred-work action");
+        deferred.computeIfAbsent(phase, ignored -> new LinkedHashMap<>()).putIfAbsent(key, action);
+    }
+
+    private boolean hasPendingWork() {
+        return !eventList.isEmpty() || !deferred.isEmpty();
+    }
+
+    private boolean canSettle() {
+        if (deferred.isEmpty()) return false;
+        JEEvent next = eventList.peekFirst();
+        return next == null || next.getScheduledTime().isLaterThan(now);
+    }
+
+    private void settleNextPhase() {
+        var phase = deferred.pollFirstEntry();
+        completedPhase = phase.getKey();
+        for (Runnable action : phase.getValue().values()) action.run();
+    }
 
 	// Handler IDs are dense, sequential, zero-based ints assigned once at
 	// JEEventHandler construction (see JEEventHandler.theUniqueHandlerId),
@@ -150,7 +187,7 @@ public final class JEEventScheduler extends JEmula {
 	 * 
 	 */
 	public void start() {
-		if (!this.eventList.isEmpty()) {
+		if (hasPendingWork()) {
 			this.schedule();
 		}
 	}
@@ -159,7 +196,7 @@ public final class JEEventScheduler extends JEmula {
 	/** @param aScheduledEmulationEnd */
 	public void start(JETime aScheduledEmulationEnd) {
 
-		if (!this.eventList.isEmpty()) {
+		if (hasPendingWork()) {
 			this.theEmulationEnd = aScheduledEmulationEnd;
 			this.schedule();
 		}
@@ -185,7 +222,11 @@ public final class JEEventScheduler extends JEmula {
 		this.message("*** jemula started (" + new Date().toString() + ") ***", 100);
 		JEEvent aNextEvent;
 		Double aNextProgressMessage = JEEventScheduler.PROGRESS_MESSAGE_INTERVAL;
-		while (!this.eventList.isEmpty() && this.now().isEarlierThan(this.theEmulationEnd)) {
+		while (hasPendingWork() && this.now().isEarlierThan(this.theEmulationEnd)) {
+            if (canSettle()) {
+                settleNextPhase();
+                continue;
+            }
 			aNextEvent = this.poll(); // Retrieves and removes the next event from event list
 
 			if (aNextEvent != null) {
@@ -218,6 +259,7 @@ public final class JEEventScheduler extends JEmula {
 							+ aNextEvent.toString() + "  is outdated and will not be processed.");
 		} else {
 			if (anEventTime.isEarlierThan(this.theEmulationEnd)) {
+				if (anEventTime.getTime() != this.now.getTime()) completedPhase = -1;
 				this.now = anEventTime; // update simulation time
 				int aTargetHandlerId = aNextEvent.getTargetHandlerId();
 				JEEventHandler handler = this.getHandler(aTargetHandlerId);

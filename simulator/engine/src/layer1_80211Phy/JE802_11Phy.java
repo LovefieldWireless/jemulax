@@ -83,6 +83,9 @@ import org.w3c.dom.Node;
  * the Swing thread, unlike the older direct GUI writes elsewhere.
  */
 public class JE802_11Phy extends JE802Phy {
+    private JE802Capture capture;
+    private final java.util.List<JEEvent> pendingPowerStarts = new ArrayList<>();
+
 
 	private JETime aSlotTime;
 
@@ -165,12 +168,98 @@ public class JE802_11Phy extends JE802Phy {
 				this.warning("missing attribute \"channelBusyThreshold_dBm\", using default -82.");
 				this.theBusyThreshold_dBm = -82.0;
 			}
+            detectionThresholdDbm = finiteAttribute(phyElem, "rxDetectionThreshold_dBm", theBusyThreshold_dBm);
+            double syncDb = finiteAttribute(phyElem, "rxSyncThreshold_dB", 4);
+            double marginDb = finiteAttribute(phyElem, "captureMargin_dB", 5);
+            double windowMs = finiteAttribute(phyElem, "captureWindow_ms",
+                    Math.min(0.016, PLCPPreamble.getTimeMs()));
+            if (windowMs < 0 || windowMs > PLCPPreamble.getTimeMs()) {
+                throw new IllegalArgumentException("captureWindow_ms must be between zero and the preamble duration");
+            }
+            capture = new JE802Capture(detectionThresholdDbm, syncDb, marginDb, new JETime(windowMs).getTime());
 
 		} else {
 			this.error("Construction of JE802Phy did not receive JE802Phy xml node");
 		}
 
 	}
+
+    private static double finiteAttribute(Element element, String name, double fallback) {
+        double value = element.hasAttribute(name) ? Double.parseDouble(element.getAttribute(name)) : fallback;
+        if (!Double.isFinite(value)) throw new IllegalArgumentException(name + " must be finite");
+        return value;
+    }
+
+    private void powerStart(JEEvent event, JETime now) {
+        var packet = (JE802Ppdu) event.getParameterList().get(0);
+        statEval.recordPowerRx(theMac.getMacAddress(), getHandlerId(), now, packet.getMpdu().getTxTime());
+        pendingPowerStarts.add(event);
+        theUniqueEventScheduler.deferAtCurrentTime(layer1_802Phy.JE802Reception.ACQUIRE_PHASE,
+                this, this::settlePowerStarts);
+    }
+
+    private void settlePowerStarts() {
+        var pending = new ArrayList<>(pendingPowerStarts);
+        pendingPowerStarts.clear();
+        JEEvent strongest = null;
+        double bestPower = -1;
+        boolean tied = false;
+        for (JEEvent event : pending) {
+            var signal = (layer1_802Phy.JE802Reception) event.getParameterList().get(1);
+            if (signal.power() > bestPower) {
+                strongest = event;
+                bestPower = signal.power();
+                tied = false;
+            } else if (signal.power() == bestPower) tied = true;
+        }
+        if (strongest == null || tied) return;
+        JETime now = theUniqueEventScheduler.now();
+        var packet = (JE802Ppdu) strongest.getParameterList().get(0);
+        var reception = (layer1_802Phy.JE802Reception) strongest.getParameterList().get(1);
+        double sinr = theUniqueRadioChannel.receptionSinr(this, reception);
+        if (capture.arrive(reception, sinr, now.getTime(), currentTxEnd.isLaterThan(now))) {
+            currentRxEnd = now.plus(packet.getMpdu().getTxTime());
+            send(new JEEvent("PHY_SyncStart_ind", theMac, now));
+            send(new JEEvent("PHY_SyncEnd_ind", this, now.plus(PLCPPreambleAndHeaderDuration),
+                    new ArrayList<>(strongest.getParameterList())));
+        }
+    }
+
+    private void powerSync(JEEvent event, JETime now) {
+        Object key = event.getParameterList().get(1);
+        theUniqueEventScheduler.deferAtCurrentTime(layer1_802Phy.JE802Reception.HEADER_PHASE, key,
+                () -> settlePowerSync(event, now));
+    }
+
+    private void settlePowerSync(JEEvent event, JETime now) {
+        var reception = (layer1_802Phy.JE802Reception) event.getParameterList().get(1);
+        if (!capture.owns(reception)) return;
+        theUniqueRadioChannel.refreshReceptionEnergy(this);
+        if (!currentTxEnd.isLaterThan(now) && capture.synchronize(reception)) {
+            var packet = (JE802Ppdu) event.getParameterList().get(0);
+            var mpdu = (JE802_11Mpdu) packet.getMpdu();
+            send(new JEEvent("PHY_RxStart_ind", theMac, now,
+                    java.util.List.of(mpdu.getDA(), mpdu.getAC(), mpdu.getNav())));
+        }
+        theState = state.active;
+    }
+
+    private void powerEnd(JEEvent event, JETime now) {
+        Object key = event.getParameterList().get(1);
+        theUniqueEventScheduler.deferAtCurrentTime(layer1_802Phy.JE802Reception.END_PHASE, key,
+                () -> settlePowerEnd(event, now));
+    }
+
+    private void settlePowerEnd(JEEvent event, JETime now) {
+        var reception = (layer1_802Phy.JE802Reception) event.getParameterList().get(1);
+        if (!capture.owns(reception)) return;
+        var packet = (JE802Ppdu) event.getParameterList().get(0);
+        var delivered = new ArrayList<Object>();
+        delivered.add(capture.synchronizedHeader() && !packet.isJammed() ? packet.getMpdu() : null);
+        capture.clear();
+        currentRxEnd = new JETime(-1.0);
+        send(new JEEvent("PHY_RxEnd_ind", theMac, now, delivered));
+    }
 
 	/*
 	 * (non-Javadoc)
@@ -246,6 +335,7 @@ public class JE802_11Phy extends JE802Phy {
 	 * reception is in progress, tell the MAC a reception has started.
 	 */
 	private void handlePhySyncEndInd(final JEEvent anEvent, final JETime now) {
+        if (theUniqueRadioChannel.usesPowerReception()) { powerSync(anEvent, now); return; }
 
 		this.parameterlist = anEvent.getParameterList();
 		JE802_11Ppdu aPpdu = (JE802_11Ppdu) this.parameterlist.get(0);
@@ -268,6 +358,7 @@ public class JE802_11Phy extends JE802Phy {
 	 * which is what distinguishes a clean frame from a collision.
 	 */
 	private void handleMediumRxStartInd(final JEEvent anEvent, final JETime now) {
+        if (theUniqueRadioChannel.usesPowerReception()) { powerStart(anEvent, now); return; }
 		this.parameterlist = anEvent.getParameterList();
 		concurrentRx++;
 		if (concurrentRx > maxConcurrentRx) {
@@ -295,6 +386,7 @@ public class JE802_11Phy extends JE802Phy {
 	 * null in its place if the frame was jammed or overlapped.
 	 */
 	private void handleMediumRxEndInd(final JEEvent anEvent, final JETime now) {
+        if (theUniqueRadioChannel.usesPowerReception()) { powerEnd(anEvent, now); return; }
 		concurrentRx--;
 		if (now.isLaterThan(currentRxEnd)) {
 			maxConcurrentRx = 0;
@@ -323,6 +415,7 @@ public class JE802_11Phy extends JE802Phy {
 	 * progress.
 	 */
 	private void handleChannelSwitchReq(final JEEvent anEvent, final JETime now) {
+        capture.clear();
 
 		int from = this.theChannelId;
 		this.theChannelId = (Integer) anEvent
@@ -344,6 +437,7 @@ public class JE802_11Phy extends JE802Phy {
 	 * the transmit-end indication back to the MAC.
 	 */
 	private void handleTxStartReq(final JEEvent anEvent, final JETime now) {
+        capture.clear();
 
 		this.parameterlist = anEvent.getParameterList();
 		JE802_11Mpdu aMpdu = (JE802_11Mpdu) this.parameterlist.get(0);

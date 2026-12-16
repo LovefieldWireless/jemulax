@@ -71,7 +71,16 @@ final class JE802EarthWebKml {
         style(document, "beam", "4054a9de", "0054a9de", "0");
         style(document, "axis", "0054a9de", "ff54a9de", "2");
         style(document, "footprint", "0054a9de", "ff54a9de", "3");
+        style(document, "ground-black", "ff000000", "00000000", "0");
+        style(document, "ground-white", "ffffffff", "00ffffff", "0");
         style(document, "mobile", "ffdfb649", "ff584f3e", "1");
+        var towerColors=new java.util.HashSet<String>();
+        double[] towerMesh=JE802CellTowerMesh.vertices();
+        for(int i=0;i<towerMesh.length;i+=12) {
+            int r=(int)towerMesh[i+9],g=(int)towerMesh[i+10],b=(int)towerMesh[i+11];
+            String id="tower-"+r+"-"+g+"-"+b;
+            if(towerColors.add(id))style(document,id,String.format(Locale.ROOT,"ff%02x%02x%02x",b,g,r),"00000000","0");
+        }
         Element devices = folder(document, "Devices — native 3D polygons", true);
         Element antennas = folder(document, "Antenna beams and footprints — geometric illustration", true);
         for (JE802Station station : stations) {
@@ -82,6 +91,8 @@ final class JE802EarthWebKml {
             JEAntenna configured=station.getPhy().getAntenna();
             JEAntenna sampled=configured.at(time.getTimeMs(),new Vector3d(station.getXLocation(time),station.getYLocation(time),station.getZLocation(time)));
             Element data=child(marker,"ExtendedData");
+            metadata(data,"earthModel",device.type());
+            metadata(data,"earthScale_m",String.valueOf(device.size()));
             metadata(data,"antennaPattern",sampled.isGaussian()?"gaussian":"legacy");
             metadata(data,"gain_dBi",String.valueOf(sampled.getGain_dBi()));
             metadata(data,"beamHalfAngle_deg",String.valueOf(sampled.getApertureAngle()));
@@ -92,7 +103,6 @@ final class JE802EarthWebKml {
             device(scene, location, device);
             antenna(folder(antennas, device.name(), true), station, location);
         }
-        if ("true".equals(animation.getAttribute("lovefieldRocket"))) appendLovefieldRocket(document);
         if (!"false".equals(animation.getAttribute("showHeatmaps"))) heatmaps(document);
         appendSnapshot(document, new JE802LinksKml(doc, stations, number(animation, "maxThrp", 5)).createDOM());
         // Preserve offered/delivered traffic bars as native cuboids at the selected interval.
@@ -101,27 +111,14 @@ final class JE802EarthWebKml {
         return doc;
     }
 
-    private void appendLovefieldRocket(Element parent) throws IOException {
-        try(var stream=JE802EarthWebKml.class.getResourceAsStream("/lovefield-rocket.kml")) {
-            if(stream==null) throw new IOException("Lovefield rocket KML is missing");
-            var factory=DocumentBuilderFactory.newInstance();factory.setNamespaceAware(true);
-            Document model=factory.newDocumentBuilder().parse(stream);
-            var styles=model.getElementsByTagNameNS(NS,"Style");
-            for(int i=0;i<styles.getLength();i++) parent.appendChild(doc.importNode(styles.item(i),true));
-            parent.appendChild(doc.importNode(model.getElementsByTagNameNS(NS,"Folder").item(0),true));
-        } catch(javax.xml.parsers.ParserConfigurationException | org.xml.sax.SAXException e) {
-            throw new IOException("Cannot read Lovefield rocket KML",e);
-        }
-    }
-
     private Device device(JE802Station station) {
         Element config = stationXml.get(station.getMac().getMacAddress());
         String type = config == null ? "auto" : config.getAttribute("earthModel");
         if (type.isEmpty() || type.equals("auto")) type = station.isMobile() ? "mobile" : "accessPoint";
-        if (!List.of("satellite", "mobile", "accessPoint", "groundStation").contains(type)) {
+        if (!List.of("satellite", "mobile", "accessPoint", "groundStation", "cellTower").contains(type)) {
             throw new IllegalArgumentException("Unknown earthModel: " + type);
         }
-        double size = number(config, "earthScale_m", type.equals("satellite") ? 20000 : type.equals("mobile") ? 1.7 : type.equals("groundStation") ? 20 : 4);
+        double size = number(config, "earthScale_m", type.equals("satellite") ? 20000 : type.equals("mobile") ? 1.7 : type.equals("groundStation") || type.equals("cellTower") ? 20 : 4);
         if (type.equals("groundStation")) size = Math.min(size, 20);
         if (size <= 0) throw new IllegalArgumentException("earthScale_m must be positive");
         String name = config != null && config.hasAttribute("earthName") ? config.getAttribute("earthName")
@@ -144,8 +141,28 @@ final class JE802EarthWebKml {
         } else if (device.type().equals("groundStation")) {
             groundStation(parent, origin, device);
         } else if (device.type().equals("mobile")) {
-            box(parent, "Mobile device", origin, device, 0, 0, size * .5, size * .45, size * .15, size, "frame");
-            box(parent, "Display", origin, device, 0, -size * .08, size * .55, size * .35, size * .02, size * .65, "mobile");
+            double[] points=JE802PersonMesh.vertices();
+            for (int i=0;i<points.length;i+=9) {
+                List<Geo> face=new ArrayList<>();
+                for(int j=0;j<9;j+=3) {
+                    double x=points[i+j]*size,y=points[i+j+1]*size,z=points[i+j+2]*size;
+                    Vector3d local=new Vector3d(x,y,z).rotate(device.tilt(),0).rotate(device.heading(),2);
+                    face.add(origin.offset(local.getX(),local.getY(),local.getZ()));
+                }
+                polygon(parent,"Person triangle "+i/9,face,"mobile","relativeToGround");
+            }
+        } else if (device.type().equals("cellTower")) {
+            double[] mesh=JE802CellTowerMesh.vertices();
+            for(int i=0;i<mesh.length;i+=12) {
+                List<Geo> face=new ArrayList<>();
+                for(int j=0;j<9;j+=3) {
+                    Vector3d local=new Vector3d(mesh[i+j]*size,mesh[i+j+1]*size,mesh[i+j+2]*size)
+                            .rotate(device.tilt(),0).rotate(device.heading(),2);
+                    face.add(origin.offset(local.getX(),local.getY(),local.getZ()));
+                }
+                polygon(parent,"Original Jemula tower triangle "+i/12,face,
+                        "tower-"+(int)mesh[i+9]+"-"+(int)mesh[i+10]+"-"+(int)mesh[i+11],"relativeToGround");
+            }
         } else {
             box(parent, "Ground station base", origin, device, 0, 0, size * .04, size * .4, size * .4, size * .08, "frame");
             box(parent, "Antenna mast", origin, device, 0, 0, size * .5, size * .05, size * .05, size, "frame");
@@ -293,7 +310,14 @@ final class JE802EarthWebKml {
     }
 
     private void heatmaps(Element parent) throws IOException {
-        Element legacy = new JE802KmlGeneratorHeatMap(doc, stations, title,
+        double requestedGrid=number(animation,"heatmapMaxGrid",HEATMAP_GRID);
+        if(requestedGrid!=Math.rint(requestedGrid)||requestedGrid<1||requestedGrid>128)
+            throw new IllegalArgumentException("heatmapMaxGrid must be an integer from 1 to 128");
+        int gridLimit=(int)requestedGrid;
+        List<JE802Station> sources="fixed".equals(animation.getAttribute("heatmapSources"))
+                ? stations.stream().filter(station->!station.isMobile()).toList() : stations;
+        if(sources.isEmpty())throw new IllegalArgumentException("heatmapSources requires at least one matching station");
+        Element legacy = new JE802KmlGeneratorHeatMap(doc, sources, title,
                 number(animation, "PixelSize_m", 20), number(animation, "maxTxdBm", -30),
                 number(animation, "minTxdBm", -100), medium, results.toString()).createDOM();
         Element maps = folder(parent, "Ground heatmaps — sampled native polygons", true);
@@ -305,10 +329,18 @@ final class JE802EarthWebKml {
             if (image == null) throw new IOException("Cannot read generated heatmap " + href);
             Element sourceFolder = (Element) overlay.getParentNode();
             String name = sourceFolder.getElementsByTagName("name").item(0).getTextContent();
-            Element layer = folder(maps, name, n == 0);
             double north = value(overlay, "north"), south = value(overlay, "south");
             double east = value(overlay, "east"), west = value(overlay, "west");
-            int columns = Math.min(HEATMAP_GRID, image.getWidth()), rows = Math.min(HEATMAP_GRID, image.getHeight());
+            if (n == 0) {
+                polygon(folder(maps, "Black ground plane", false), "Black ground plane",
+                        List.of(new Geo(west,south,0),new Geo(east,south,0),new Geo(east,north,0),new Geo(west,north,0)),
+                        "ground-black", "clampToGround");
+                polygon(folder(maps, "White ground plane", true), "White ground plane",
+                        List.of(new Geo(west,south,0),new Geo(east,south,0),new Geo(east,north,0),new Geo(west,north,0)),
+                        "ground-white", "clampToGround");
+            }
+            Element layer = folder(maps, name, n == 0);
+            int columns = Math.min(gridLimit, image.getWidth()), rows = Math.min(gridLimit, image.getHeight());
             for (int y = 0; y < rows; y++) {
                 for (int x = 0; x < columns; x++) {
                     int color = image.getRGB(Math.min(image.getWidth()-1, (int)((x+.5)*image.getWidth()/columns)),
@@ -320,8 +352,11 @@ final class JE802EarthWebKml {
                             new Geo(x1,y1,0),new Geo(x0,y1,0)), null, "clampToGround");
                     Element style = child(placemark, "Style");
                     placemark.insertBefore(style, direct(placemark, "Polygon"));
+                    Element edge = child(style, "LineStyle");
+                    text(edge, "color", "00000000"); text(edge, "width", "0");
                     Element poly = child(style, "PolyStyle");
                     text(poly, "color", String.format(Locale.ROOT, "%02x%02x%02x%02x", Math.min(color>>>24,150), color&255, (color>>8)&255, (color>>16)&255));
+                    text(poly, "fill", "1");
                     text(poly, "outline", "0");
                 }
             }
@@ -369,6 +404,8 @@ final class JE802EarthWebKml {
     }
     private Element point(Element parent, String name, Geo location) {
         Element placemark = child(parent,"Placemark"); text(placemark,"name",name);
+        Element markerStyle=child(placemark,"Style");
+        text(child(markerStyle,"IconStyle"),"scale","0");
         Element point = child(placemark,"Point"); text(point,"altitudeMode",location.alt() > 0 ? "absolute" : "clampToGround");
         text(point,"coordinates",location.coordinates());
         return placemark;
@@ -380,6 +417,7 @@ final class JE802EarthWebKml {
         Element placemark = child(parent,"Placemark"); text(placemark,"name",name);
         if (style != null) text(placemark,"styleUrl","#"+style);
         Element polygon = child(placemark,"Polygon"); text(polygon,"altitudeMode",mode);
+        if (mode.equals("clampToGround")) text(polygon,"tessellate","1");
         Element boundary = child(polygon,"outerBoundaryIs");
         text(child(boundary,"LinearRing"),"coordinates",coordinates(ring,true));
         return placemark;

@@ -47,11 +47,17 @@ final class JE802TrajectoryExport {
             if (source.getLocalName().equals("Style")) document.appendChild(doc.importNode(source,true));
             if (source.getLocalName().equals("Folder")) {
                 String name = source.getElementsByTagNameNS(JE802EarthWebKml.NS,"name").item(0).getTextContent();
-                if (!name.startsWith("Devices") && !name.startsWith("Antenna beams") && !name.startsWith("Landmarks")) continue;
+                if (!name.startsWith("Devices") && !name.startsWith("Antenna beams") && !name.startsWith("Landmarks") && !name.startsWith("Ground heatmaps")) continue;
                 Element copy = (Element)doc.importNode(source,true);
                 List<Element> groups = children(copy,"Folder");
+                if(name.startsWith("Ground heatmaps")) {
+                    for(Element layer:groups) {
+                        String layerName=layer.getElementsByTagNameNS(JE802EarthWebKml.NS,"name").item(0).getTextContent();
+                        if(!List.of("Black ground plane","White ground plane","Radio Power").contains(layerName))copy.removeChild(layer);
+                    }
+                }
                 for (int i=0;i<stations.size() && i<groups.size();i++) {
-                    if (stations.get(i).isMobile()) copy.removeChild(groups.get(i));
+                    if (!name.startsWith("Ground heatmaps") && stations.get(i).isMobile()) copy.removeChild(groups.get(i));
                 }
                 document.appendChild(copy);
             }
@@ -136,19 +142,23 @@ final class JE802TrajectoryExport {
                 if(image==null) throw new java.io.IOException("Bundled Earth texture is missing");
                 texture=image.readAllBytes();
             }
-            byte[] rocket;
-            try(var model=JE802TrajectoryExport.class.getResourceAsStream("/lovefield-rocket.json")) {
-                if(model==null) throw new java.io.IOException("Lovefield rocket model is missing");
-                rocket=model.readAllBytes();
-            }
             String earthDetail;
             try(var code=JE802TrajectoryExport.class.getResourceAsStream("/earth-detail.js")) {
                 if(code==null) throw new java.io.IOException("Detailed Earth renderer is missing");
                 earthDetail=new String(code.readAllBytes(),StandardCharsets.UTF_8);
             }
-            String html=template.replace("__KML_BASE64__",Base64.getEncoder().encodeToString(bytes))
+            Instant epoch = emulator.JE802ScenarioTime.start(animation);
+            double startMs = stations.get(0).getStatEval().getEvaluationStarttime().getTimeMs();
+            double endMs = stations.get(0).getStatEval().getEvaluationEnd().getTimeMs();
+            String html=template.replace("__SIMULATION_START__", epoch.plusNanos(Math.round(startMs*1_000_000)).toString())
+                    .replace("__SIMULATION_END__", epoch.plusNanos(Math.round(endMs*1_000_000)).toString())
+                    .replace("__PERSON_MESH_JSON__", JE802PersonMesh.json())
+                    .replace("__TOWER_MESH_JSON__", JE802CellTowerMesh.json())
+                    .replace("__BUILDINGS_ENABLED__", String.valueOf("true".equals(animation.getAttribute("showBuildings"))))
+                    .replace("__SCENE_LONGITUDE__", String.valueOf(JE802EarthWebKml.number(animation,"baseLongitude",0)))
+                    .replace("__SCENE_LATITUDE__", String.valueOf(JE802EarthWebKml.number(animation,"baseLatitude",0)))
+                    .replace("__KML_BASE64__",Base64.getEncoder().encodeToString(bytes))
                     .replace("__EARTH_TEXTURE_BASE64__",Base64.getEncoder().encodeToString(texture))
-                    .replace("__ROCKET_MODEL_BASE64__",Base64.getEncoder().encodeToString(rocket))
                     .replace("__EARTH_DETAIL_SOURCE__",earthDetail);
             Files.writeString(playerDirectory.resolve(filename+"-cesium.html"),html,StandardCharsets.UTF_8);
         }

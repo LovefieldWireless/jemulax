@@ -46,10 +46,14 @@ legendToggle.onclick=()=>{
 __EARTH_DETAIL_SOURCE__
 (async()=>{
   const C=window.Cesium;
+  const personMesh=__PERSON_MESH_JSON__;
+  const towerMesh=__TOWER_MESH_JSON__;
   const error=document.getElementById('error');
   if(!C) return;
   const kml=new TextDecoder().decode(Uint8Array.from(atob('__KML_BASE64__'),c=>c.charCodeAt(0)));
   try {
+    // Render callbacks can run while asynchronous KML loading is still in progress.
+    let following=false,allSelected=false,selectedTarget;
     C.Ion.defaultAccessToken='';
     const viewer=new C.Viewer('globe',{
       baseLayer:false,baseLayerPicker:false,geocoder:false,sceneModePicker:false,scene3DOnly:true,
@@ -83,13 +87,20 @@ __EARTH_DETAIL_SOURCE__
     const xml=new DOMParser().parseFromString(kml,'application/xml');
     const source=await C.KmlDataSource.load(xml,{camera:viewer.scene.camera,canvas:viewer.scene.canvas});
     await viewer.dataSources.add(source);
-    const tracks=source.entities.values.filter(e=>e.position && e.kml?.extendedData?.earthModel);
+    const tracks=source.entities.values.filter(e=>e.position && e.kml?.extendedData?.trajectoryPlayback);
+    for(const entity of source.entities.values){if(entity.billboard)entity.billboard.show=false;if(entity.point)entity.point.show=false;}
+    const groundLayers=createGroundLayers();
     const groundModels=createVisibleGroundStations();
-    const lovefieldRocket=createLovefieldRocket();
-    if(!tracks.length || !source.clock) throw new Error('No time-stamped mobile devices were found in the KML.');
-    viewer.clock.startTime=C.JulianDate.clone(source.clock.startTime);
-    viewer.clock.stopTime=C.JulianDate.clone(source.clock.stopTime);
-    viewer.clock.currentTime=C.JulianDate.clone(source.clock.startTime);
+    const staticTargets=source.entities.values.filter(entity=>entity.position && !tracks.includes(entity) && !groundModels.some(model=>model.name===entity.name)).map(entity=>({id:entity.id,name:entity.name,position:entity.position,jemulaxGroundTarget:true}));
+    if(!tracks.length && !groundModels.length && !staticTargets.length) throw new Error('No devices were found in the KML.');
+    // Stationary scenes have no gx:Track clock; use the simulation's explicit interval.
+    const sceneClock=source.clock || {
+      startTime:C.JulianDate.fromIso8601('__SIMULATION_START__'),
+      stopTime:C.JulianDate.fromIso8601('__SIMULATION_END__')
+    };
+    viewer.clock.startTime=C.JulianDate.clone(sceneClock.startTime);
+    viewer.clock.stopTime=C.JulianDate.clone(sceneClock.stopTime);
+    viewer.clock.currentTime=C.JulianDate.clone(sceneClock.startTime);
     viewer.clock.clockRange=C.ClockRange.CLAMPED;
     viewer.clock.onStop.addEventListener(()=>{
       if(viewer.clock.clockRange===C.ClockRange.CLAMPED) viewer.clock.shouldAnimate=false;
@@ -132,9 +143,8 @@ __EARTH_DETAIL_SOURCE__
     }
     const followTargets=[...tracks,...groundModels.map((model,index)=>({
       id:'ground-'+index,name:model.name,position:new C.ConstantPositionProperty(model.origin),jemulaxGroundTarget:true
-    }))];
-    let selectedTarget=tracks[0];
-    let following=false,allSelected=false;
+    })),...staticTargets];
+    selectedTarget=followTargets[0];
     const followTargetPicker=document.getElementById('followTargetPicker');
     const allOption=new Option('All','all');
     followTargetPicker.add(allOption);
@@ -179,7 +189,7 @@ __EARTH_DETAIL_SOURCE__
       C.Matrix3.setColumn(rotation,2,up,rotation);
       return C.Matrix4.fromRotationTranslation(rotation,origin);
     }
-    function follow(heading=C.Math.toRadians(70),pitch=-.9,range=1800000) {
+    function follow(heading=C.Math.toRadians(70),pitch=-.9,range=tracks.some(track=>track.kml.extendedData.earthModel?.value==='satellite') || !tracks.length ? 1800000 : 300) {
       following=true;allSelected=false;
       syncTargetPicker();
       document.getElementById("viewToggle").setAttribute("aria-checked","false");
@@ -237,7 +247,7 @@ __EARTH_DETAIL_SOURCE__
       viewer.clock.clockRange=repeat ? C.ClockRange.LOOP_STOP : C.ClockRange.CLAMPED;
     };
     document.getElementById('restart').onclick=()=>{
-      selectedTarget=tracks[0];
+      selectedTarget=followTargets[0];
       followTargetPicker.value=selectedTarget.id;
       viewer.clock.currentTime=C.JulianDate.clone(viewer.clock.startTime);
       viewer.clock.multiplier=5;
@@ -262,40 +272,92 @@ __EARTH_DETAIL_SOURCE__
       }
     });
     // Exposed for reproducible smoke tests and browser-console inspection.
-    window.jemulaxCesium={viewer,source,tracks,groundModels,lovefieldRocket,detailedEarth,visibility,followTargets,get allSelected(){return allSelected;},get selectedTarget(){return selectedTarget;}};
+    window.jemulaxCesium={viewer,source,tracks,groundModels,groundLayers,detailedEarth,visibility,followTargets,get allSelected(){return allSelected;},get selectedTarget(){return selectedTarget;}};
     document.documentElement.dataset.ready='true';
-
-    function createLovefieldRocket() {
-      const native=source.entities.getById('lovefield-rocket-landmark');
-      if(!native) return undefined;
-      // Render the same mesh synchronously in Cesium; keep native polygons in KML.
-      native.show=false;
-      const model=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('__ROCKET_MODEL_BASE64__'),c=>c.charCodeAt(0))));
-      const location=model.location;
-      const origin=C.Cartesian3.fromDegrees(location.longitude,location.latitude,location.altitude_m);
-      const enu=C.Transforms.eastNorthUpToFixedFrame(origin);
-      const parts=model.meshes.map(mesh=>{
-        const primitive=viewer.scene.primitives.add(new C.Primitive({geometryInstances:new C.GeometryInstance({
-          geometry:new C.Geometry({attributes:{
-            position:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values:new Float64Array(mesh.positions)}),
-            normal:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.FLOAT,componentsPerAttribute:3,values:new Float32Array(mesh.normals)})},
-            primitiveType:C.PrimitiveType.TRIANGLES,boundingSphere:C.BoundingSphere.fromVertices(mesh.positions)}),
-          attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(mesh.color))}}),
-          appearance:new C.PerInstanceColorAppearance({closed:false,translucent:false}),asynchronous:false}));
-        primitive.modelMatrix=enu;
-        return primitive;
-      });
-      const rocket={location,origin,parts,physicalHeight:model.height_m,displayHeight:model.height_m};
-      viewer.scene.preRender.addEventListener(()=>{
-        rocket.displayHeight=model.height_m;
-        const matrix=C.Matrix4.multiply(enu,C.Matrix4.fromUniformScale(rocket.displayHeight/model.height_m),new C.Matrix4());
-        for(const primitive of parts) primitive.modelMatrix=matrix;
-      });
-      return rocket;
+    const buildings={enabled:__BUILDINGS_ENABLED__,ready:false,loading:false,error:null,tileset:null,groundHeight:null};
+    window.jemulaxCesium.buildings=buildings;
+    if(buildings.enabled) {
+      const button=document.createElement('button');button.id='buildingsToggle';button.className='view-switch';
+      button.setAttribute('role','switch');button.setAttribute('aria-label','Show 3D buildings');button.setAttribute('aria-checked','false');
+      button.title='Swiss 3D buildings: visual layer only';button.innerHTML='<span class="switch-track" aria-hidden="true"></span><span>Buildings</span>';
+      document.querySelector('#legendControls .controls').appendChild(button);
+      let visible=false;
+      button.onclick=()=>{visible=!visible;button.setAttribute('aria-checked',String(visible));if(buildings.tileset)buildings.tileset.show=visible;};
+      buildings.loading=true;
+      (async()=>{
+        // The simulator uses a local zero-height ground reference. Align public
+        // building elevations to that reference without changing simulation positions.
+        const longitude=C.Math.toRadians(__SCENE_LONGITUDE__),latitude=C.Math.toRadians(__SCENE_LATITUDE__);
+        const terrain=await C.CesiumTerrainProvider.fromUrl('https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/');
+        const samples=await C.sampleTerrain(terrain,14,[new C.Cartographic(longitude,latitude)]);
+        const height=samples[0].height;
+        if(!Number.isFinite(height))throw Error('Ground elevation is unavailable');
+        const tileset=await C.Cesium3DTileset.fromUrl('https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json',{maximumScreenSpaceError:8});
+        const ground=C.Cartesian3.fromRadians(longitude,latitude,0),aligned=C.Cartesian3.fromRadians(longitude,latitude,-height);
+        tileset.modelMatrix=C.Matrix4.fromTranslation(C.Cartesian3.subtract(aligned,ground,new C.Cartesian3()));
+        tileset.style=new C.Cesium3DTileStyle({color:"color('#e8e8e8', 0.85)"});
+        tileset.show=visible;viewer.scene.primitives.add(tileset);
+        viewer.scene.frameState.creditDisplay.addStaticCredit(new C.Credit('<a href="https://www.swisstopo.admin.ch/" target="_blank">3D buildings and elevation: swisstopo</a>',true));
+        buildings.tileset=tileset;buildings.groundHeight=height;buildings.ready=true;
+      })().catch(problem=>{buildings.error=problem.message;button.title='Buildings unavailable: '+problem.message;button.disabled=true;button.setAttribute('aria-checked','false');}).finally(()=>{buildings.loading=false;});
     }
+
 
     function gaussianHalfAngle(gainDbi) {
       return Math.min(Math.PI,Math.sqrt(4*Math.log(2)/Math.pow(10,gainDbi/10)));
+    }
+
+    function createGroundLayers() {
+      const layers={available:false,mode:'off',primitives:{}};
+      const direct=(parent,tag)=>Array.from(parent.children).find(child=>child.localName===tag);
+      const root=Array.from(xml.getElementsByTagName('Folder')).find(folder=>direct(folder,'name')?.textContent.startsWith('Ground heatmaps'));
+      if(!root)return layers;
+      const styles=new Map(Array.from(xml.getElementsByTagName('Style')).filter(style=>style.getAttribute('id')).map(style=>[style.getAttribute('id'),style]));
+      // Replace the imported draped entities with synchronous meshes; this also
+      // works when Cesium's ground-geometry workers are unavailable.
+      for(const entity of source.entities.values) {
+        let parent=entity;
+        while(parent&&!parent.name?.startsWith('Ground heatmaps'))parent=parent.parent;
+        if(parent)entity.show=false;
+      }
+      for(const [key,name]of [['white','White ground plane'],['black','Black ground plane'],['power','Radio Power']]) {
+        const folder=Array.from(root.children).find(node=>node.localName==='Folder'&&direct(node,'name')?.textContent===name);
+        if(!folder)continue;
+        const instances=[];
+        for(const placemark of Array.from(folder.getElementsByTagName('Placemark'))) {
+          const polygon=placemark.getElementsByTagName('Polygon')[0];if(!polygon)continue;
+          const style=direct(placemark,'Style')||styles.get(direct(placemark,'styleUrl')?.textContent.slice(1));
+          const hex=style?.getElementsByTagName('PolyStyle')[0]?.getElementsByTagName('color')[0]?.textContent||'ffffffff';
+          const color=C.Color.fromBytes(parseInt(hex.slice(6,8),16),parseInt(hex.slice(4,6),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(0,2),16));
+          const ring=polygon.getElementsByTagName('coordinates')[0].textContent.trim().split(/\s+/).slice(0,-1).map(text=>{
+            const [lon,lat]=text.split(',').map(Number);
+            // Centimetre offsets separate coincident display layers without floating slabs.
+            return C.Cartesian3.fromDegrees(lon,lat,key==='power'?.04:.02);
+          });
+          const positions=[],normals=[];
+          for(let i=1;i<ring.length-1;i++) {
+            const a=ring[0],b=ring[i],c=ring[i+1],normal=C.Cartesian3.normalize(C.Cartesian3.cross(C.Cartesian3.subtract(b,a,new C.Cartesian3()),C.Cartesian3.subtract(c,a,new C.Cartesian3()),new C.Cartesian3()),new C.Cartesian3());
+            for(const point of [a,b,c]){positions.push(point.x,point.y,point.z);normals.push(normal.x,normal.y,normal.z);}
+          }
+          instances.push(new C.GeometryInstance({geometry:new C.Geometry({attributes:{position:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values:new Float64Array(positions)}),normal:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.FLOAT,componentsPerAttribute:3,values:new Float32Array(normals)})},primitiveType:C.PrimitiveType.TRIANGLES,boundingSphere:C.BoundingSphere.fromVertices(positions)}),attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(color)}}));
+        }
+        if(instances.length)layers.primitives[key]=viewer.scene.primitives.add(new C.Primitive({geometryInstances:instances,appearance:new C.PerInstanceColorAppearance({closed:false,translucent:key==='power'}),asynchronous:false}));
+      }
+      layers.available=Object.keys(layers.primitives).length>0;
+      if(!layers.available)return layers;
+      const label=document.createElement('label');label.textContent='Ground ';
+      const picker=document.createElement('select');picker.id='groundLayerPicker';picker.setAttribute('aria-label','Ground plane');
+      picker.add(new Option('Off','off'));
+      for(const [key,text]of [['white','White'],['black','Black'],['power','Radio power']])if(layers.primitives[key])picker.add(new Option(text,key));
+      label.appendChild(picker);document.querySelector('#legendControls .controls').appendChild(label);
+      function select(mode) {
+        layers.mode=mode;
+        for(const [key,primitive]of Object.entries(layers.primitives))primitive.show=key===mode || mode==='power'&&key==='white';
+        viewer.scene.requestRender();
+      }
+      picker.onchange=()=>select(picker.value);
+      picker.value=layers.primitives.power?'power':layers.primitives.white?'white':'off';select(picker.value);
+      return layers;
     }
 
     function createVisibleGroundStations() {
@@ -303,10 +365,12 @@ __EARTH_DETAIL_SOURCE__
       const direct=(element,name)=>Array.from(element.children).find(child=>child.localName===name);
       for(const folder of Array.from(xml.getElementsByTagName('Folder'))) {
         const description=direct(folder,'description')?.textContent||'';
-        if(!description.startsWith('Sky-facing dish:')) continue;
+        const isDish=description.startsWith('Sky-facing dish:');
         const name=direct(folder,'name')?.textContent;
         const anchor=Array.from(folder.children).find(child=>child.localName==='Placemark' && child.getElementsByTagName('Point').length);
         if(!anchor) continue;
+        const kind=Array.from(anchor.getElementsByTagName('Data')).find(node=>node.getAttribute('name')==='earthModel')?.getElementsByTagName('value')[0]?.textContent;
+        if(!isDish && !['accessPoint','cellTower','mobile','satellite'].includes(kind))continue;
         const [lon,lat,alt]=anchor.getElementsByTagName('coordinates')[0].textContent.trim().split(',').map(Number);
         const origin=C.Cartesian3.fromDegrees(lon,lat,alt);
         const enu=C.Transforms.eastNorthUpToFixedFrame(origin);
@@ -316,7 +380,7 @@ __EARTH_DETAIL_SOURCE__
         for(const placemark of Array.from(folder.getElementsByTagName('Placemark'))) {
           const polygon=placemark.getElementsByTagName('Polygon')[0];
           if(!polygon) continue;
-          const reflector=direct(placemark,'styleUrl')?.textContent==='#dish';
+          const reflector=direct(placemark,'styleUrl')?.textContent||'#frame';
           if(!meshes.has(reflector)) meshes.set(reflector,{positions:[],normals:[]});
           const mesh=meshes.get(reflector);
           const ring=polygon.getElementsByTagName('coordinates')[0].textContent.trim().split(/\s+/).slice(0,-1).map(point=>{
@@ -351,12 +415,12 @@ __EARTH_DETAIL_SOURCE__
             position:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values:new Float64Array(mesh.positions)}),
             normal:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.FLOAT,componentsPerAttribute:3,values:new Float32Array(mesh.normals)})},
             primitiveType:C.PrimitiveType.TRIANGLES,boundingSphere:C.BoundingSphere.fromVertices(mesh.positions)}),
-          attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(reflector?'#e7ecf0':'#8a969f'))}
+          attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(reflector.startsWith('#tower-') ? 'rgb('+reflector.slice(7).split('-').join(',')+')' : ({'#dish':'#e7ecf0','#panel':'#5380a6','#body':'#dea954','#mobile':'#49b6df'})[reflector]||'#8a969f'))}
         }));
         const primitive=viewer.scene.primitives.add(new C.Primitive({geometryInstances:instances,
           appearance:new C.PerInstanceColorAppearance({closed:false,translucent:false}),asynchronous:false}));
         const model={primitive,name,origin,physicalDiameter:diameter,physicalHeight:height,displayDiameter:4800};models.push(model);
-        const displayDiameter=()=>following ? 9600 : 4800;
+        const displayDiameter=()=>isDish ? (following ? 9600 : 4800) : diameter;
         const labelPosition=()=>C.Matrix4.multiplyByPoint(enu,new C.Cartesian3(0,0,
           height*displayDiameter()/diameter+Math.max(20,.1*displayDiameter())),new C.Cartesian3());
         model.labelEntity=viewer.entities.add({name,position:new C.CallbackPositionProperty(()=>labelPosition(),false),
@@ -466,11 +530,9 @@ __EARTH_DETAIL_SOURCE__
       const heading=C.Math.toRadians(Number(value('earthHeading_deg',0))), tilt=C.Math.toRadians(Number(value('earthTilt_deg',0)));
       const localQ=C.Quaternion.multiply(C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_Z,heading),C.Quaternion.fromAxisAngle(C.Cartesian3.UNIT_X,tilt),new C.Quaternion());
       const localRotation=C.Matrix3.fromQuaternion(localQ);
-      let savedTime, savedFrame, beamTime, savedBeam;
+      let savedTime, savedFrame, beamTime, savedBeam, lastWalkingHeading=0;
       if(track.billboard) track.billboard.show=false;
-      track.point=new C.PointGraphics({pixelSize:24,color:C.Color.TRANSPARENT,
-        outlineColor:C.Color.YELLOW,outlineWidth:2,disableDepthTestDistance:0,
-        show:new C.CallbackProperty(()=>!allSelected && selectedTarget===track,false)});
+      track.point=undefined;
       track.label=new C.LabelGraphics({text:track.name,font:'14px sans-serif',pixelOffset:new C.Cartesian2(0,-25),showBackground:false,
         disableDepthTestDistance:0,
         show:new C.CallbackProperty(time=>{
@@ -494,10 +556,23 @@ __EARTH_DETAIL_SOURCE__
         const origin=track.position.getValue(time);
         if(!origin) return savedFrame=undefined;
         const enu=C.Transforms.eastNorthUpToFixedFrame(origin);
-        const bodyFrame=value('earthModel','mobile')==='satellite' ? (followFrame(time,origin,track)||enu) : enu;
+        let bodyFrame=value('earthModel','mobile')==='satellite' ? (followFrame(time,origin,track)||enu) : enu;
+        if(value('earthModel','mobile')==='mobile') {
+          const before=C.JulianDate.addSeconds(time,-.25,new C.JulianDate()),after=C.JulianDate.addSeconds(time,.25,new C.JulianDate());
+          if(C.JulianDate.lessThan(before,viewer.clock.startTime))C.JulianDate.clone(viewer.clock.startTime,before);
+          if(C.JulianDate.greaterThan(after,viewer.clock.stopTime))C.JulianDate.clone(viewer.clock.stopTime,after);
+          const a=track.position.getValue(before),b=track.position.getValue(after);
+          if(a&&b) {
+            const local=C.Matrix4.multiplyByPointAsVector(C.Matrix4.inverseTransformation(enu,new C.Matrix4()),C.Cartesian3.subtract(b,a,new C.Cartesian3()),new C.Cartesian3());
+            if(Math.hypot(local.x,local.y)>1e-5)lastWalkingHeading=Math.atan2(local.y,local.x);
+          }
+          // The original person faces local +X. Rotate only about local up: no leaning.
+          bodyFrame=C.Matrix4.multiply(enu,C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationZ(lastWalkingHeading)),new C.Matrix4());
+        }
         const basis=C.Quaternion.fromRotationMatrix(C.Matrix4.getMatrix3(bodyFrame,new C.Matrix3()));
-        return savedFrame={origin,enu,bodyFrame,orientation:C.Quaternion.multiply(basis,localQ,new C.Quaternion())};
+        return savedFrame={origin,enu,bodyFrame,heading:lastWalkingHeading,orientation:C.Quaternion.multiply(basis,localQ,new C.Quaternion())};
       }
+      track.jemulaxHeading=time=>frame(time)?.heading;
       function part(name,center,dimensions,color) {
         const local=C.Matrix3.multiplyByVector(localRotation,C.Cartesian3.fromArray(center),new C.Cartesian3());
         const primitive=viewer.scene.primitives.add(new C.Primitive({
@@ -526,8 +601,23 @@ __EARTH_DETAIL_SOURCE__
         part('Antenna mast',[0,0,size*.5],[size*.05,size*.05,size],'#ccd5d9');
         part('Radio panel',[0,0,size*.85],[size*.3,size*.12,size*.3],'#5380a6');
       } else {
-        part('Mobile device',[0,0,size*.5],[size*.45,size*.15,size],'#ccd5d9');
-        part('Screen',[0,-size*.08,size*.55],[size*.35,size*.02,size*.65],'#49b6df');
+        const tower=value('earthModel','mobile')==='cellTower',values=tower?towerMesh:personMesh,stride=tower?12:9,groups=new Map();
+        for(let i=0;i<values.length;i+=stride) {
+          const color=tower?`rgb(${values[i+9]},${values[i+10]},${values[i+11]})`:'#49b6df';
+          if(!groups.has(color))groups.set(color,{positions:[],normals:[]});
+          const mesh=groups.get(color),a=C.Cartesian3.fromArray(values,i),b=C.Cartesian3.fromArray(values,i+3),c=C.Cartesian3.fromArray(values,i+6);
+          const normal=C.Cartesian3.cross(C.Cartesian3.subtract(b,a,new C.Cartesian3()),C.Cartesian3.subtract(c,a,new C.Cartesian3()),new C.Cartesian3());
+          if(C.Cartesian3.magnitudeSquared(normal)<1e-20)continue;
+          C.Cartesian3.normalize(normal,normal);
+          for(const point of [a,b,c]){mesh.positions.push(point.x*size,point.y*size,point.z*size);mesh.normals.push(normal.x,normal.y,normal.z);}
+        }
+        const instances=Array.from(groups,([color,mesh])=>new C.GeometryInstance({geometry:new C.Geometry({
+          attributes:{position:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values:new Float64Array(mesh.positions)}),normal:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.FLOAT,componentsPerAttribute:3,values:new Float32Array(mesh.normals)})},primitiveType:C.PrimitiveType.TRIANGLES,boundingSphere:C.BoundingSphere.fromVertices(mesh.positions)}),attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(color))}}));
+        const primitive=viewer.scene.primitives.add(new C.Primitive({geometryInstances:instances,appearance:new C.PerInstanceColorAppearance({closed:false,translucent:false}),asynchronous:false}));
+        viewer.scene.preRender.addEventListener((scene,time)=>{
+          const f=frame(time);primitive.show=Boolean(f)&&track.isAvailable(time);
+          if(f)primitive.modelMatrix=C.Matrix4.fromTranslationQuaternionRotationScale(f.origin,f.orientation,new C.Cartesian3(1,1,1));
+        });
       }
       const halfAngle=C.Math.toRadians(Number(value('beamHalfAngle_deg',180)));
       if(halfAngle<=0 || halfAngle>=Math.PI/2) return;

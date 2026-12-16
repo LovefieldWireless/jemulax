@@ -120,6 +120,13 @@ public class JEWirelessMedium extends JEEventHandler {
     allPhys = new ArrayList<>();
     Element wirelessElem = (Element) aTopLevelNode;
     timeOfFlight = Boolean.parseBoolean(wirelessElem.getAttribute("timeOfFlight"));
+    String model = wirelessElem.getAttribute("receptionModel");
+    if (!model.isEmpty() && !model.equals("legacy") && !model.equals("power"))
+      throw new IllegalArgumentException("receptionModel must be legacy or power");
+    powerReception = model.equals("power");
+    recordSpectrum = Boolean.parseBoolean(wirelessElem.getAttribute("recordSpectrum"));
+    if (recordSpectrum && !powerReception)
+      throw new IllegalArgumentException("recordSpectrum requires receptionModel=power");
 
     if (!wirelessElem.getAttribute("theCoverageRange_m").isEmpty()) {
       this.warning("Deprecated attribute \"theCoverageRange_m\" found. "
@@ -195,7 +202,7 @@ public class JEWirelessMedium extends JEEventHandler {
     String eventName = anEvent.getName();
     if (eventName.equals("MEDIUM_TxStart_req")) {
       this.attenuationUpdate(anEvent);
-      if (timeOfFlight) scheduleSignals(anEvent);
+      if (timeOfFlight || powerReception) scheduleSignals(anEvent);
       else this.transmitStart(anEvent);
     } else if (eventName.equals("signal_arrival")) {
       receiveSignal((Signal) anEvent.getParameterList().get(0), true);
@@ -215,6 +222,17 @@ public class JEWirelessMedium extends JEEventHandler {
   }
 
   private final boolean timeOfFlight;
+  private final boolean powerReception;
+  private final boolean recordSpectrum;
+  private gui.JE802SpectrumSink spectrumSink;
+
+  /** Whether this run requested the optional receiver energy trace. */
+  public boolean isSpectrumRecording() { return recordSpectrum; }
+
+  public void setSpectrumSink(gui.JE802SpectrumSink sink) { spectrumSink = sink; }
+
+  /** Whether acquisition and decoding use receiver-local power selection. */
+  public boolean usesPowerReception() { return powerReception; }
   private final Map<JE802Phy, List<Signal>> arrivals = new HashMap<>();
 
   /** Whether this scenario uses receiver-specific arrival times. */
@@ -246,12 +264,15 @@ public class JEWirelessMedium extends JEEventHandler {
     final JE802Ppdu packet;
     final double power;
     final int channel;
+    final long emittedAt;
     double peakInterference;
+    layer1_802Phy.JE802Reception reception;
 
-    Signal(JE802Phy receiver, JE802Ppdu packet, double power) {
+    Signal(JE802Phy receiver, JE802Ppdu packet, double power, long emittedAt) {
       this.receiver = receiver;
       this.packet = packet;
       this.power = power;
+      this.emittedAt = emittedAt;
       this.channel = receiver.getCurrentChannelId();
     }
   }
@@ -266,9 +287,13 @@ public class JEWirelessMedium extends JEEventHandler {
       double factor = crossChannelInterference(tx.getCurrentChannelId(), rx.getCurrentChannelId());
       if (factor <= 0) continue;
       double power = tx.getCurrentTransmitPower_mW() * getPathloss(source, destination) * factor;
-      Signal signal = new Signal(rx, packet.clone(), power);
+      Signal signal = new Signal(rx, packet.clone(), power, event.getScheduledTime().getTime());
       JETime start = event.getScheduledTime().plus(flightTimeTo(tx, destination));
       JETime end = start.plus(packet.getMpdu().getTxTime());
+      if (powerReception) {
+        signal.reception = new layer1_802Phy.JE802Reception(power, start.getTime(),
+                rx.getPLCPPreambleAndHeaderDuration().getTime());
+      }
       send(new JEEvent("signal_arrival", this, start, List.of(signal)));
       send(new JEEvent("signal_departure", this, end, List.of(signal)));
     }
@@ -282,9 +307,102 @@ public class JEWirelessMedium extends JEEventHandler {
     return sum;
   }
 
+  /** Finish the last constant-power interval before a header-completion callback. */
+  public void refreshReceptionEnergy(JE802Phy receiver) {
+    long now = theUniqueEventScheduler.now().getTime();
+    double noise = theChannels.get(receiver.getCurrentChannelId()).getNoiseLevel_mW()
+            * dBToFactor(receiver.getNoiseFloor_dB());
+    for (Signal signal : arrivals.getOrDefault(receiver, List.of())) {
+      if (signal.reception != null && signal.channel == receiver.getCurrentChannelId()) {
+        signal.reception.observeUntil(now, signal.power / (noise + receivedPower(receiver, signal)));
+      }
+    }
+  }
+
+  private record SignalChange(Signal signal, boolean start) { }
+  private final java.util.TreeMap<Integer, List<SignalChange>> pendingSignals = new java.util.TreeMap<>();
+  private static final java.util.Comparator<Signal> SIGNAL_ORDER =
+          java.util.Comparator.comparingInt((Signal signal) -> signal.packet.getMpdu().getSA())
+                  .thenComparingLong(signal -> signal.packet.getMpdu().getSeqNo())
+                  .thenComparingLong(signal -> signal.emittedAt);
+
+  private void settleSignals() {
+    var groups = new ArrayList<>(pendingSignals.values());
+    pendingSignals.clear();
+    for (var changes : groups) settleReceiverSignals(changes);
+  }
+
+  private void settleReceiverSignals(List<SignalChange> changes) {
+    JE802Phy receiver = changes.get(0).signal().receiver;
+    List<Signal> active = arrivals.computeIfAbsent(receiver, ignored -> new ArrayList<>());
+    refreshReceptionEnergy(receiver);
+    var ending = changes.stream().filter(change -> !change.start()).map(SignalChange::signal)
+            .sorted(SIGNAL_ORDER).collect(java.util.stream.Collectors.toList());
+    var ended = new java.util.HashSet<>(ending);
+    var completed = new ArrayList<Signal>();
+    for (Signal signal : ending) if (active.remove(signal)) completed.add(signal);
+    var starting = changes.stream().filter(SignalChange::start).map(SignalChange::signal)
+            .filter(signal -> signal.channel == receiver.getCurrentChannelId() && !ended.contains(signal))
+            .sorted(SIGNAL_ORDER).collect(java.util.stream.Collectors.toList());
+    active.addAll(starting);
+    active.sort(SIGNAL_ORDER);
+    // Stable ordering also keeps seeded error draws independent of arrival insertion order.
+    for (Signal signal : completed) deliverPowerSignal(signal, false);
+    for (Signal signal : starting) {
+      if (spectrumSink != null) recordSpectrumSignal(signal);
+      deliverPowerSignal(signal, true);
+    }
+  }
+
+  private void recordSpectrumSignal(Signal signal) {
+    JETime now = theUniqueEventScheduler.now();
+    double duration = Math.min(signal.packet.getMpdu().getTxTime().getTimeMs(),
+            theUniqueEventScheduler.getEmulationEnd().minus(now).getTimeMs());
+    if (duration <= 0) return;
+    var channel = theAvailableChannels.get(signal.channel);
+    double noise = channel.getNoiseLevel_mW() * dBToFactor(signal.receiver.getNoiseFloor_dB());
+    spectrumSink.addSpectrumSignal(now, new JETime(duration), signal.receiver.getMac().getMacAddress(),
+            signal.channel, signal.packet.getMpdu().getSA(), signal.packet.getMpdu().getType().toString(),
+            signal.packet.getMpdu().getSeqNo(), signal.power, noise,
+            channel.getDot11CenterFreq_MHz(), channel.getDot11FreqBandWidth_MHz());
+  }
+
+  private void deliverPowerSignal(Signal signal, boolean start) {
+    JE802Phy rx = signal.receiver;
+    if (signal.channel != signal.packet.getChannelNumber() || rx.getCurrentChannelId() != signal.channel) return;
+    double sinr = receptionSinr(rx, signal.reception);
+    JE802Ppdu packet = signal.packet;
+    if (!start) {
+      double sinrDb = 10 * Math.log10(signal.reception.minimumSinr());
+      double probability = packet.getMpdu().getPhyMode().getPacketErrorProb(
+              packet.getMpdu().getFrameBodySize() + packet.getMpdu().getHeaderSize(), sinrDb);
+      if (probability > 0 && theUniqueRandomGenerator.nextDouble() < probability) packet.jam();
+    }
+    JETime now = theUniqueEventScheduler.now();
+    if (start) send(new JEEvent("MEDIUM_RxStart_ind", rx, now, List.of(packet, signal.reception, sinr)));
+    else send(new JEEvent("MEDIUM_RxEnd_ind", rx, now, List.of(packet, signal.reception)));
+  }
+
+  /** Instantaneous SINR after the complete set of arrivals at this timestamp is known. */
+  public double receptionSinr(JE802Phy receiver, layer1_802Phy.JE802Reception reception) {
+    double noise = theChannels.get(receiver.getCurrentChannelId()).getNoiseLevel_mW()
+            * dBToFactor(receiver.getNoiseFloor_dB());
+    for (Signal signal : arrivals.getOrDefault(receiver, List.of())) {
+      if (signal.reception == reception) return signal.power / (noise + receivedPower(receiver, signal));
+    }
+    return 0;
+  }
+
   private void receiveSignal(Signal signal, boolean start) {
+    if (powerReception) {
+      pendingSignals.computeIfAbsent(signal.receiver.getMac().getMacAddress(), ignored -> new ArrayList<>())
+              .add(new SignalChange(signal, start));
+      theUniqueEventScheduler.deferAtCurrentTime(layer1_802Phy.JE802Reception.ENERGY_PHASE, this, this::settleSignals);
+      return;
+    }
     JE802Phy rx = signal.receiver;
     List<Signal> active = arrivals.computeIfAbsent(rx, ignored -> new ArrayList<>());
+
     if (start) {
       if (rx.getCurrentChannelId() != signal.channel) return;
       active.add(signal);
@@ -1195,7 +1313,7 @@ public class JEWirelessMedium extends JEEventHandler {
   }
 
   public double getNoisePlusInterference_mW(JE802Phy aPhy) {
-    if (timeOfFlight) {
+    if (timeOfFlight || powerReception) {
       return theChannels.get(aPhy.getCurrentChannelId()).getNoiseLevel_mW() + receivedPower(aPhy, null);
     }
     double neighborChannelInterference = 0.0;

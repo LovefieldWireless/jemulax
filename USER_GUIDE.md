@@ -168,7 +168,7 @@ Optional station attributes control the device drawing:
 
 | Attribute on `JE802Station` | Meaning |
 |---|---|
-| `earthModel` | `auto` (default), `accessPoint`, `groundStation`, `mobile`, or `satellite` |
+| `earthModel` | `auto` (default), `accessPoint`, `cellTower`, `groundStation`, `mobile`, or `satellite` |
 | `earthName` | Label shown in Earth Web |
 | `earthScale_m` | Device display size in metres: mast height, dish diameter (capped at 20 m), mobile height, or satellite body width |
 | `earthHeading_deg` | Display rotation about local vertical, in degrees |
@@ -782,16 +782,9 @@ Cesium ground-model display sizing is 5% of the previous satellite-matched size
 in Overview, and 10% in Side view / Follow satellite. These factors apply to all
 linear dimensions of the antenna; the physical and Google Earth sizes are unchanged.
 
-The Cesium scene also includes the [Lovefield rocket landmark](docs/lovefield-rocket.md)
-at the company website's Gartenstadtstrasse 5 business pin. It has no map label or
-point marker. Cone opacity is 22% for the baseline satellite beam and 18% for the
-ground beam; the satellite ground-footprint ring is 1 pixel wide.
-
-The Lovefield rocket is fixed at **20 m height** in Cesium and Google Earth,
-with three fins separated by 120°, broader body proportions, and no round pad.
-The Bern KML/KMZ exports include it as native ground-relative polygons when
-`lovefieldRocket="true"`; the standalone `lovefield-rocket.kml` opens directly
-in Google Earth. Side view now looks downward by 25° rather than 8°.
+Cone opacity is 22% for the baseline satellite beam and 18% for the ground
+beam. The satellite ground-footprint ring is 1 pixel wide. Side view looks
+downward by 25°.
 
 Playback uses wall-clock time and honors Cesium's forward, pause, reverse, and speed controls. Optional background KML geometry does not suspend the animation clock when its workers are unavailable. Motion still uses the configured fine/coarse trace samples.
 
@@ -885,7 +878,7 @@ Theme initially follows the browser's system preference and falls back to light.
 A manual choice is stored in browser local storage. If storage is unavailable,
 the manual choice lasts for the current page only.
 
-The rocket and scenario name appear at the right of the tabs. Clicking the
+The JemulaX logo and scenario name appear at the right of the tabs. Clicking the
 scenario name opens the run's results folder through the native console.
 A saved timeline opened from disk links to its containing folder.
 
@@ -916,3 +909,207 @@ attribute. Older scenarios still accept that attribute. If neither is supplied,
 the deterministic fallback is 2000-01-01T00:00:00Z. Satellite examples now use
 December 15, 2026 at 12:00 UTC. Invalid global dates abort scenario loading even
 when animation is disabled. Regenerate results to update exported dates.
+
+## Power-based packet reception
+
+Choose `receptionModel="power"` on the single `JEWirelessChannels` element.
+Leave it omitted or use `legacy` to retain previous numerical behavior.
+The selection is independent of `timeOfFlight`.
+
+Power mode tracks the energy of all arriving signals. A weak first arrival
+can contribute interference without blocking a later decodable preamble.
+A stronger eligible arrival can replace a reception candidate during a bounded
+window. After synchronization the receiver stays with its selected frame.
+Similar-power overlap can defeat synchronization or packet decoding.
+
+Optional per-station `JE80211PHY` attributes are
+`rxDetectionThreshold_dBm` (defaults to that station's CCA threshold),
+`rxSyncThreshold_dB` (4 dB), `captureMargin_dB` (5 dB) and
+`captureWindow_ms` (up to 0.016 ms, capped by preamble duration).
+A zero capture window disables switching to a later signal.
+
+The focused power-reception regression suite exercises hidden senders, early
+capture, and simultaneous-arrival ordering. The ETH mobile and three-channel
+spectrum examples provide interactive results.
+
+Read [the model specification](docs/power-reception-model.md) before interpreting
+results. Header acquisition checks minimum header SINR. Packet errors use the
+minimum whole-frame SINR and the rate's BER table in dB, including MAC header
+bytes. This conservative approximation and configurable thresholds are synthetic
+modeling choices. Scheduler resolution remains 1 µs. A 0.1 µs arrival difference
+cannot yet be represented.
+
+## Simultaneous reception decisions and typed zoom
+
+Power-mode signal changes are settled in scheduler phases after ordinary events
+at the same timestamp drain. All simultaneous arrivals contribute interference
+before acquisition selects the unique strongest eligible arrival. Equal strongest
+arrivals select none. Completion of an older frame precedes new acquisition.
+The capture margin applies to replacement of an existing candidate, independently
+of how new simultaneous arrivals are ordered.
+
+Click the zoom value and type a visible time window such as `100 us`,
+`5 ms`, `2 s`, `1 min` or `0.5 h`. Enter or leaving the field
+applies a valid value. Escape cancels. Unrecognized, zero, negative or
+out-of-range values leave the zoom unchanged. A number without a unit means
+milliseconds. The display supports minutes and hours for larger windows.
+
+## Receiver spectrum view
+
+Add `recordSpectrum="true"` to `JEWirelessChannels` with
+`receptionModel="power"`, then rerun. Choose **View > Spectrum 3D** in the
+results. Recording is optional and off by default; it does not change reception
+or random error decisions. It also works with `showGui="false"`.
+
+Choose a receiver and listening channel. Drag the surface to rotate it and scroll
+to zoom. Height and the dark-blue/cyan/green/yellow/red scale show power spectral density
+in dBm/Hz. The lower plot shows total received channel power in dBm, its noise
+floor, and contributions from individual senders. The time slider and Play button
+show which packets contribute at each instant, including signals that fail decoding.
+A departure removes its power; simultaneous arrivals and departures share one step.
+
+The display uses an **illustrative OFDM-like envelope**: a flat center covering
+90% of the nominal bandwidth and raised-cosine shoulders reaching zero at 140%
+total width. For 22 MHz bands spaced 25 MHz apart, the shoulders overlap. The
+envelope is normalized to preserve recorded packet power. This is a visual shape;
+it does not model individual OFDM subcarriers or change channel interference in
+the simulation. Powers are summed in mW before conversion to dB.
+Time of flight, when enabled, is reflected in receiver-specific arrival times.
+
+`JemulaX_Spectrum_ThreeChannels_RTS_CTS.xml` runs a local RTS/CTS network on
+channels 1, 6 and 11 with several packet sizes. The ETH example adds pedestrian
+mobility and a cell tower.
+
+Spectrum recording has a separate limit of 100,000 received signals per run.
+The view marks truncated recordings. Long traces are paged in windows of 1,500
+exact power intervals rather than averaging away short overlaps. Individual sender
+curves are limited to twelve per window; the total always includes every signal.
+The result folder contains `spectrum.html`, `spectrum-view.js` and the bundled
+Plotly.js 3.1.0 library with its MIT license; no network download is needed to view it.
+
+Validation: run Gradle tests and installDist, then
+`py -3 -m unittest discover -s tools/tests -p test_power_reception.py`.
+
+
+The `JemulaX_Spectrum_ThreeChannels_RTS_CTS.xml` example runs for one second
+on channels 1, 6 and 11. Each channel has three senders offering approximately
+100 packets each, with fixed payload sizes of 256, 768 and 1,400 bytes. RTS/CTS,
+flight time and power reception are enabled. Senders sit 100 m from their receiver and use 10/15/20 dBm.
+RTS/CTS and carrier sensing therefore prevent most same-channel overlaps;
+the short PacketOverlap example retains its synthetic geometry for collision demonstrations. The 3D noise-floor texture is decorative only; it does
+not change simulated noise, packet powers, total-power traces or reception.
+
+Choose **All channels** in the spectrum channel picker to compare them together.
+Each channel has its own station selector, restricted to stations operating on
+that channel. Single-channel mode also offers only compatible station viewpoints.
+Selections are remembered while switching views. The combined surface aligns
+arrival times to the same simulation clock and adds overlapping visual envelopes
+in linear PSD units. The lower 2D graphs stay separate, one per channel with its own noise floor,
+total power and sender traces. Their time axes and inspection cursors share the
+same simulation clock. The combined 3D view is a comparison across stations,
+not a measurement at one physical location.
+No station is retuned and the simulation's radio model is unchanged.
+
+Folding the top header also hides spectrum station/channel selectors and the
+Previous/Next controls. The 3D plot expands to fill the viewport above its
+playback controls and power readouts; the 2D channel graphs remain below,
+available by scrolling. Expanding the triangle restores the normal plot height
+and the selectors.
+
+Animation remains in the View menu when a run has no generated animation;
+the item is grayed out and disabled until an animation is available.
+
+Spectrum 3D also stays in the View menu and is grayed out when spectrum
+recording was not enabled for the run.
+
+Cesium also supports stationary-only scenarios: the playback interval comes from
+the scenario calendar start and simulation duration when no mobile tracks supply
+a clock.
+
+## Geographic exports and ground layers
+
+Enable `generateGoogleEarth="true"` on `JE802Animation` to generate KML and KMZ.
+Use **Options > Download kmz** to save the self-contained geographic snapshot.
+Set `exportTrajectory="true"` for **View > Animation**, with Cesium playback and
+trajectory KML exports. There is no separate Scenario map view.
+
+With `showHeatmaps="true"`, the KMZ includes **Black ground plane** (off),
+**White ground plane** (on), and **Radio Power** (on). Power is about 59% opaque,
+draped directly on terrain without outlines, over the white plane, which supplies a neutral background. Black can be enabled
+as an alternative backdrop. Planes and sampled colors are native KML polygons;
+the KMZ does not depend on external image files. Colors illustrate the existing
+model's summed potential received power, not instantaneous traffic or measured
+coverage. Channel and address heatmaps remain optional, disabled layers.
+
+`JemulaX_ETH_Zurich_Mobile.xml` runs for 30 seconds with a fixed access point
+near ETH Zentrum (47.3764 N, 8.5482 E) and three pedestrians. Their geographic
+waypoints describe illustrative routes, not surveyed campus paths. Transmit
+powers are 15 dBm for the tower and 10 dBm for pedestrians, with RTS/CTS, spectrum
+recording and ground heatmaps. The three-channel spectrum scenario also enables
+ground layers and uses local 100 m links.
+
+The saved-scenario picker shows each run's local date and time, newest first.
+New runs store their wall-clock start time separately from the simulation calendar;
+older runs fall back to the timeline data file's modification time.
+**Options > Download kmz** downloads the geographic export; **Open Folder** follows
+it in Options. Timeline navigation **Help** is a labeled button on the Timeline
+view only. The View menu calls packet inspection **Timeline**.
+
+## Device models in scenario XML
+
+Set `earthModel` on each `JE802Station`:
+
+| Value | Visualization | Meaning of `earthScale_m` |
+|---|---|---|
+| `mobile` | Original Jemula person geometry from `user.dae` | Person height, normally 1.7 m |
+| `cellTower` | Original Jemula802 `Antenna.dae` tower geometry | Tower height, normally 20 m |
+| `groundStation` | Sky-facing circular dish | Dish diameter, capped at 20 m |
+| `satellite` | Spacecraft body and solar arrays | Body width (display scale) |
+| `accessPoint` | Small Wi-Fi mast and radio panel | Device scale |
+| `auto` | Person when moving, access point when fixed | Default for selected type |
+
+For example: `<JE802Station earthModel="cellTower" earthScale_m="20" earthName="Cell 01">`.
+These choose display geometry; radio gain and radiation pattern remain configured
+by `JEAntenna`. Original tower material colors are baked from the bundled textures into triangle colors. KML/KMZ uses self-contained polygons, and Cesium embeds matching
+person geometry. Device pin/point markers are suppressed; labels remain switchable
+in Cesium. Black and white backdrops are full, opaque rectangular ground polygons,
+clamped and tessellated to follow terrain. The semi-transparent power layer is also terrain-draped and borderless,
+over the enabled white backdrop.
+
+The ETH mobile/tower example opens Cesium at a local follow distance (300 m),
+with three pedestrians and a 20 m cell tower. Satellite views retain their
+existing large-scale camera defaults.
+
+### Optional Swiss 3D buildings in Cesium
+
+`showBuildings="true"` on `JE802Animation` enables the Buildings toggle. It is
+available in the ETH example; the layer starts off until toggled on. The viewer loads public
+swisstopo Swiss buildings and samples Swiss terrain to align the building layer
+with the simulation's local zero-height ground reference. This is a visual layer;
+it does not add obstacle loss, indoor propagation or shadowing to the radio model.
+It requires network access. Building data is streamed into Cesium rather than
+bundled in the downloaded KMZ. Source:
+[swisstopo 3D Tiles](https://sys-docs.int.bgdi.ch/visualize-data/3d-tiles.html).
+
+### Walking direction and ground planes in Cesium
+
+Moving person models face their horizontal direction of travel and stay upright.
+A short time window smooths turns, and stationary moments retain the last heading.
+`earthHeading_deg` remains a model-facing offset. The ETH example includes a
+north-to-east turn and pedestrian-scale speeds so the rotation is easy to inspect.
+
+When ground heatmaps are exported, the animation includes a **Ground** selector:
+**Off**, **White**, **Black**, or **Radio power**. Radio power shows the existing
+snapshot layer over white by default. These are imported from the same generated
+KML ground geometry; they are not recalculated by Cesium. Synchronous meshes keep
+them visible without ground-geometry workers; centimetre display offsets prevent
+coincident-layer flicker. Ground layers do not alter the radio simulation.
+
+The ETH example uses an illustrative local path-loss exponent of 2.3, a 200 m
+coverage margin, and a tower-only heatmap (`heatmapSources="fixed"`). This is a
+synthetic local Wi-Fi example, not a calibrated urban propagation model. Buildings
+remain visual and do not add wall loss. `PixelSize_m="5"` and
+`heatmapMaxGrid="96"` preserve roughly 5 m cells over the 400 m square around the
+tower. The optional grid limit accepts 1–128; omitted, it retains the legacy
+24-cell limit. `heatmapSources="all"` preserves the original sum of all stations'
+potential power. These heatmaps are coverage snapshots, not packet activity.

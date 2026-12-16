@@ -249,6 +249,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 .viewMenuPanel button:hover, .viewMenuPanel button:focus-visible { background: var(--control-active); }
 .viewMenuPanel .currentView { box-shadow: inset 2px 0 var(--brand-gold); }
 #themeBtn { display: none; }
+.viewMenuPanel button:disabled { opacity:.4; cursor:default; background:transparent; }
 </style>
 </head>
 <body>
@@ -333,11 +334,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   var topInner = document.getElementById("topControlsInner");
   var topToggle = document.getElementById("topToggle");
   var topOpen = true, topPinned = true, topTimer;
+  window.jemulaTopOpen = function () { return topOpen; };
   function layoutTop() {
     topControls.style.height = (topOpen ? topInner.scrollHeight : 0) + "px";
   }
   function setTop(open) {
     topOpen = open;
+    if (viewer.contentWindow.jemulaSetTopState) viewer.contentWindow.jemulaSetTopState(open);
     topControls.classList.toggle("collapsed", !open);
     topToggle.textContent = open ? "▲" : "▼";
     topToggle.setAttribute("aria-expanded", String(open));
@@ -989,7 +992,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   // shows the one picked.
 
 
-  function buildViewMenu(container, labels, selected, choose) {
+  function buildViewMenu(container, labels, selected, choose, disabled) {
+    disabled = disabled || [];
     container.hidden = false;
     container.removeAttribute("role");
     container.replaceChildren();
@@ -1003,16 +1007,18 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     panel.className = "viewMenuPanel";
     panel.setAttribute("role", "menu");
     panel.setAttribute("popover", "auto");
-    function addItem(text, action, active) {
+    function addItem(text, action, active, unavailable) {
       var item = document.createElement("button");
       item.textContent = text;
+      item.disabled = !!unavailable;
+      if (unavailable) item.title = text === "Spectrum 3D" ? "Spectrum was not recorded for this simulation" : "No animation was generated for this simulation";
       item.setAttribute("role", "menuitem");
       item.className = active ? "currentView" : "";
       item.onclick = function () { panel.hidePopover(); action(); trigger.focus(); };
       panel.appendChild(item);
     }
     labels.forEach(function (label, index) {
-      addItem(label, function () { choose(index); }, index === selected);
+      addItem(label, function () { choose(index); }, index === selected, disabled.indexOf(index) >= 0);
     });
 
     trigger.onclick = function () {
@@ -1027,11 +1033,12 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     panel.onkeydown = function (event) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
-      var items = Array.from(panel.children), index = items.indexOf(document.activeElement);
+      var items = Array.from(panel.querySelectorAll("button:not(:disabled)")), index = items.indexOf(document.activeElement);
+      if (!items.length) return;
       items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1) + items.length) % items.length].focus();
     };
     trigger.onkeydown = function (event) {
-      if (event.key === "ArrowDown") { event.preventDefault(); trigger.click(); panel.firstChild.focus(); }
+      if (event.key === "ArrowDown") { event.preventDefault(); trigger.click(); var first = panel.querySelector("button:not(:disabled)"); if (first) first.focus(); }
     };
     var helpButton = document.createElement("button");
     helpButton.className = "menuHelp";
@@ -1055,9 +1062,14 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       return item;
     }
     var themeItem = helpItem("", function () { try { viewer.contentWindow.document.getElementById("themeBtn").click(); } catch (notReady) {} });
-    helpItem("Data Folder", function () { document.getElementById("savedFolder").click(); });
-    helpItem("Help", function () { try { viewer.contentWindow.jemulaShowHelp(); } catch (notReady) {} });
+    var kmzItem = helpItem("Download kmz", function () { try { viewer.contentWindow.jemulaDownloadKmz(); } catch (notReady) {} });
+    function refreshKmz() {
+      try { kmzItem.disabled = !viewer.contentWindow.jemulaHasKmz(); } catch (notReady) { kmzItem.disabled = true; }
+    }
+    refreshKmz();
+    helpItem("Open Folder", function () { document.getElementById("savedFolder").click(); });
     helpButton.onclick = function () {
+      refreshKmz();
       var dark = document.documentElement.dataset.theme === "dark";
       themeItem.textContent = dark ? "Theme · Dark → Light" : "Theme · Light → Dark";
       var rect = helpButton.getBoundingClientRect();
@@ -1072,7 +1084,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     helpPanel.onkeydown = function (event) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
-      var items = Array.from(helpPanel.children), index = items.indexOf(document.activeElement);
+      var items = Array.from(helpPanel.querySelectorAll("button:not(:disabled)")), index = items.indexOf(document.activeElement);
       items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1) + items.length) % items.length].focus();
     };
     helpButton.onkeydown = function (event) {
@@ -1083,11 +1095,11 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 
   var viewTabs = document.getElementById("viewTabs");
   var drawnTabs = "";
-  window.jemulaTabs = function (labels, selected) {
-    var key = JSON.stringify([labels, selected]);
+  window.jemulaTabs = function (labels, selected, disabled) {
+    var key = JSON.stringify([labels, selected, disabled]);
     if (key === drawnTabs) return;          // every snapshot reports; redraw only on change
     drawnTabs = key;
-    buildViewMenu(viewTabs, labels, selected, selectTab);
+    buildViewMenu(viewTabs, labels, selected, selectTab, disabled);
   };
 
   function selectTab(k) {
@@ -1124,9 +1136,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       const response = await fetch("/api/saved?current=" + encodeURIComponent(current));
       if (!response.ok) return;
       items = await response.json();
+      items.sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)||a.name.localeCompare(b.name));
       picker.replaceChildren();
       for (const item of items) {
-        const option = new Option(item.name, item.url);
+        const date = item.timestamp ? new Date(item.timestamp).toLocaleString(undefined, {
+          year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false
+        }) : "";
+        const option = new Option(date ? date + " · " + item.name : item.name, item.url);
         option.selected = item.path === current;
         picker.add(option);
       }

@@ -173,6 +173,15 @@ public class JE802Control extends JEmula {
 			this.theUniqueStatisticalEvaluation.setPhyModes(this.theListOfPhyModes);
 			setRoutingConstants(aRootElement, xpath);
 			this.createStations(aRootElement, xpath);
+            if (theUniqueWirelessMedium.isSpectrumRecording()) {
+                var nodes = aRootElement.getElementsByTagName("JE802Station");
+                for (int i = 0; i < nodes.getLength(); i++) {
+                    Element station = (Element) nodes.item(i);
+                    Element mib = (Element) station.getElementsByTagName("MIB802.11-1999").item(0);
+                    theTimelineRecorder.setupStation(Integer.parseInt(mib.getAttribute("dot11MACAddress")),
+                            station.getAttribute("earthName"));
+                }
+            }
 		} catch (XPathExpressionException e) {
 			// This try block wraps the construction of the ENTIRE model - GUI,
 			// statistics, medium, visualizer, PHY modes, routing constants and
@@ -224,6 +233,7 @@ public class JE802Control extends JEmula {
 		try {
 			if (theUniqueEarthVisualizer != null) {
 				theTimelineRecorder.setAnimationFile(theUniqueEarthVisualizer.animationFile());
+                theTimelineRecorder.setKmzFile(theUniqueEarthVisualizer.kmzFile());
 			}
 			java.io.File viewer = this.theTimelineRecorder.writeTo(new java.io.File(this.thePath2Results));
 			long skipped = this.theTimelineRecorder.skipped();
@@ -388,6 +398,10 @@ public class JE802Control extends JEmula {
 		JEWirelessMedium wirelessMedium = null;
 		if (channelNode != null) {
 			wirelessMedium = new JEWirelessMedium(theUniqueEventScheduler, theUniqueRandomBaseGenerator, channelNode);
+            if (wirelessMedium.isSpectrumRecording()) {
+                theTimelineRecorder.setSpectrumEnabled(theUniqueEventScheduler.getEmulationEnd().getTimeMs());
+                wirelessMedium.setSpectrumSink(theTimelineRecorder);
+            }
 		} else {
 			this.error("No JEWirelessChannels specified in xml");
 		}

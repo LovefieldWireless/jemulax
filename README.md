@@ -102,3 +102,29 @@ timing assumptions and example parameters.
 
 Set an explicit simulation calendar start with `startDateTime` on `JE802Control`.
 Trace times remain relative and artificial orbital positions are unchanged.
+
+## Power reception and capture
+
+Select `receptionModel="power"` on `JEWirelessChannels` for receiver-local
+signal acquisition, interference and early capture. The default legacy model
+remains available. See the [model specification](docs/power-reception-model.md)
+and focused collision/capture regression tests.
+Thresholds are configurable synthetic defaults; the model is not hardware validated.
+
+Click the packet timeline zoom value to type a duration in us, ms, s, min or h.
+Invalid values are ignored.
+
+The optional **View > Spectrum 3D** display shows received packet energy over
+frequency and time, with a blue-to-red power scale, a total-power step trace,
+and a packet inspection slider. Try
+[`JemulaX_Spectrum_ThreeChannels_RTS_CTS.xml`](my-simulations/scenarios/examples/JemulaX_Spectrum_ThreeChannels_RTS_CTS.xml).
+Enable it with `recordSpectrum="true"` on `JEWirelessChannels` using
+`receptionModel="power"`. See the [user guide](USER_GUIDE.md#receiver-spectrum-view).
+
+## Geographic exports
+
+Use **Options > Download kmz** for the self-contained Google Earth snapshot.
+**View > Animation** opens Cesium playback when `exportTrajectory="true"`.
+Try the [mobile ETH Zurich example](my-simulations/scenarios/examples/JemulaX_ETH_Zurich_Mobile.xml).
+With heatmaps enabled, the KMZ includes black and white ground planes and a
+semi-transparent received-power layer. White and power are enabled by default.

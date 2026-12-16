@@ -98,12 +98,34 @@ window.addEventListener('load', async function() {
     const previous=scroll.scrollTop;
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
     check(scroll.scrollTop>previous,'ArrowDown scrolls vertically');
+    const zoomLabel=document.getElementById('zoomText'), zoomEdit=document.getElementById('zoomInput');
+    function typeZoom(value,key='Enter') {
+      zoomLabel.click();
+      check(!zoomEdit.hidden && document.activeElement===zoomEdit,'Zoom input receives focus');
+      zoomEdit.value=value;
+      zoomEdit.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+      check(zoomEdit.hidden && !zoomLabel.hidden,'Zoom editor closes');
+    }
+    for(const [value,label] of [['100 us','100 µs'],['250 μs','250 µs'],['5ms','5.0 ms'],
+                               ['2 s','2.0 s'],['1 min','1.0 min'],['0.5 h','30 min'],['1h','1.0 h'],
+                               ['2','2.0 ms'],['1e2us','100 µs']]) {
+      typeZoom(value);
+      check(zoomLabel.firstChild.textContent===label,'Typed zoom '+value+' gives '+label);
+    }
+    const unchanged=zoomLabel.textContent;
+    for(const value of ['nonsense','0ms','-1s','Infinity s','5 minutes','1ms junk','1e999h']) {
+      typeZoom(value);
+      check(zoomLabel.textContent===unchanged,'Ignore invalid zoom '+value);
+    }
+    typeZoom('2 h','Escape');
+    check(zoomLabel.textContent===unchanged,'Escape cancels typed zoom');
     check(window.testErrors.length===0,'No viewer JavaScript errors: '+window.testErrors.join('; '));
     document.body.dataset.testResult='PASS';
   } catch(error) {document.body.dataset.testResult='FAIL: '+error.message;}
 });
 </script></body>`);
 fs.writeFileSync(target, html);
+try {
 const result = spawnSync(chrome, ['--headless', '--disable-gpu',
   '--user-data-dir='+path.join(testDirectory, 'chrome-profile'), '--window-size=1200,800',
   '--virtual-time-budget=4000', '--dump-dom', 'file:///'+target.replaceAll('\\','/')],
@@ -112,3 +134,9 @@ if (result.error) throw result.error;
 const outcome = (result.stdout || '').match(/data-test-result="([^"]*)"/);
 assert.equal(outcome?.[1], 'PASS', outcome?.[1] || result.stderr || 'Chrome did not complete the checks');
 console.log('PASS: scroll to last station, hide/reflow, live snapshot, checkbox restore, active station filter, show all, wheel, keyboard, no JavaScript errors.');
+
+} finally {
+  // Only remove the one directory created by this invocation.
+  assert.equal(path.dirname(testDirectory), path.resolve('results'));
+  fs.rmSync(testDirectory, {recursive:true,force:true,maxRetries:5,retryDelay:100});
+}

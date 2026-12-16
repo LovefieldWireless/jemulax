@@ -90,6 +90,11 @@ public class JEEventList {
 	 * Ordering semantics are untouched: same TreeMap, same per-timestamp
 	 * FIFO bucket, same removal rule.
 	 */
+    /** Inspect the earliest event without changing FIFO ordering. Null means empty. */
+    public JEEvent peekFirst() {
+        return treeMap.isEmpty() ? null : treeMap.firstEntry().getValue().getFirst();
+    }
+
 	public JEEvent removeFirst() {
 	    JEEvent event = null;
 	    if(!treeMap.isEmpty()){
