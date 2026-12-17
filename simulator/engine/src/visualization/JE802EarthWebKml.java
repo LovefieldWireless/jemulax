@@ -93,6 +93,8 @@ final class JE802EarthWebKml {
             Element data=child(marker,"ExtendedData");
             metadata(data,"earthModel",device.type());
             metadata(data,"earthScale_m",String.valueOf(device.size()));
+            metadata(data,"earthHeading_deg",String.valueOf(device.heading()));
+            metadata(data,"earthTilt_deg",String.valueOf(device.tilt()));
             metadata(data,"antennaPattern",sampled.isGaussian()?"gaussian":"legacy");
             metadata(data,"gain_dBi",String.valueOf(sampled.getGain_dBi()));
             metadata(data,"beamHalfAngle_deg",String.valueOf(sampled.getApertureAngle()));

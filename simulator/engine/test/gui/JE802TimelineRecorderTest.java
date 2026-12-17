@@ -22,6 +22,20 @@ class JE802TimelineRecorderTest {
 	Path dir;
 
     @Test
+    void results_page_is_the_entry_point_with_or_without_packet_recording() throws IOException {
+        JE802TimelineRecorder recorder = new JE802TimelineRecorder("orbits.xml");
+        for (boolean packets : new boolean[]{false, true}) {
+            recorder.setPackets(packets);
+            Path page = recorder.writeTo(dir.toFile()).toPath();
+            assertEquals(dir.resolve("index.html"), page);
+            String html = Files.readString(page);
+            assertTrue(html.contains("src=\"timeline.js\""));
+            assertTrue(html.contains("id=\"animation\""));
+            assertTrue(Files.isRegularFile(dir.resolve("timeline.js")));
+        }
+    }
+
+    @Test
     void kmz_is_exported_independently_of_animation() throws IOException {
         JE802TimelineRecorder recorder = new JE802TimelineRecorder("map.xml");
         assertFalse(payload(recorder).contains("mapFile"));
@@ -44,6 +58,19 @@ class JE802TimelineRecorderTest {
         assertTrue(output.contains("\"spectrumCutMs\":null"));
         assertTrue(Files.exists(dir.resolve("spectrum.html")));
         assertTrue(Files.size(dir.resolve("plotly-3.1.0.min.js")) > 1_000_000);
+    }
+
+    @Test
+    void spectrum_window_clips_crossing_arrivals_and_ignores_later_signals() throws IOException {
+        JE802TimelineRecorder recorder = new JE802TimelineRecorder("orbit.xml");
+        recorder.setSpectrumEnabled(220);
+        for (double time : new double[]{219.875, 220, 5000}) {
+            recorder.addSpectrumSignal(ms(time), ms(1), 66, 6, 2, "data", 1, 1e-9, 3e-12, 2437, 22);
+        }
+        String output = payload(recorder);
+        assertTrue(output.contains("\"spectrumEndMs\":220.0"));
+        assertTrue(output.contains("\"spectrum\":[219.875,0.125,66.0,6.0,2.0,0.0,1.0,1.0E-9,3.0E-12,2437.0,22.0]"));
+        assertTrue(output.contains("\"spectrumCutMs\":null"));
     }
 
     @Test

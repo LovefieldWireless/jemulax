@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 TOOLS=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(TOOLS))
 from generate_constellation import specifications, visibility_report, GROUND_STATIONS
+from generate_madrid_exchange import EXAMPLES, scenario
 from generate_orbit_trace import orbit, EARTH_ROTATION_RAD_S
 
 class ConstellationTest(unittest.TestCase):
@@ -68,6 +69,26 @@ class ConstellationTest(unittest.TestCase):
             self.assertLess(min(latitudes),-inclination_by_file[name]+.1)
             self.assertLessEqual(max(map(abs,latitudes)),inclination_by_file[name]+.000001)
         self.assertTrue(all(s.find('JE802TrafficGen').get('type')=='disabled' for s in satellites))
+
+    def test_madrid_pair_changes_only_propagation_and_output_folder(self):
+        variants = []
+        for enabled in (True, False):
+            name, xml = scenario(enabled)
+            self.assertEqual(xml, (EXAMPLES / (name + '.xml')).read_text(encoding='utf-8'))
+            root = ET.fromstring(xml)
+            channels = root.find('JEWirelessChannels')
+            self.assertEqual(str(enabled).lower(), channels.attrib.pop('timeOfFlight'))
+            self.assertEqual('220', channels.get('spectrumEnd_ms'))
+            self.assertEqual('true', channels.get('recordSpectrum'))
+            self.assertEqual('results/' + name, root.find('.//JE802StatEval').attrib.pop('Path2Results'))
+            self.assertEqual('5725712', root.find('JE802Control').get('EmulationDuration_ms'))
+            self.assertEqual(77, len(root.findall('JE802Station')))
+            active = {s.get('earthName'): (t.get('DA'), t.get('starttime_ms'))
+                      for s in root.findall('JE802Station')
+                      for t in s.findall('JE802TrafficGen') if t.get('type') != 'disabled'}
+            self.assertEqual({'Sat01': ('66', '0'), 'Ground Station Madrid': ('2', '100')}, active)
+            variants.append(ET.tostring(root))
+        self.assertEqual(*variants)
 
     def test_higher_minimum_elevation_reduces_geometric_visibility(self):
         traces=[orbit(inclination=s['inclination_deg'],sample_count=32,plane_offset=s['plane_offset_deg'],phase=s['phase_deg'])[0] for s in specifications()]

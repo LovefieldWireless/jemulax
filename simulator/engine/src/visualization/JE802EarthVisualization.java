@@ -90,8 +90,8 @@ public class JE802EarthVisualization extends JEmula {
             if ("points".equals(animation.getAttribute("satelliteDisplay"))) {
                 JE802ConstellationExport.write(animation, stations, results, filename);
                 kmzFile = filename + ".kmz";
-                animationFile = "animation/" + filename + "-cesium.html";
-                message("Lightweight constellation snapshot and Cesium animation written.");
+                animationFile = "animation/" + filename + JE802EarthPlayer.SUFFIX;
+                message("Lightweight constellation snapshot and JemulaX Earth animation written.");
                 return;
             }
             var document = new JE802EarthWebKml(animation, stations, medium, results, filename).build();
@@ -114,8 +114,8 @@ public class JE802EarthVisualization extends JEmula {
             kmzFile = filename + ".kmz";
             if ("true".equals(animation.getAttribute("exportTrajectory"))) {
                 JE802TrajectoryExport.write(animation, stations, document, results, filename);
-                animationFile = "animation/" + filename + "-cesium.html";
-                message("CesiumJS viewer and time-stamped trajectory KML written.");
+                animationFile = "animation/" + filename + JE802EarthPlayer.SUFFIX;
+                message("JemulaX Earth viewer and time-stamped trajectory KML written.");
             }
             message("Google Earth Web files written: " + results.resolve(filename + ".kml"));
         } catch (Exception e) {

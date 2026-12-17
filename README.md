@@ -14,13 +14,17 @@ Geographic exports target **Google Earth Web**: devices, satellite solar panels,
 and antenna beams are native KML polygons in one self-contained KML or KMZ file.
 Try the [Bern satellite example](my-simulations/scenarios/examples/JemulaX_Bern_Downlink_3D.xml),
 or the [moving satellite pass](my-simulations/scenarios/examples/JemulaX_Bern_Satellite_Pass.xml)
-with mobility traces, time-stamped KML, and CesiumJS playback.
+with mobility traces, time-stamped KML, and offline JemulaX Earth playback.
 The [64-satellite constellation](my-simulations/scenarios/examples/JemulaX_Constellation_64.xml)
 adds 64 inclined, non-polar orbital planes; see the [constellation guide](docs/satellite-constellation.md).
 The [real Starlink example](docs/starlink-constellation.md) uses a pinned
 11,147-satellite catalogue and SGP4 with radio disabled.
 
-![JemulaX satellite constellation in Cesium](docs/assets/CesiumExample.png)
+![JemulaX Earth satellite constellation](docs/assets/JemulaX-Earth.png)
+
+[JemulaX Earth](docs/earth-player.md) generates a self-contained WebGL 2 player.
+Explore the tilted globe, satellite models, beams and antenna dishes, or turn on
+local swisstopo buildings in the ETH Zurich example.
 
 ## Get started
 
@@ -35,6 +39,10 @@ From the project folder, start the browser console:
 Open <http://localhost:8080/>, choose an example scenario, and press **Run**.
 The console shows the run log, results, and packet timeline. It also compiles
 your custom algorithms before each run.
+
+To reopen a run locally, open `results/<run>/index.html`. Use **View** to
+switch between Animation, Throughput, Delay, the packet timeline and any
+additional plots available for that run.
 
 See the **[JemulaX User Guide](USER_GUIDE.md)** for a first-run walkthrough,
 command-line runs, Docker output, scenario editing, experiment comparisons,
@@ -97,9 +105,9 @@ uses the station names from XML. It follows the system theme until a manual
 choice is saved. Station and top-control panels hide after three seconds
 and can be pinned by double-clicking their triangle buttons.
 
-Generated Cesium players and their track files live in each result folder's
-`animation/` subfolder. An Animation tab embeds the player alongside Packets,
-Throughput and Delay. See the [user guide](USER_GUIDE.md) for the controls,
+Generated JemulaX Earth players and their track files live in each result folder's
+`animation/` subfolder. Choose **View > Animation** in `index.html` to open
+the embedded player. See the [user guide](USER_GUIDE.md) for the controls,
 timing assumptions and example parameters.
 
 Set an explicit simulation calendar start with `startDateTime` on `JE802Control`.
@@ -126,7 +134,7 @@ Enable it with `recordSpectrum="true"` on `JEWirelessChannels` using
 ## Geographic exports
 
 Use **Options > Download kmz** for the self-contained Google Earth snapshot.
-**View > Animation** opens Cesium playback when `exportTrajectory="true"`.
+**View > Animation** opens JemulaX Earth playback when `exportTrajectory="true"`.
 Try the [mobile ETH Zurich example](my-simulations/scenarios/examples/JemulaX_ETH_Zurich_Mobile.xml).
 With heatmaps enabled, the KMZ includes black and white ground planes and a
 semi-transparent received-power layer. White and power are enabled by default.

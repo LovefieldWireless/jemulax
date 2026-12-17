@@ -15,17 +15,16 @@ deadlines and adjusts NAV reservations. Delay is sampled at emission and rounded
 to microseconds. Fixed-channel examples are supported. Motion during flight,
 Earth obstruction and Doppler remain outside this implementation.
 
-Viewer templates live in simulator/engine/webui/viewer. Cesium lives in
-simulator/engine/webui/cesium-trajectory.html. Change templates for future runs.
-Existing result pages are copies and may need refreshing during manual checks.
-Full-fleet Cesium uses cesium-constellation.html; see docs/starlink-constellation.md.
+Viewer templates live in simulator/engine/webui/viewer. The self-contained WebGL 2
+player in simulator/engine/webui/earth serves both KML and fleet exports.
+Edit these templates for future runs. Existing result pages are copies.
+See docs/earth-player.md and docs/starlink-constellation.md.
 Keep unsupported Beams visible but disabled and selected orbits enabled initially.
 Geometry-only radioEnabled=false bypasses the dense radio cache and rejects traffic.
 Options > Grid appears only in Timeline and toggles grid lines and time labels.
 With no positive throughput samples, default to Animation when available.
-Detailed Earth imagery uses Cesium globe layers over the embedded NASA base;
-never add a fallback sphere that can occlude the detailed imagery. The red/white
-compass follows geographic heading and resets north while preserving Follow.
+Keep the NASA maps and optional Esri detail in the same globe shader.
+The red/white compass follows geographic heading and resets north while preserving Follow.
 Starlink generation uses versioned catalogue provenance, not file modification dates.
 Run tools/tests/constellation-navigation.cjs for the full-fleet HTTP browser check.
 Animation files belong in the result folder's animation subfolder. Keep their
@@ -75,12 +74,12 @@ on, export optional black plus enabled white/power ground layers; translucent
 power polygons sit above white. Preserve self-contained native geometry in KMZ.
 
 Device earthModel values include mobile (original user.dae person), cellTower,
-groundStation (dish), satellite and accessPoint. Keep KML and Cesium geometry
+groundStation (dish), satellite and accessPoint. Keep KML and JemulaX Earth geometry
 consistent, hide device pin/point icons, and preserve radio settings independently.
 Ground backdrops are opaque terrain-draped rectangles under translucent power.
 
 Cell towers reuse Antenna.dae geometry/material colors. Optional showBuildings
-loads public Swiss 3D Tiles and normalizes their display ground elevation; it
+embeds converted local swisstopo geometry at display ground level. It
 does not change simulation coordinates or add building attenuation.
 
 TXOP uses per-AC MIB802.11e dot11EDCATXOPLimit in integer microseconds,

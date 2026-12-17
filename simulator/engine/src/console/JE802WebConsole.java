@@ -1,5 +1,8 @@
 package console;
 
+import static gui.JE802TimelineRecorder.RESULTS_PAGE;
+
+import gui.SavedResults;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -8,6 +11,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -512,11 +516,11 @@ public final class JE802WebConsole {
 					emptyTimelinePayload().getBytes(StandardCharsets.UTF_8));
 			return;
 		}
-		if (path.endsWith("/timeline.html")) {
-			try (InputStream in = JE802WebConsole.class.getResourceAsStream("/viewer/timeline.html")) {
+		if (path.endsWith("/" + RESULTS_PAGE) || path.endsWith("/timeline.html")) {
+			try (InputStream in = JE802WebConsole.class.getResourceAsStream("/viewer/" + RESULTS_PAGE)) {
 				if (in == null) {
 					send(exchange, 500, "text/plain",
-							"timeline.html missing from the classpath".getBytes(StandardCharsets.UTF_8));
+							(RESULTS_PAGE + " missing from the classpath").getBytes(StandardCharsets.UTF_8));
 					return;
 				}
 				send(exchange, 200, "text/html; charset=utf-8", in.readAllBytes());
@@ -679,11 +683,14 @@ public final class JE802WebConsole {
 		sendJson(exchange, 200, "{\"state\":\"stopping\"}");
 	}
 
-	/** Serves a finished run's own result files, and nothing else. */
-
 	/** Discover finished sibling results independently of this console session. */
 	private void handleSaved(HttpExchange exchange) throws IOException {
-		Path root = baseDir.resolve("results").toRealPath();
+		Path results = baseDir.resolve(RESULTS_ROOT);
+		if (!Files.isDirectory(results)) {
+			sendJson(exchange, 200, "[]");
+			return;
+		}
+		Path root = results.toRealPath();
 		Path parent = root;
 		String requested = query(exchange).get("current");
 		if (requested != null && !requested.isBlank()) {
@@ -691,40 +698,21 @@ public final class JE802WebConsole {
 			if (!current.equals(root) && current.startsWith(root) && Files.isDirectory(current)
                     && current.toRealPath().startsWith(root)) parent = current.getParent();
 		}
-		record Saved(Path folder, long timestamp) { }
-        var saved = new java.util.ArrayList<Saved>();
-        try (Stream<Path> paths = Files.list(parent)) {
-            for (Path folder : paths.filter(Files::isDirectory).collect(Collectors.toList())) {
-                if (!folder.toRealPath().startsWith(root) || !Files.isRegularFile(folder.resolve("timeline.html"))) continue;
-                saved.add(new Saved(folder, savedResultTime(folder)));
-            }
-        }
-        saved.sort(java.util.Comparator.comparingLong(Saved::timestamp).reversed().thenComparing(item -> item.folder().toString()));
         StringBuilder json = new StringBuilder("[");
-        for (Saved item : saved) {
-            Path folder = item.folder();
+        for (SavedResults.Run item : SavedResults.list(parent)) {
+            if (!item.page().toRealPath().startsWith(root)) continue;
+            Path folder = item.page().getParent();
             if (json.length() > 1) json.append(',');
             String relative = root.relativize(folder).toString().replace('\\', '/');
+            String urlPath = URLEncoder.encode(relative, StandardCharsets.UTF_8)
+                .replace("+", "%20").replace("%2F", "/");
             json.append("{\"name\":").append(jsonString(folder.getFileName().toString()))
                 .append(",\"path\":").append(jsonString("results/" + relative))
                 .append(",\"timestamp\":").append(item.timestamp())
-                .append(",\"url\":").append(jsonString("/saved/" + relative + "/timeline.html")).append('}');
+                .append(",\"url\":").append(jsonString("/saved/" + urlPath + "/" + item.page().getFileName())).append('}');
         }
 		sendJson(exchange, 200, json.append(']').toString());
 	}
-
-    /** Run wall-clock time, independent of simulation calendar dates and viewer refreshes. */
-    static long savedResultTime(Path folder) throws IOException {
-        Path data = folder.resolve("timeline.js");
-        if (Files.isRegularFile(data)) {
-            try (var input = Files.newInputStream(data)) {
-                String header = new String(input.readNBytes(4096), StandardCharsets.UTF_8);
-                var match = java.util.regex.Pattern.compile("\\\"runStartedAt\\\"\\s*:\\s*([0-9]+)").matcher(header);
-                if (match.find()) try { return Long.parseLong(match.group(1)); } catch (NumberFormatException ignored) { }
-            }
-        }
-        return Files.getLastModifiedTime(Files.isRegularFile(data) ? data : folder.resolve("timeline.html")).toMillis();
-    }
 
 	/** Serve persisted results with canonical containment checks. */
 	private void handleSavedFile(HttpExchange exchange) throws IOException {

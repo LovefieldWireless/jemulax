@@ -21,10 +21,35 @@ window.addEventListener('load', async()=>{
   const check=(ok,message)=>{if(!ok)throw Error(message);};
   const wait=()=>new Promise(r=>setTimeout(r,100));
   try {
-    for(let i=0;i<100 && !document.documentElement.dataset.spectrumReady;i++)await wait();
-    check(document.documentElement.dataset.spectrumReady==='true','Spectrum renders');
+    const ready=async()=>{
+      for(let i=0;i<80 && document.documentElement.dataset.spectrumReady!=='true';i++)await wait();
+      check(document.documentElement.dataset.spectrumReady==='true','Spectrum renders '+viewerErrors.join(', '));
+    };
+    await ready();
     check(!document.getElementById('play') && !document.getElementById('time') && !document.getElementById('playback'),'No playback controls');
     const surface=document.getElementById('surface');
+    check(surface.data[0].x.length*surface.data[0].y.length<=14000,'Bound the combined surface');
+    const windows=document.getElementById('window');
+    check(!windows.hidden && windows.options.length>1,'Long recordings are paged');
+    const boundary=surface.data[0].x.at(-1);
+    document.getElementById('next').click();
+    await ready();
+    check(surface.data[0].x[0]===boundary,'Adjacent windows share an exact boundary');
+    for(let i=0;i<12;i++){
+      windows.selectedIndex=i%windows.options.length;
+      windows.dispatchEvent(new Event('change'));
+    }
+    windows.selectedIndex=windows.options.length-1;
+    windows.dispatchEvent(new Event('change'));
+    await ready();
+    check(surface.data[0].x.at(-1)===JemulaSpectrumDebug.intervals.at(-1).b,'Rapid changes reach the last packet');
+    const channel=document.getElementById('channel');
+    channel.value="6";channel.dispatchEvent(new Event('change'));
+    await ready();
+    check(surface.data[0].y.length===35 && document.querySelectorAll('.channelPower').length===1,'Single channel resolution and traces');
+    channel.value="all";channel.dispatchEvent(new Event('change'));
+    await ready();
+    check(document.querySelectorAll('.channelPower').length===3,'Restore all three power plots');
     const clock=document.getElementById('clock');
     const point=Number(surface.data[0].x[3]);
     surface.emit('plotly_click',{points:[{x:point}]});

@@ -11,7 +11,7 @@ validation procedures and technical notes from the former project README.
 - [Start](#start)
 - [Your first simulation](#your-first-simulation)
 - [Google Earth Web export](#google-earth-web-export)
-- [Satellite trajectories and CesiumJS](#satellite-trajectories-and-cesiumjs)
+- [Satellite trajectories and JemulaX Earth](#satellite-trajectories-and-jemulax-earth)
 - [Verifying nothing broke](#verifying-nothing-broke)
 - [Adding a scenario](#adding-a-scenario)
 - [Comparing two scenarios](#comparing-two-scenarios-read-this-before-reporting-a-difference)
@@ -70,8 +70,8 @@ after the simulator changed.
 
 Each run writes, into `results/<name>/` (the scenario's `Path2Results`),
 `.csv` (data), `.m` (the same data as a MATLAB/Octave matrix), for scenarios
-with `generateGoogleEarth="true"` a self-contained `.kml` and `.kmz` for Google Earth Web, and `timeline.html`, the timeline and
-plots as the console shows them.
+with `generateGoogleEarth="true"` a self-contained `.kml` and `.kmz` for Google
+Earth Web, and `index.html`, the full JemulaX results page.
 
 **From the command line** - for scripts, batches and the notebooks - runs
 need no console, from the project folder:
@@ -84,13 +84,15 @@ java -cp "simulator/engine/build/install/engine/lib/*" emulator.JE802Starter my-
 ```
 
 When packet recording is disabled (`showGui="false"`), **View > Timeline**
-stays visible but is grayed out; the first available plot opens instead.
+stays visible but is grayed out. If the run has an animation and no positive
+throughput samples, the viewer opens **Animation** by default.
 Enable **Show packet timeline** in the console or set `showGui="true"` and
 rerun to make Timeline available.
 
-Every run writes `timeline.html` into its results folder: one page with the
-run's Throughput and Delay, the plots its algorithms draw (`ShowPlot="true"`),
-and - with `showGui="true"` - the packet timeline (frames, backoff, NAV). A run
+Open `index.html` in a run's results folder and use **View** to select
+Throughput, Delay, Animation, Spectrum 3D, algorithm plots or the packet timeline.
+Keep `timeline.js` and any animation or spectrum files beside the page in their
+original locations. Older runs may have only `timeline.html`. A run
 with `showGui="true"` or `ShowPlot="true"` opens that page in your browser when
 it is done; there is no Java window, and the command ends on its own. For
 batches, set `JEMULA_OPEN_BROWSER=0` so nothing opens. In the console, the
@@ -152,7 +154,7 @@ polygon devices, solar panels for satellites, translucent antenna beams, footpri
 outlines, sampled ground heatmaps, throughput links, and traffic bars. The `.kml`
 is self-contained; the `.kmz` contains the same scene as `doc.kml`. Import either
 file into Google Earth Web. There are no COLLADA/GLB imports or texture downloads.
-Google Earth Web is the supported snapshot viewer; CesiumJS provides optional trajectory playback.
+Google Earth Web is the supported snapshot viewer; JemulaX Earth provides optional trajectory playback.
 
 Export uses a **static snapshot**: `snapshotTime_ms` on `JE802Animation` selects
 a simulation time in milliseconds inside the evaluation period; its default is
@@ -204,7 +206,7 @@ example. `PixelSize_m` still sets the sampling resolution before export.
 Exports generated before this format change contain legacy model references and
 need to be regenerated. Numeric CSV and MATLAB results are unaffected; KML/KMZ
 regression baselines necessarily change with the new display format.
-## Satellite trajectories and CesiumJS
+## Satellite trajectories and JemulaX Earth
 
 The [Bern satellite pass](my-simulations/scenarios/examples/JemulaX_Bern_Satellite_Pass.xml)
 now starts 10° before its northbound Zimmerwald crossing and completes one circular
@@ -219,29 +221,20 @@ Run it from the console, or:
 ./gradlew run --args="my-simulations/scenarios/examples/JemulaX_Bern_Satellite_Pass.xml"
 ```
 
-Open `JemulaX_Bern_Satellite_Pass-cesium.html` by clicking its name in the console's
-results list. The page can be opened directly from disk using its bundled Earth surface.
-Serve it over **HTTP** for live imagery and Cesium globe workers. For command-line runs, serve the results folder locally:
+Open `results/JemulaX_Bern_Satellite_Pass/index.html` and select
+**View > Animation**. For the standalone player, double-click
+`results/JemulaX_Bern_Satellite_Pass/animation/JemulaX_Bern_Satellite_Pass-earth.html`.
+JemulaX Earth runs locally in a WebGL 2 browser. Playback, the Earth maps, models
+and tracks work offline. Optional **Online imagery** requests Esri tiles when
+following or exploring and sends the displayed tile coordinates to the imagery service.
 
-```bash
-python -m http.server 8765 --bind 127.0.0.1 --directory results/JemulaX_Bern_Satellite_Pass
-```
-
-Then open <http://localhost:8765/JemulaX_Bern_Satellite_Pass-cesium.html>.
-On Windows, `py -3 -m http.server ...` is an alternative Python launcher.
-The player loads pinned CesiumJS 1.147 and public Esri imagery over the internet;
-no Cesium ion token or account is required. It offers play/pause, speed control,
-time scrubbing, satellite follow, side view, overview, restart, and KML download.
-Choose **Side view** for a low-angle view across the satellite and beam. Drag
-to orbit and scroll to zoom; your camera angle and distance stay in place as
-the satellite moves. **Follow satellite** restores the original camera preset.
-**Quality** defaults to High, rendering at native device resolution or at least
-2× CSS resolution, with finer globe detail and a larger tile cache. Ultra uses
-at least 3× resolution and requests still finer map detail; Native reduces GPU
-and tile-loading demand. Map detail refines as imagery downloads; pause at a
-desired view and wait for **Map detail ready** before capturing a still. The beam
-and footprint move with the satellite. Cesium positions interpolate linearly
-between exported samples by default. The orbit example uses `trajectoryPlayback="smooth"` for continuous movement. Use `trajectoryPlayback="step"` for stepped playback,
+Choose a station or satellite. The camera button beside **Alps** cycles through
+**Follow** to ride along, **Inspect** for a close-up and **Overview** to watch
+Earth rotate beneath the orbits. The button shows the active mode.
+Drag to rotate, scroll or pinch to zoom, and click the compass to orient north.
+The Sun button frames the solar disc beside Earth. **Earth axis** draws the polar
+axis and equator. The footer controls playback speed, direction, loop and time.
+JemulaX interpolates Cartesian positions between exported samples by default. The orbit example uses `trajectoryPlayback="smooth"` for continuous movement. Use `trajectoryPlayback="step"` for stepped playback,
 holding each exported position until the next trace sample. Change it to
 `smooth` for interpolated playback; simulation trace interpolation is unchanged.
 
@@ -298,17 +291,17 @@ Each run produces:
 
 | File suffix | Purpose |
 |---|---|
+| `index.html` | Full results page with the JemulaX logo and View menu |
+| `timeline.js` | Run data loaded by the results page |
 | `.kml` / `.kmz` | Native polygon snapshot for Google Earth Web at `snapshotTime_ms` |
 | `-trajectory.kml` | Google Earth Web: native trajectory paths, a 3D device snapshot, and position markers with UTC timestamps in descriptions |
-| `-cesium-track.kml` | Cesium animation: `gx:Track` positions with UTC timestamps and device drawing metadata |
-| `-cesium.html` | CesiumJS playback reading an embedded copy of the Cesium-specific track KML |
+| `animation/*-track.kml` | UTC `gx:Track` positions and device metadata |
+| `animation/*-earth.html` | Self-contained JemulaX Earth player with embedded tracks or point catalogue |
 
-The Cesium track KML's drawing metadata lets the supplied Cesium player recreate
-moving satellite bodies and solar arrays without loading model files. Google Earth Web does not support `gx:Track`; import the native `-trajectory.kml`
-there. It shows the full path and snapshot, with a hidden folder of time-stamped
-position markers that can be enabled for inspection. Animation is provided by CesiumJS. The Cesium beam is a
-geometric intersection with its WGS84 ellipsoid; the simulator snapshot uses its
-existing spherical Earth model. Neither is a measured signal-coverage contour.
+For Google Earth Web import `-trajectory.kml`. Its hidden sample folder contains
+time-stamped position markers. The animation intersects beams with WGS84.
+The simulator snapshot uses its existing spherical Earth. Both illustrate geometry.
+
 ## Verifying nothing broke
 
 Two layers, and they catch different things — run both.
@@ -383,10 +376,10 @@ behavior; where the two differ the test says so in a comment and predicts its
 own death, which is how four of them came to go red at exactly the right
 moment.
 
-**3. The timeline page** (visual):
+**3. The results page** (visual)
 
 Run a scenario in the console (`jemula`), or open any run's
-`timeline.html`. The page is the part of this project a student actually
+`index.html`. The page is the part of this project a student actually
 looks at, and the part neither layer above can see: the harness compares
 numbers, and unit tests do not look at a screen. Every visual defect found so
 far was found by a person looking at it. An algorithm's plots
@@ -695,7 +688,7 @@ If you enable channel switching, treat every number it produces as unverified.
 
 - `my-simulations/` (scenarios, algorithms) and `results/` — what you edit and what runs write (see the top).
 - `simulator/kernel/` — the DES kernel (originally `jemula`, from Bitbucket).
-- `simulator/engine/` — the 802.11 engine, the console and the timeline page
+- `simulator/engine/` — the 802.11 engine, the console and the results page
   (originally `jemula802`, from Bitbucket).
 - `_project/` — everything about *this* modernization effort: the guide, the
   plan, working notes, and the golden-master harness. Not part of upstream
@@ -752,22 +745,15 @@ satellite spacing: 64 satellites alone do not guarantee continuous global covera
 After changing orbit altitude, regenerate the trace and set the XML duration
 from the JSON `duration_ms`; update mobility/export intervals if sampling changes.
 
-The Cesium viewer opens in Follow mode, 1,800 km from the satellite with a downward camera pitch of about 52°. Overview provides the whole-Earth view. Its NASA Blue Marble global
-map is embedded in the generated HTML, so the globe remains visible when opened
-directly from disk or when live Esri imagery cannot load. Live imagery adds zoomed-in
-detail when available; A synchronous textured Earth surface also remains visible if globe mesh workers are blocked;
-CesiumJS itself still needs internet access. Use **Follow
-satellite** or **Side view** for a close view, and **Overview** to return to Earth.
+The satellite pass opens in Follow mode, 1,800 km from the satellite with a
+downward camera pitch of about 52°. Overview initially uses ecliptic north as
+its vertical reference. Earth rotates about its tilted polar axis as the simulation
+advances. The apparent angle depends on the camera direction. The Sun direction,
+daylight and night lights use the scenario clock. Stars are illustrative.
+[Rendering and model generation](docs/earth-player.md) covers the coordinate
+frames, imagery and conversion of local building data.
 
-**Overview** uses a camera fixed in the orbit generator's inertial frame, so
-Earth rotates underneath it as simulation time advances. Drag and zoom adjust
-the view within that frame. The Earth rotation rate is the same 7.2921150e-5 rad/s
-used for the trace; no external orientation tables are needed. **Follow satellite**
-and **Side view** remain attached to the satellite. At the default 20× playback
-speed, Earth turns about 5° per minute of wall-clock playback; scrubbing time
-also shows the rotation.
-
-For orbital examples, `trajectoryFrame="inertial"` makes the Cesium orbit line
+For orbital examples, `trajectoryFrame="inertial"` makes the JemulaX Earth orbit line
 fixed in space: the viewer undoes Earth rotation separately at every recorded
 sample time, then displays that curve in the same inertial frame as Overview.
 The satellite advances along that curve while Earth rotates underneath it.
@@ -776,17 +762,10 @@ The default `earthFixed` mode preserves ground-mobility traces. Exported KML
 coordinates remain Earth-fixed; Google Earth Web still shows the historical
 Earth-relative trajectory because it has no inertial animation mode.
 
-Cesium exaggerates model sizes for visibility: the satellite uses a 20 km body
-(96 km total span), fixed in world space so it shrinks naturally when zooming out. The ground
-dish uses 5% of the satellite's full screen span in Overview and 10% in Side
-view and Follow satellite. Both resize with zoom
-and use synchronous geometry so direct file opening does not depend on geometry
-workers. These are viewer-only display sizes; Google Earth KML/KMZ retains the
-configured 20 m ground dish and 1 km satellite span, with positions and beam
-geometry unaffected.
-
-Cesium hides satellite labels when the camera-to-satellite line intersects Earth,
-including when the viewer is using the bundled Earth surface.
+JemulaX Earth displays a 20 km body and 96 km satellite span. In orbital scenes
+the dish diameter is 9.6 km in Follow and 4.8 km in Overview. Both shrink naturally
+with perspective. The physical dimensions and positions in the KML/KMZ are
+unchanged. Earth occludes labels on the far side of the globe.
 
 ### Time-varying antenna direction and gain
 
@@ -836,7 +815,7 @@ in the generated example and can be edited independently in each row. The
 antenna trace uses `target` commands so steering remains accurate as the
 satellite moves, without storing thousands of redundant direction samples.
 
-Cesium embeds the antenna commands in its generated KML/HTML and uses them for
+JemulaX Earth embeds the antenna commands in its generated KML/HTML and uses them for
 the moving beam. Stepped playback advances pointing commands with the displayed
 position; command-change timestamps are retained as additional position samples.
 Beam opacity reflects gain relative to the configured baseline. In Gaussian
@@ -865,13 +844,12 @@ the [Basilisk simple-antenna model](https://avslab.github.io/basilisk/develop/Do
 
 Sat01 uses **20 dBi**, giving **19.08° full 3 dB width**. Gain changes in its
 antenna trace automatically update both radio gain and the visible cone width.
-Ground Station Bern uses **10 dBi**, giving a broader **60.34° full width**,
+Ground Station Bern uses **7 dBi**, giving a broader **85.2° full width**,
 pointing straight upward (`xDirection="0" yDirection="0" zDirection="1"`).
 
-Cesium draws the satellite beam in gold and the ground beam in blue. The ground
+JemulaX Earth draws the satellite beam in gold and the ground beam in blue. The ground
 cone reaches a display ceiling 600 km above the station; this is an illustration,
-not a communication-range calculation. It starts at the centre of the exaggerated
-dish model and remains vertical as Earth rotates. Google Earth snapshots retain
+not a communication-range calculation. It starts at the station position and remains vertical as Earth rotates. Google Earth snapshots retain
 their existing range-limited native cone export. Neither Gaussian mode nor beam
 rendering establishes that the 802.11 model is a validated satellite link model.
 
@@ -883,38 +861,26 @@ sampling through `--fine-window-deg` and `--fine-sample-seconds` for other scena
 The mobility scheduler retains source samples and antenna transitions remain
 extra exported samples. Orbital altitude, period and phase are unchanged.
 
-Cesium ground-model display sizing is 5% of the previous satellite-matched size
-in Overview, and 10% in Side view / Follow satellite. These factors apply to all
-linear dimensions of the antenna; the physical and Google Earth sizes are unchanged.
-
-Cone opacity is 22% for the baseline satellite beam and 18% for the ground
-beam. The satellite ground-footprint ring is 1 pixel wide. Side view looks
-downward by 25°.
-
-Playback uses wall-clock time and honors Cesium's forward, pause, reverse, and speed controls. Optional background KML geometry does not suspend the animation clock when its workers are unavailable. Motion still uses the configured fine/coarse trace samples.
-
 ### Native rendering and detailed Earth imagery
 
-The Cesium panel now contains a view switch showing only the active **Follow** or **Overview** label,
-with a small **Restart** button beside the JemulaX title.
-Restart starts playback at 5× and restores the default Follow camera view.
-Rendering is fixed at native device resolution, without a quality picker, and
-playback starts at **5×**. The ground antenna uses **7 dBi**, giving its Gaussian
-3 dB cone a full opening of about **85.2°**.
+The player uses native device resolution. **Restart** restores the first satellite,
+its default Follow view and 5× playback. **3D terrain** is on by default. Choose
+**Alps** for an oblique view of the Jungfrau region. Drag to rotate, scroll
+to zoom and double-click the ground to explore another location. **Follow**
+returns to the selected device. Optional **Online imagery** adds Esri detail.
 
-Earth imagery uses Cesium's standard Esri World Imagery tiles, refining as you
-zoom. The embedded NASA map stays underneath as a fallback imagery layer.
-Serving the player over HTTP allows Cesium's globe workers to load normally.
-Live detail requires internet access; neither imagery source adds terrain height.
-The red/white compass to the right of Restart tracks geographic north as the
-camera turns. Click it to align north, including while following a satellite.
+The [offline terrain](docs/earth-player.md#terrain) has coarser resolution outside
+Switzerland. Local buildings and heatmaps share a level area at the site's
+elevation. Terrain is visual only and does not affect radio propagation.
 
 The satellite pass now uses 1,000 evenly spaced orbital positions, including the
 start and end, about 5.73 seconds apart. The example still contains one satellite;
 a future 16-satellite constellation can use the same sampling density.
 
-The **Loop** toggle is off by default. Playback stops at the orbit endpoint;
-enabling Loop loops the animation. Restart keeps your Loop preference.
+Playback stops at the endpoint by default. With **Loop** on, the Bern pass
+and 64-satellite examples continue into an [orbit preview](docs/earth-player.md#looping-a-complete-orbit).
+Earth keeps rotating and the player estimates beam directions during the preview.
+Turn Loop off to return to the recorded pass. Restart keeps your Loop preference.
 
 ### 64-satellite non-polar constellation
 
@@ -927,9 +893,9 @@ including all satellite footprints and the ground-station cone. Orbits starts of
 Loop starts off and playback starts at 5×. See `docs/satellite-constellation.md`
 for generation, geometry and visibility limits.
 
-The constellation legend includes a satellite picker. Selecting Sat01–Sat64
-enters Follow for that satellite; Restart selects Sat01 and restores its default Follow view. The picker
-is shown whenever more than one Follow target is available.
+The constellation picker switches targets in Follow and Inspect. In Overview,
+selecting a satellite highlights it without moving the camera. Restart selects
+Sat01 and restores its default Follow view.
 
 The Follow target picker also includes Ground Station Bern, which holds the camera
 centred on the fixed ground station. The **Labels** toggle controls all visible
@@ -938,10 +904,9 @@ names together; labels and beams start on, while orbits start off.
 The Bern and constellation antenna traces now track the ground station up to
 60° off nadir, with line of sight required, for an earlier and longer tracking pass.
 
-In Follow, the Beams switch shows only the selected satellite’s cone
-and all ground-station cones. Overview shows the full group. A ground-station
-Follow target also shows the cones and footprints of satellites whose current
-antenna command targets that station.
+In **Overview**, turn on **Beams** to see all satellite beams and footprints
+in gold and ground-station cones in blue. Choosing a device keeps every beam
+visible on the near side of Earth. Drag the globe to see the far side.
 
 Ground-station display scale is fixed within each view (9.6 km diameter in Follow,
 4.8 km in Overview). Satellite motion no longer changes the model scale;
@@ -949,9 +914,9 @@ perspective changes its apparent size naturally. Physical/KML size remains 20 m.
 
 Current viewer defaults: Follow Sat01, Orbits off, Labels on, Beams on, Loop off, playback 5×.
 
-With Beams on, following a satellite also shows beams and footprints from other
-satellites currently targeting any scenario ground station. Ground-station Follow
-continues to show only satellites targeting that selected station.
+In **Follow**, the player shows all ground-station cones. Following a satellite
+shows its own beam and the beams of other satellites targeting any station.
+Following a ground station shows the satellite beams aimed at that station.
 
 The 64-satellite example now includes 13 ground stations: Bern plus Madrid, Oslo,
 Hawaii (Honolulu), San Francisco, New York, Seattle, Austin, Mexico City, Buenos
@@ -988,9 +953,9 @@ scenario name opens the run's results folder through the native console.
 A saved timeline opened from disk links to its containing folder.
 
 When trajectory export succeeds, Animation appears after Delay and opens the
-Cesium player in an iframe. The player and Cesium track KML are saved under
+JemulaX Earth player in an iframe. The player and JemulaX Earth track KML are saved under
 `results/<run>/animation/`. Snapshot KML/KMZ, portable trajectory KML and packet
-timeline remain in the run's main folder. Cesium itself needs internet access.
+timeline remain in the run's main folder.
 
 The four Sat01–Bern diagnostic scenarios preserve the 64 satellites and add
 one 1000-byte UDP packet near the overhead pass at 159 seconds. The original-power
@@ -1006,7 +971,7 @@ after the displayed ACK ends.
 Set `startDateTime="2026-12-15T12:00:00Z"` on `JE802Control`.
 Use an ISO 8601 timestamp with UTC Z or an explicit offset.
 Trace times remain seconds relative to simulation start. The calendar setting
-anchors Cesium and geographic export dates without changing synthetic positions,
+anchors JemulaX Earth and geographic export dates without changing synthetic positions,
 packet timing or orbital phase. There is no separate orbital reference epoch.
 
 The global start takes precedence over the legacy `trajectoryEpoch` animation
@@ -1128,7 +1093,7 @@ the item is grayed out and disabled until an animation is available.
 Spectrum 3D also stays in the View menu and is grayed out when spectrum
 recording was not enabled for the run.
 
-Cesium also supports stationary-only scenarios: the playback interval comes from
+JemulaX Earth also supports stationary-only scenarios: the playback interval comes from
 the scenario calendar start and simulation duration when no mobile tracks supply
 a clock.
 
@@ -1136,7 +1101,7 @@ a clock.
 
 Enable `generateGoogleEarth="true"` on `JE802Animation` to generate KML and KMZ.
 Use **Options > Download kmz** to save the self-contained geographic snapshot.
-Set `exportTrajectory="true"` for **View > Animation**, with Cesium playback and
+Set `exportTrajectory="true"` for **View > Animation**, with JemulaX Earth playback and
 trajectory KML exports. There is no separate Scenario map view.
 
 With `showHeatmaps="true"`, the KMZ includes **Black ground plane** (off),
@@ -1155,8 +1120,16 @@ recording and ground heatmaps. The three-channel spectrum scenario also enables
 ground layers and uses local 100 m links.
 
 The saved-scenario picker shows each run's local date and time, newest first.
-New runs store their wall-clock start time separately from the simulation calendar;
-older runs fall back to the timeline data file's modification time.
+It refreshes every 10 seconds while visible and when you return to the page.
+The console scans sibling folders. When you open `index.html` from disk, the
+page reads `jemulax-runs.js` in the parent folder. JemulaX updates this list
+as runs finish. To track folders copied or removed by hand, use
+**Options > Watch results folder…** in a browser with
+[folder access](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker).
+Choose the parent folder containing the current run. The page requests read-only
+access until you close it or switch runs. **Stop watching folder** returns
+to the saved list. New runs store their wall-clock start time separately from
+the simulation calendar. Older runs use the timeline data file's modification time.
 **Options > Download kmz** downloads the geographic export; **Open Folder** follows
 it in Options. Timeline navigation **Help** is a labeled button on the Timeline
 view only. The View menu calls packet inspection **Timeline**.
@@ -1176,28 +1149,28 @@ Set `earthModel` on each `JE802Station`:
 
 For example: `<JE802Station earthModel="cellTower" earthScale_m="20" earthName="Cell 01">`.
 These choose display geometry; radio gain and radiation pattern remain configured
-by `JEAntenna`. Original tower material colors are baked from the bundled textures into triangle colors. KML/KMZ uses self-contained polygons, and Cesium embeds matching
+by `JEAntenna`. Original tower material colors are baked from the bundled textures into triangle colors. KML/KMZ uses self-contained polygons, and JemulaX Earth embeds matching
 person geometry. Device pin/point markers are suppressed; labels remain switchable
-in Cesium. Black and white backdrops are full, opaque rectangular ground polygons,
-clamped and tessellated to follow terrain. The semi-transparent power layer is also terrain-draped and borderless,
+in JemulaX Earth. Black and white backdrops are full, opaque rectangular ground polygons,
+on the ellipsoid. The semi-transparent power layer is borderless,
 over the enabled white backdrop.
 
-The ETH mobile/tower example opens Cesium at a local follow distance (300 m),
+The ETH mobile/tower example opens JemulaX Earth at a local follow distance (300 m),
 with three pedestrians and a 20 m cell tower. Satellite views retain their
 existing large-scale camera defaults.
 
-### Optional Swiss 3D buildings in Cesium
+### Optional Swiss 3D buildings
 
-`showBuildings="true"` on `JE802Animation` enables the Buildings toggle. It is
-available in the ETH example; the layer starts off until toggled on. The viewer loads public
-swisstopo Swiss buildings and samples Swiss terrain to align the building layer
-with the simulation's local zero-height ground reference. This is a visual layer;
-it does not add obstacle loss, indoor propagation or shadowing to the radio model.
-It requires network access. Building data is streamed into Cesium rather than
-bundled in the downloaded KMZ. Source:
-[swisstopo 3D Tiles](https://sys-docs.int.bgdi.ch/visualize-data/3d-tiles.html).
+Set `showBuildings="true"` on `JE802Animation` and enable **Buildings** in the player.
+The ETH Zurich example includes local swisstopo buildings and an aerial photo.
+In **Follow** mode, change **Radio power** to **Aerial photo** and toggle
+**Buildings** to compare the footprints with the surrounding roads. The photo
+works offline. **Online imagery** adds detail outside the campus.
+Other locations need a
+[converted mesh](docs/earth-player.md#buildings) supplied with `buildingMesh`.
+Building geometry is visual only. It does not change the radio simulation or KMZ.
 
-### Walking direction and ground planes in Cesium
+### Walking direction and ground planes in JemulaX Earth
 
 Moving person models face their horizontal direction of travel and stay upright.
 A short time window smooths turns, and stationary moments retain the last heading.
@@ -1205,11 +1178,11 @@ A short time window smooths turns, and stationary moments retain the last headin
 north-to-east turn and pedestrian-scale speeds so the rotation is easy to inspect.
 
 When ground heatmaps are exported, the animation includes a **Ground** selector:
-**Off**, **White**, **Black**, or **Radio power**. Radio power shows the existing
+**Ground off** (**Aerial photo** at ETH), **White**, **Black**, or **Radio power**.
+Radio power shows the existing
 snapshot layer over white by default. These are imported from the same generated
-KML ground geometry; they are not recalculated by Cesium. Synchronous meshes keep
-them visible without ground-geometry workers; centimetre display offsets prevent
-coincident-layer flicker. Ground layers do not alter the radio simulation.
+KML ground geometry. Centimetre display offsets prevent coincident-layer flicker.
+Ground layers do not alter the radio simulation.
 
 The ETH example uses an illustrative local path-loss exponent of 2.3, a 200 m
 coverage margin, and a tower-only heatmap (`heatmapSources="fixed"`). This is a

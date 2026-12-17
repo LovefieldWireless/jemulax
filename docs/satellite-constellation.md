@@ -7,7 +7,9 @@ from the JemulaX console, or from the repository root:
 .\gradlew.bat :engine:run --args="my-simulations/scenarios/examples/JemulaX_Constellation_64.xml"
 ```
 
-Open `results/JemulaX_Constellation_64/animation/JemulaX_Constellation_64-cesium.html`.
+Open `results/JemulaX_Constellation_64/index.html` for the full menu.
+Select **View > Animation** to explore the constellation. Click the red and
+white compass at the upper right to align the view with geographic north.
 The Bern single-satellite pass remains a separate example.
 
 ## Orbital layout
@@ -70,14 +72,14 @@ those with line of sight and at most **60° off nadir**. Ties use station order.
 Without an eligible station, the satellite points straight down. Target-to-target
 handoffs are written to the trace even when its mode stays `target`.
 
-The same antenna traces drive simulator direction and Cesium beam direction.
+The same antenna traces drive simulator direction and JemulaX Earth beam direction.
 Gain determines the Gaussian pattern's 3 dB opening: approximately 19.1° full
 width for satellites and 85.2° for ground stations. Illustrated cones and footprint
 rings are geometry, not a radio-service guarantee. Traffic is disabled; this
 example does not validate an 802.11 satellite link budget. Regional coverage
 analysis is not part of the default generation step.
 The scenario enables `timeOfFlight="true"`; without traffic there are no packet
-propagation delays to observe. Cesium animation and KMZ export remain enabled.
+propagation delays to observe. JemulaX Earth animation and KMZ export remain enabled.
 
 ## Viewer controls
 
@@ -92,17 +94,21 @@ The page opens in **Follow Sat01**, with these defaults:
 | Loop | Off; playback pauses at the end |
 | Legend | Expanded |
 
-The legend includes a **JemulaX@GitHub** link and a −/+ collapse button. Collapsing
+The JemulaX title links to the project on GitHub. Use −/+ to collapse the controls. Collapsing
 the legend preserves the selected target and display settings. The viewer uses
 lovefield.ch's embedded favicon. Rendering uses native device resolution with no
 quality picker.
-The larger red/white compass beside Restart rotates with the camera: its red
+The red/white compass at the upper right rotates with the camera: its red
 pointer indicates geographic north. Clicking it points the camera north without
 leaving Follow mode. Once
 pressed, following uses local east/north/up axes so orbital motion does not
 rotate north away. Dragging the camera still adjusts the viewing angle.
 
-### Follow and Overview
+### Follow, Inspect and Overview
+
+The button beside **Alps** shows the current camera mode. Click it to cycle
+from **Follow** to **Inspect** for a close-up, then to **Overview** and back
+to **Follow**. The player remembers the last device when returning from All.
 
 The picker contains Sat01–Sat64 and all 13 ground stations. In **Follow**, choosing
 a target centres the camera on it. Satellite Follow uses a travel-relative frame
@@ -118,11 +124,16 @@ back to Follow uses the selected target; All is unavailable in Follow.
 **Restart** returns to the start time, selects Sat01, restores its default Follow
 camera and starts playback at 5×. It preserves the display-toggle and Loop settings.
 
+With **Loop** enabled, the [orbit preview](earth-player.md#looping-a-complete-orbit)
+continues after the first revolution. Earth turns about 23.92° during each
+orbit, so the ground track moves west. The preview estimates beam directions
+from current station geometry. Turn Loop off to see the recorded pass again.
+
 ### Orbits, Beams and Labels
 
 **Orbits** hides or shows the orbital lines. In Overview with All selected, every
-orbit is subdued cyan at 0.5 px. Selecting a satellite in either view highlights
-its orbit in cyan at 2 px and leaves the others gray at 1 px. The selected satellite
+orbit is subdued cyan. Selecting a satellite in either view highlights its
+orbit in bright cyan and dims the other orbits. The selected satellite
 has a yellow selection ring. Selecting a ground station leaves all orbital lines
 gray and thin. Selecting All enables Orbits again.
 
@@ -132,7 +143,9 @@ With **Beams** enabled:
   targeting any ground station, and all ground-station cones.
 - Ground-station Follow shows beams and footprints from satellites currently
   targeting that station, plus all ground-station cones.
-- Overview shows all satellite and ground-station cones and satellite footprints.
+- **Overview** shows every satellite beam and footprint in gold and every
+  ground-station cone in blue. Selecting a device keeps the full set visible.
+  Rotate the globe to see beams on the far side.
 
 Near the horizon, the satellite footprint rim is clipped towards Earth's limb
 when some cone-edge rays miss Earth, rather than hiding the entire beam. Ground
@@ -151,14 +164,12 @@ and 4,800 m in Overview. Satellite movement and camera distance do not change
 their model scale; apparent size still varies naturally with perspective. Their
 physical and Google Earth dish diameters remain 20 m.
 
-Cesium exaggerates satellite size separately from the physical 1 km overall span
+JemulaX Earth exaggerates satellite size separately from the physical 1 km overall span
 with a fixed 96 km display span that shrinks naturally when zooming out.
 
-Earth imagery uses Cesium's standard Esri World Imagery tiles, refining as you
-zoom. The bundled NASA image is the base imagery layer while tiles load or when
-network imagery is unavailable. Keep it in the same layer stack: a separate
-fallback sphere can hide the sharper tiles. The surface remains an ellipsoid,
-without terrain elevation. Live detail needs HTTP access and internet imagery.
+The WGS84 surface uses embedded NASA Blue Marble and Black Marble imagery.
+The **Online imagery** switch enables optional Esri detail in Follow mode.
+See [JemulaX Earth](earth-player.md) for the orientation, lighting and model pipeline.
 
 Orbit curves are stored once and moved using primitive transforms. Satellite cones
 use 16 side panels in large constellations and 48 in the single-satellite example.
@@ -195,6 +206,6 @@ traffic near the overhead pass. The RTS/CTS versions add Zimmerwald as a NAV
 listener. The `_ToF` version enables `timeOfFlight="true"` globally.
 See [the radio timing guide](../USER_GUIDE.md#radio-time-of-flight).
 
-Cesium models now keep a fixed world-space display span, so they shrink with
-zoom distance. Generated players and Cesium track KML live under the result
-folder's `animation/` subfolder. The packet viewer's Animation tab embeds the player.
+JemulaX Earth models now keep a fixed world-space display span, so they shrink with
+zoom distance. Generated players and JemulaX Earth track KML live under the result
+folder's `animation/` subfolder. The results page embeds the player under **View > Animation**.

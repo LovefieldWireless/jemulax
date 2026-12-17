@@ -3,6 +3,8 @@
   "use strict";
   const dbm = mw => 10 * Math.log10(Math.max(Number.MIN_VALUE, mw));
   const tick = ms => Math.round(ms * 1000);
+  // 5% bandwidth steps include the centre and both envelope breakpoints.
+  const FREQUENCY_SAMPLES = 35;
   const PALETTE = ["#000060", "#0000cc", "#0055ff", "#00ccff", "#00ffcc",
     "#55ff00", "#ddff00", "#ffff00", "#ff9900", "#ff2200", "#a00000"];
 
@@ -64,8 +66,8 @@
 
   function surface(segments, frequency, bandwidth, selectedBands) {
     const bands = selectedBands || [{frequency,bandwidth}];
-    const y = [...new Set(bands.flatMap(band=>Array.from({length:69},(_,i)=>
-      Number((band.frequency+(-.85+i*.025)*band.bandwidth).toFixed(6)))))].sort((a,b)=>a-b);
+    const y = [...new Set(bands.flatMap(band=>Array.from({length:FREQUENCY_SAMPLES},(_,i)=>
+      Number((band.frequency+(-.85+1.7*i/(FREQUENCY_SAMPLES-1))*band.bandwidth).toFixed(6)))))].sort((a,b)=>a-b);
     const x = [], hover = [];
     const density = f => {
       const band = bands.reduce((near,band)=>Math.abs(band.frequency-f)<Math.abs(near.frequency-f)?band:near,bands[0]);
@@ -95,9 +97,13 @@
   window.JemulaSpectrumMath = math;
 
   const $ = id => document.getElementById(id);
-  const PAGE_SIZE = 1500;
+  // Each interval contributes two vertices per frequency sample. Limit the
+  // surface size across all bands without averaging away short packets.
+  const MAX_SURFACE_POINTS = 14000;
+  let pageSize=1, pages=0;
   let data = {}, records = [], intervals = [], origin = 0, page = 0, visible = [];
   let ready = false, drawVersion = 0;
+  let busy=false, drawTimer, pendingDraw=false;
   let pendingData, updateTimer;
   let powerPlots = [];
   let availableChannels = new Map(), selectedReceivers = new Map(), viewBands = [];
@@ -108,9 +114,11 @@
     return (data.stationNames || [])[index] || `Station ${id}`;
   }
 
+  let parentTheme;
   function theme() {
     let saved;
     try { saved = localStorage.getItem("jemulax.theme"); } catch (unavailable) {}
+    if (parentTheme) saved = parentTheme;
     const dark = saved === "dark" || (saved !== "light" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     return {bg:dark?"#181a22":"#f6f6fb", ink:dark?"#e8eaf2":"#1a1c24", grid:dark?"#52606b":"#ccd5d9"};
@@ -172,19 +180,66 @@
     const noise=viewBands.reduce((sum,band)=>sum+band.noise,0);
     const sweep=steps(records,data.spectrumEndMs,data.spectrumCutMs,noise);
     intervals=sweep.segments;origin=sweep.origin;
+    pageSize=Math.max(1,Math.floor(MAX_SURFACE_POINTS/(2*FREQUENCY_SAMPLES*viewBands.length)));
+    pages=Math.ceil(intervals.length/pageSize);
+    const windows=$("window");
+    windows.hidden=pages<=1;
+    windows.replaceChildren();
+    if(pages>1) {
+      const options=document.createDocumentFragment();
+      for(let i=0;i<pages;i++){
+        const first=intervals[i*pageSize],last=intervals[Math.min((i+1)*pageSize,intervals.length)-1];
+        options.append(new Option((i+1)+" / "+pages+" · "+first.a.toFixed(3)+"–"+last.b.toFixed(3)+" ms",i));
+      }
+      windows.append(options);
+    }
     render();
   }
 
-  async function render() {
+  function render() {
     if (!intervals.length) return;
+    page=Math.min(pages-1,Math.max(0,page));
+    $("previous").disabled=page===0;
+    $("next").disabled=page===pages-1;
+    $("window").value=String(page);
     ready = false;
     document.documentElement.dataset.spectrumReady = "false";
-    const version = ++drawVersion, colors = theme();
-    visible = intervals.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE);
+    drawVersion++;
+    pendingDraw=true;
+    scheduleDraw();
+  }
+
+  // Plotly mutates the graph during react/restyle. Never run two updates on
+  // the same graph at once, even when a user switches receivers rapidly.
+  function scheduleDraw() {
+    clearTimeout(drawTimer);
+    if(!pendingDraw || busy || document.hidden || !innerWidth || !innerHeight) return;
+    drawTimer=setTimeout(async()=>{
+      if(busy || document.hidden || !innerWidth || !innerHeight) return;
+      pendingDraw=false;
+      busy=true;
+      const version=drawVersion;
+      try {
+        $("empty").hidden=true;
+        await draw(version);
+      } catch(error) {
+        console.error(error);
+        $("empty").textContent="Could not draw the spectrum. Choose another window or reset the view.";
+        $("empty").hidden=false;
+        document.documentElement.dataset.spectrumReady="error";
+      } finally {
+        busy=false;
+        scheduleDraw();
+      }
+    },40);
+  }
+
+  async function draw(version) {
+    const colors=theme();
+    visible = intervals.slice(page*pageSize,(page+1)*pageSize);
     const band = records[0], mesh = surface(visible,band.frequency,band.bandwidth,viewBands);
     // Decorative noise texture only, applied where packet energy is negligible.
     mesh.z = mesh.z.map((row,index)=>row.map((value,column)=>{
-      const interval = visible[Math.floor(column/2)];
       const floor = dbm(mesh.noiseDensity[index]);
       if (value > floor+.001) return value;
       const seed = Math.sin(mesh.x[column]*173.17+mesh.y[index]*71.37)*43758.5453;
@@ -202,18 +257,22 @@
     {paper_bgcolor:colors.bg,font:{color:colors.ink},margin:{l:4,r:45,t:10,b:0},uirevision:key,
       scene:{xaxis:axis("Time from first arrival (ms)"),yaxis:axis("Frequency (MHz)"),zaxis:axis("PSD (dBm/Hz)"),
         aspectmode:"manual",aspectratio:{x:1.65,y:1,z:.9},camera}},
-    {responsive:true,displaylogo:false,toImageButtonOptions:{filename:"jemulax-spectrum",format:"png",scale:2}});
+    {plotGlPixelRatio:1,displaylogo:false,toImageButtonOptions:{filename:"jemulax-spectrum",format:"png",scale:2}});
     if (version !== drawVersion) return;
-    const senders = [...new Set(visible.flatMap(interval => interval.packets.map(row=>row.source)))];
     const x = mesh.x;
     const palette = ["#5380a6","#729743","#aa333b","#8998a1","#cf7ca0"];
-    for(const plot of powerPlots)Plotly.purge(plot);
-    powerPlots=[];
-    $("power").replaceChildren();
-    for(const channelBand of viewBands) {
-      const plot=document.createElement('div');plot.className='channelPower';
+    while(powerPlots.length>viewBands.length) {
+      const plot=powerPlots.pop();
+      Plotly.purge(plot);
+      plot.remove();
+    }
+    for(const [index,channelBand] of viewBands.entries()) {
+      let plot=powerPlots[index];
+      if(!plot) {
+        plot=document.createElement('div');plot.className='channelPower';
+        $("power").append(plot);powerPlots.push(plot);
+      }
       plot.dataset.channel=String(channelBand.channel);
-      $("power").append(plot);powerPlots.push(plot);
       const channelPackets=visible.map(interval=>interval.packets.filter(row=>row.channel===channelBand.channel));
       const channelSenders=[...new Set(channelPackets.flatMap(packets=>packets.map(row=>row.source)))];
       const totals=channelPackets.flatMap(packets=>{
@@ -236,12 +295,10 @@
         margin:{l:65,r:20,t:75,b:55},uirevision:key+'/'+channelBand.channel,legend:{orientation:'h',y:1.15},
         xaxis:{title:{text:'Time from first arrival (ms)'},gridcolor:colors.grid,range:[x[0],x[x.length-1]]},
         yaxis:{title:{text:'Channel power (dBm)'},gridcolor:colors.grid},shapes:[]},
-        {responsive:true,displaylogo:false,toImageButtonOptions:{filename:'jemulax-channel-'+channelBand.channel,format:'png',scale:2}});
+        {displaylogo:false,toImageButtonOptions:{filename:'jemulax-channel-'+channelBand.channel,format:'png',scale:2}});
       if(version!==drawVersion)return;
     }
     if (version !== drawVersion) return;
-    const pages = Math.ceil(intervals.length/PAGE_SIZE);
-    $("previous").disabled = page===0; $("next").disabled = page>=pages-1;
     ready = true;
     if (!$("surface").jemulaInspectBound) {
       $("surface").on("plotly_click", event => {
@@ -250,7 +307,8 @@
       });
       $("surface").jemulaInspectBound = true;
     }
-    inspect(visible[0].a);
+    // The initial readout does not need another full WebGL update.
+    inspect(visible[0].a,false);
     document.documentElement.dataset.spectrumReady = "true";
   }
 
@@ -260,9 +318,9 @@
     return visible[Math.min(low,visible.length-1)];
   }
 
-  function inspect(time) {
-    if (!ready || !visible.length) return;
-    const interval=intervalAt(time),hz=records[0].bandwidth*1e6;
+  async function inspect(time,mark=true) {
+    if (!ready || !visible.length || (mark && busy)) return;
+    const interval=intervalAt(time);
     $("clock").textContent=`${time.toFixed(3)} ms`;
     $("total").textContent=`${dbm(interval.total).toFixed(2)} dBm`;
     $("signal").textContent=interval.power>0?`${dbm(interval.power).toFixed(2)} dBm`:"None";
@@ -281,19 +339,32 @@
       const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=4;
       cell.textContent="No packet energy at this instant";row.appendChild(cell);$("packets").appendChild(row);
     }
-    const mesh=surface([interval],records[0].frequency,records[0].bandwidth,viewBands);
-    const floor=dbm(interval.noise/hz),level=dbm(interval.total/hz);
-    Plotly.restyle($("surface"),{x:[mesh.y.map(()=>time)],y:[mesh.y],z:[mesh.z.map(row=>row[0])]},[1]);
-    for(const plot of powerPlots)Plotly.relayout(plot,{shapes:[{type:"line",xref:"x",yref:"paper",x0:time,x1:time,y0:0,y1:1,
-      line:{color:"#8998a1",width:1,dash:"dot"}}]});
+    if(!mark) return;
+    busy=true;
+    try {
+      const mesh=surface([interval],records[0].frequency,records[0].bandwidth,viewBands);
+      await Promise.all([
+        Plotly.restyle($("surface"),{x:[mesh.y.map(()=>time)],y:[mesh.y],z:[mesh.z.map(row=>row[0])]},[1]),
+        ...powerPlots.map(plot=>Plotly.relayout(plot,{shapes:[{type:"line",xref:"x",yref:"paper",x0:time,x1:time,y0:0,y1:1,
+          line:{color:"#8998a1",width:1,dash:"dot"}}]}))
+      ]);
+    } finally {
+      busy=false;
+      scheduleDraw();
+    }
   }
 
   $("receiver").onchange=()=>{selectedReceivers.set(Number($("channel").value),Number($("receiver").value));page=0;rebuild();};
   $("channel").onchange=updateChannels;
+  $("window").onchange=()=>{page=Number($("window").value);render();};
   $("previous").onclick=()=>{page--;render();};
   $("next").onclick=()=>{page++;render();};
-  $("reset").onclick=()=>Plotly.relayout($("surface"),{"scene.camera":camera});
-  window.addEventListener("storage",()=>render());
+  $("reset").onclick=()=>{
+    if(!busy && ready) Plotly.relayout($("surface"),{"scene.camera":camera});
+    else if(!busy) render();
+  };
+  window.addEventListener("storage",e=>{if(e.key==="jemulax.theme" && !parentTheme)render();});
+  document.addEventListener("visibilitychange",scheduleDraw);
   const preference=window.matchMedia && matchMedia("(prefers-color-scheme: dark)");
   if(preference && preference.addEventListener)preference.addEventListener("change",()=>render());
   let topFolded=false, foldedMinimum=0, layoutFrame;
@@ -306,13 +377,23 @@
       $("surface").style.height=topFolded
         ? Math.max(foldedMinimum,180,window.innerHeight-$("metrics").offsetHeight)+"px"
         : "";
-      if(ready){Plotly.Plots.resize($("surface"));for(const plot of powerPlots)Plotly.Plots.resize(plot);}
+      if(!innerWidth || !innerHeight || document.hidden)return;
+      if(pendingDraw) scheduleDraw();
+      if(ready && !busy)for(const plot of [$("surface"),...powerPlots]){
+        if(plot.clientWidth!==plot._fullLayout?.width || plot.clientHeight!==plot._fullLayout?.height)
+          Plotly.Plots.resize(plot).catch(error=>{if(plot.clientWidth && plot.clientHeight)console.warn(error);});
+      }
     });
   }
   window.addEventListener("resize",layoutSpectrum);
   const detailsObserver=new ResizeObserver(layoutSpectrum);
   detailsObserver.observe($("metrics"));
   window.jemulaSpectrumApply=incoming=>{
+    // Console snapshots append energy events. Skip unchanged recordings
+    // during the long orbit that follows a short packet exchange.
+    if(data.runStartedAt && incoming.runStartedAt===data.runStartedAt &&
+       incoming.spectrum?.length===data.spectrum?.length &&
+       incoming.spectrumCutMs===data.spectrumCutMs) return;
     pendingData=incoming;
     clearTimeout(updateTimer);
     updateTimer=setTimeout(()=>apply(pendingData),100);
@@ -324,6 +405,17 @@
     layoutSpectrum();
   };
   window.jemulaSpectrumTheme=()=>render();
+  if (location.protocol==="file:" && window.parent!==window) {
+    window.addEventListener("message",event=>{
+      if (event.source!==window.parent || typeof event.data?.jemulaSpectrumTop!=="boolean") return;
+      window.jemulaSpectrumTop(event.data.jemulaSpectrumTop);
+      const mode=event.data.theme;
+      if (mode==="light" || mode==="dark") {
+        parentTheme=mode;
+        if (document.documentElement.dataset.theme!==mode) render();
+      }
+    });
+  }
   window.JemulaSpectrumDebug={get intervals(){return intervals;},get records(){return records;},get bands(){return viewBands;}};
   apply(window.JEMULA_TIMELINE);
 })();

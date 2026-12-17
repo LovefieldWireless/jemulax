@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.TreeSet;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -20,7 +19,7 @@ import org.w3c.dom.Node;
 import station.JE802Station;
 import util.Vector3d;
 
-/** Time-stamped KML tracks and a CesiumJS player reading those same tracks. */
+/** Time-stamped KML tracks and a JemulaX player reading those same tracks. */
 final class JE802TrajectoryExport {
     static final String GX = "http://www.google.com/kml/ext/2.2";
     private JE802TrajectoryExport() { }
@@ -38,7 +37,7 @@ final class JE802TrajectoryExport {
         root.setAttributeNS("http://www.w3.org/2000/xmlns/","xmlns:gx",GX);
         Element document = child(doc,root,"Document");
         text(doc,document,"name",animation.hasAttribute("title") ? animation.getAttribute("title")+" — trajectory" : "JemulaX trajectories");
-        text(doc,document,"description","UTC time-stamped mobility positions. CesiumJS reconstructs moving polygon devices from ExtendedData."
+        text(doc,document,"description","UTC time-stamped mobility positions. JemulaX reconstructs moving polygon devices from ExtendedData."
                 + " The separate snapshot KML contains the native 3D scene for Google Earth Web.");
         // Retain stationary device geometry and its styles from the Web snapshot.
         Element snapshotDocument = (Element)snapshot.getElementsByTagNameNS(JE802EarthWebKml.NS,"Document").item(0);
@@ -131,37 +130,12 @@ final class JE802TrajectoryExport {
         var transformer=TransformerFactory.newInstance().newTransformer();
         transformer.setOutputProperty(OutputKeys.ENCODING,"UTF-8");transformer.setOutputProperty(OutputKeys.INDENT,"yes");
         var buffer=new java.io.ByteArrayOutputStream();transformer.transform(new DOMSource(doc),new StreamResult(buffer));
-        byte[] bytes=buffer.toByteArray();Files.write(playerDirectory.resolve(filename+"-cesium-track.kml"),bytes);
+        byte[] bytes=buffer.toByteArray();Files.write(playerDirectory.resolve(filename+"-track.kml"),bytes);
         Document earthWeb=earthWebTrajectory(snapshot,doc,animation);
         transformer.transform(new DOMSource(earthWeb),new StreamResult(results.resolve(filename+"-trajectory.kml").toFile()));
-        try(var stream=JE802TrajectoryExport.class.getResourceAsStream("/cesium-trajectory.html")) {
-            if(stream==null) throw new java.io.IOException("Cesium trajectory viewer resource is missing");
-            String template=new String(stream.readAllBytes(),StandardCharsets.UTF_8);
-            byte[] texture;
-            try(var image=JE802TrajectoryExport.class.getResourceAsStream("/earth-blue-marble.png")) {
-                if(image==null) throw new java.io.IOException("Bundled Earth texture is missing");
-                texture=image.readAllBytes();
-            }
-            String earthDetail;
-            try(var code=JE802TrajectoryExport.class.getResourceAsStream("/earth-detail.js")) {
-                if(code==null) throw new java.io.IOException("Detailed Earth renderer is missing");
-                earthDetail=new String(code.readAllBytes(),StandardCharsets.UTF_8);
-            }
-            Instant epoch = emulator.JE802ScenarioTime.start(animation);
-            double startMs = stations.get(0).getStatEval().getEvaluationStarttime().getTimeMs();
-            double endMs = stations.get(0).getStatEval().getEvaluationEnd().getTimeMs();
-            String html=template.replace("__SIMULATION_START__", epoch.plusNanos(Math.round(startMs*1_000_000)).toString())
-                    .replace("__SIMULATION_END__", epoch.plusNanos(Math.round(endMs*1_000_000)).toString())
-                    .replace("__PERSON_MESH_JSON__", JE802PersonMesh.json())
-                    .replace("__TOWER_MESH_JSON__", JE802CellTowerMesh.json())
-                    .replace("__BUILDINGS_ENABLED__", String.valueOf("true".equals(animation.getAttribute("showBuildings"))))
-                    .replace("__SCENE_LONGITUDE__", String.valueOf(JE802EarthWebKml.number(animation,"baseLongitude",0)))
-                    .replace("__SCENE_LATITUDE__", String.valueOf(JE802EarthWebKml.number(animation,"baseLatitude",0)))
-                    .replace("__KML_BASE64__",Base64.getEncoder().encodeToString(bytes))
-                    .replace("__EARTH_TEXTURE_BASE64__",Base64.getEncoder().encodeToString(texture))
-                    .replace("__EARTH_DETAIL_SOURCE__",earthDetail);
-            Files.writeString(playerDirectory.resolve(filename+"-cesium.html"),html,StandardCharsets.UTF_8);
-        }
+        JE802EarthPlayer.write(playerDirectory, filename, animation,
+                stations.get(0).getStatEval().getEvaluationStarttime().getTimeMs(),
+                stations.get(0).getStatEval().getEvaluationEnd().getTimeMs(), bytes, null);
     }
     /** Earth Web reads native paths and points; timestamps remain descriptive data, not gx animation. */
     static Document earthWebTrajectory(Document snapshot,Document animated,Element animation) {
@@ -187,7 +161,7 @@ final class JE802TrajectoryExport {
                 String utc=whens.item(i).getTextContent();
                 double ms=java.time.Duration.between(epoch,Instant.parse(utc)).toNanos()/1000000.0;
                 Element point=child(output,samples,"Placemark");text(output,point,"name",name+" — "+utc);
-                text(output,point,"description","UTC: "+utc+"; simulation time: "+ms+" ms. Static position sample; use the Cesium viewer for animation.");
+                text(output,point,"description","UTC: "+utc+"; simulation time: "+ms+" ms. Static position sample; use the JemulaX viewer for animation.");
                 Element data=child(output,point,"ExtendedData");data(output,data,"time_utc",utc);data(output,data,"simulation_ms",String.valueOf(ms));
                 Element geometry=child(output,point,"Point");text(output,geometry,"altitudeMode",mode);
                 text(output,geometry,"coordinates",coords.item(i).getTextContent().trim().replaceAll("\\s+",","));

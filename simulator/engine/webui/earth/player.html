@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JemulaX · Earth</title>
+<link rel="icon" type="image/x-icon" href="data:image/x-icon;base64,__ICON__">
+<style>
+:root{color-scheme:dark;--line:#9dbbd033;--aqua:#7ee7ef;--glass:#0b1829ed}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#030812;color:#edf6ff;font:13px system-ui,sans-serif}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}#overlay{pointer-events:none}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+button,select{font:inherit;cursor:pointer;border-radius:6px;color:inherit;background:#183046;border:1px solid var(--line);min-height:30px;padding:4px 9px}
+button:hover,select:hover{background:#25465e}button:focus-visible,select:focus-visible{outline:2px solid var(--aqua)}
+button:disabled{opacity:.45;cursor:default}button[aria-pressed=true]{background:#225566;color:#bafaff}
+[hidden]{display:none!important}
+.glass{position:absolute;border:1px solid #94b7db47;border-radius:12px;background:var(--glass);box-shadow:0 5px 24px #0005}
+#tools{top:16px;left:16px;width:204px;max-height:calc(100% - 113px);overflow:auto;scrollbar-width:thin;padding:12px}
+header,.row,button.layer,footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header a{font-size:17px;font-weight:650;letter-spacing:-.5px}header span{color:var(--aqua);font-weight:450}
+#legendToggle{min-height:22px;padding:0;width:24px;background:none;border:none;font-size:18px}
+#status,#credit{font-size:11px;line-height:1.5;color:#aec5d8}
+#status{margin:4px 0 12px}
+.row button{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px}
+#cameraMode{flex:1;color:var(--aqua)}
+#cameraMode::before{content:"↻";font-size:16px;line-height:1}
+#alps svg{width:16px;height:16px}
+#target,#ground{width:100%;margin:6px 0;min-width:0}
+.layers{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+button.layer{background:none;width:100%;border:none;padding:3px 2px;color:inherit;font-size:12px}
+button.layer:hover{color:var(--aqua)}
+.layer:after{content:"";width:26px;height:14px;border-radius:10px;background:radial-gradient(circle at 7px,#b9ccdc 4px,transparent 5px),#35465b}
+.layer[aria-pressed=true]:after{background:radial-gradient(circle at 19px,#0d2639 4px,transparent 5px),var(--aqua)}
+#camera{position:absolute;z-index:1;right:16px;top:16px;display:grid;justify-items:center;gap:7px;pointer-events:none}
+#camera button{pointer-events:auto;border-radius:50%;background:var(--glass);padding:0;width:42px;height:42px;font-size:20px;box-shadow:0 2px 8px #0004}
+#camera button:hover{background:#22475c;border-color:var(--aqua)}
+#camera #north{width:72px;height:72px;border-color:#b2cde875}
+#camera svg{display:block;width:100%;height:100%}
+footer{bottom:15px;left:50%;transform:translateX(-50%);width:min(780px,calc(100% - 32px));padding:10px}
+#play{background:var(--aqua);color:#062134;width:36px;padding:3px}
+#time{font:12px ui-monospace,monospace;white-space:nowrap}
+#preview{display:block;color:var(--aqua);font-size:11px}
+#seek{flex:1;min-width:48px;accent-color:var(--aqua);cursor:pointer}
+#credit{position:absolute;right:16px;bottom:75px;text-align:right;text-shadow:0 1px 3px black;max-width:65%}
+#message{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);padding:15px;background:var(--glass);border-radius:10px}
+#error{color:#ffb5a8;overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:650px),(max-height:500px){
+  #tools{top:6px;left:6px;padding:8px;width:168px;max-height:calc(100% - 100px)}
+  .row button{font-size:12px;padding:4px 5px;gap:4px}
+  #camera{top:6px;right:6px;gap:4px}#camera #north{width:56px;height:56px}
+  #camera button{width:36px;height:36px}footer{flex-wrap:wrap;padding:6px;bottom:6px}
+  #seek{order:5;flex-basis:100%}#time{font-size:10px}#credit{bottom:80px;font-size:9px}
+}
+@media(max-width:450px){
+  #tools{max-height:calc(100% - 150px)}
+  #credit{bottom:118px;right:8px;max-width:calc(100% - 16px)}
+}
+@media(max-height:320px){#camera{grid-auto-flow:column;align-items:center}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Earth and simulation devices"></canvas>
+<canvas id="overlay" aria-hidden="true"></canvas>
+<div id="tools" class="glass">
+  <header><a href="https://github.com/LovefieldWireless/jemulax" title="JemulaX on GitHub" target="_blank" rel="noopener">JemulaX <span>Earth</span></a>
+    <button id="legendToggle" aria-expanded="true" aria-controls="legendControls" aria-label="Collapse controls">−</button></header>
+  <div id="legendControls">
+    <div id="status"></div>
+    <div class="row">
+      <button id="cameraMode">Follow</button>
+      <button id="alps" aria-label="Explore the Swiss Alps" title="Explore the Eiger, Mönch and Jungfrau. Double-click the ground to move.">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path fill="#ff0000" d="M0 0h32v32H0z"/>
+          <path fill="#fff" d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z"/>
+        </svg>Alps
+      </button>
+    </div>
+    <select id="target" aria-label="Satellite or ground station"></select>
+    <div id="place" hidden style="margin-top:7px;font-size:12px;color:var(--aqua)"></div>
+    <div class="layers">
+      <button class="layer" id="labels">Labels</button>
+      <button class="layer" id="path">Orbits</button>
+      <button class="layer" id="beams">Beams</button>
+      <button class="layer" id="atmosphere">Atmosphere</button>
+      <button class="layer" id="terrain" title="Show elevation. Double-click the globe to explore a location.">3D terrain</button>
+      <button class="layer" id="axis">Earth axis</button>
+      <button class="layer" id="imagery" title="Request Esri imagery while following or exploring">Online imagery</button>
+      <button class="layer" id="buildings" hidden>Buildings</button>
+      <select id="ground" aria-label="Ground plane" hidden></select>
+    </div>
+  </div>
+</div>
+<div id="camera">
+  <button id="north" title="Compass · Align to geographic north" aria-label="Align to geographic north">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="18.5" fill="none" stroke="#91b1c9" stroke-width="1.1" stroke-dasharray=".5 4.343"/>
+      <g id="needle">
+        <path fill="#ff626c" d="M20 9 15.5 20h9Z"/><path fill="white" d="M20 31 15.5 20h9Z"/>
+        <circle cx="20" cy="20" r="1.65" fill="#132b3f" stroke="white" stroke-width=".55"/>
+        <text id="northLabel" x="20" y="5.8" text-anchor="middle" dominant-baseline="central" fill="white" font-size="6" font-weight="700">N</text>
+      </g>
+    </svg>
+  </button>
+  <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+  <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+  <button id="sun" title="View the Sun at Earth's limb" aria-label="View the Sun at Earth's limb">☀</button>
+</div>
+<div id="credit">NASA · Blue Marble / Black Marble<span id="swiss" hidden> · © swisstopo</span>
+  <span id="dem" hidden> · Mapzen · USGS · NOAA</span>
+  <span id="esri" hidden> · Esri, Maxar, Earthstar Geographics and the GIS User Community</span></div>
+<footer class="glass">
+  <button id="restart" title="Restart" aria-label="Restart">↺</button>
+  <button id="play" aria-label="Pause">Ⅱ</button>
+  <input type="range" id="seek" aria-label="Simulation time" step="any">
+  <div><span id="preview" hidden></span><output id="time"></output></div>
+  <select id="speed" aria-label="Playback speed"></select>
+  <button id="loop" aria-pressed="false">Loop</button>
+</footer>
+<div id="message" role="status"><span id="loading">Loading Earth…</span><div id="error" role="alert"></div></div>
+<script type="application/json" id="orbitData">__CONSTELLATION_DATA__</script>
+<script>
+'use strict';
+__GEOMETRY__
+__MODELS__
+__TERRAIN__
+__RENDERER__
+__PLAYER__
+</script>
+</body>
+</html>

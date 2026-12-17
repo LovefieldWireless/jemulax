@@ -29,6 +29,7 @@
 <!ATTLIST JE802Animation title CDATA #IMPLIED>
 <!ATTLIST JE802Animation snapshotTime_ms NMTOKEN #IMPLIED>
 <!ATTLIST JE802Animation showBuildings (true|false) "false">
+<!ATTLIST JE802Animation buildingMesh CDATA #IMPLIED>
 <!ATTLIST JE802Animation heatmapMaxGrid NMTOKEN #IMPLIED>
 <!ATTLIST JE802Animation heatmapSources (all|fixed) "all">
 <!ATTLIST JE802Animation showHeatmaps (true|false) "true">
@@ -126,6 +127,7 @@
 <!ATTLIST JE80211PHY captureWindow_ms CDATA #IMPLIED>
 
 <!ATTLIST JEWirelessChannels recordSpectrum (true|false) "false">
+<!ATTLIST JEWirelessChannels spectrumEnd_ms NMTOKEN #IMPLIED>
 
 <!-- dot11EDCATXOPLimit: integer microseconds, 0 disables bursting. If omitted,
      Jemula defaults are AC 1=1504, AC 2=3008, AC 3/4=0 (no global enable flag). -->

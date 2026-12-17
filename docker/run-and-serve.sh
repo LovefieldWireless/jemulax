@@ -5,7 +5,7 @@
 # settings worth adjusting, run it, and read the timeline - all in a browser,
 # with no JDK, Gradle or X server on the host.
 #
-# Given a scenario path it runs that one scenario and serves its timeline,
+# Given a scenario path it runs that one scenario and serves its results,
 # which is the older, scriptable behaviour and is what you want in CI.
 set -eu
 
@@ -45,15 +45,15 @@ if [ -n "$RESULTS" ]; then
 else
   RESULTS="$(ls -dt results/*/ 2>/dev/null | head -n 1 || true)"
 fi
-if [ -z "$RESULTS" ] || [ ! -f "${RESULTS}timeline.html" ]; then
-  echo "The run produced no timeline to serve (looked in ${RESULTS:-<none>})." >&2
+if [ -z "$RESULTS" ] || [ ! -f "${RESULTS}index.html" ]; then
+  echo "The run produced no results page in ${RESULTS:-<none>}." >&2
   exit 1
 fi
 
 echo
 echo "-------------------------------------------------------------"
-echo " Timeline ready on container port ${PORT}: /timeline.html"
-echo " Open it at the host port you published, e.g. http://localhost:${PORT}/timeline.html"
+echo " Results ready on container port ${PORT}."
+echo " Open http://localhost:${PORT}/index.html using the host port you published."
 echo " Serving:  ${RESULTS}"
 echo " Stop with Ctrl+C."
 echo "-------------------------------------------------------------"

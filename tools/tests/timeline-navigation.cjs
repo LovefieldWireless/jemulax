@@ -7,17 +7,23 @@ const assert = require('node:assert/strict');
 const directory = path.resolve('results/JemulaX_Sat01_Bern_RTS_CTS');
 // Isolate each browser profile and page so repeated runs cannot retain stale state.
 const testDirectory = fs.mkdtempSync(path.resolve('results/timeline-navigation-'));
-const target = path.join(testDirectory, 'navigation-check.html');
-fs.copyFileSync(path.join(directory, 'timeline.js'), path.join(testDirectory, 'timeline.js'));
+const run = path.join(testDirectory, 'Current');
+fs.mkdirSync(run);
+const target = path.join(run, 'index.html');
+fs.writeFileSync(path.join(testDirectory, 'jemulax-runs.js'), 'window.JEMULAX_SAVED_RUNS = '+JSON.stringify([
+  {name:'Current',timestamp:100,page:'index.html'},
+  {name:'Sibling #2',timestamp:200,page:'timeline.html'}
+]));
+fs.copyFileSync(path.join(directory, 'timeline.js'), path.join(run, 'timeline.js'));
 if (process.argv.includes('--txop')) {
-  fs.appendFileSync(path.join(testDirectory, 'timeline.js'), `
+  fs.appendFileSync(path.join(run, 'timeline.js'), `
 const txopFixture = window.JEMULA_TIMELINE;
 txopFixture.txopFields = ['t','dur','row','peerRow','ac','ch'];
 txopFixture.txops = [txopFixture.frames[0], 2, txopFixture.frames[2], 0, 2, txopFixture.frames[4]];
 `);
 }
 const chrome = process.env.CHROME_BIN || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-let html = fs.readFileSync('simulator/engine/webui/viewer/timeline.html', 'utf8');
+let html = fs.readFileSync('simulator/engine/webui/viewer/index.html', 'utf8');
 if (process.argv.includes('--no-theme')) {
   html = html.replace('<head>', '<head><script>window.matchMedia = undefined;</script>');
 }
@@ -63,6 +69,25 @@ window.addEventListener('load', async function() {
   const canvas = document.getElementById('canvas');
   const dialog = document.getElementById('stationDialog');
   try {
+    const saved = document.getElementById('savedSimulation');
+    check(saved.length===2 && !saved.disabled && saved.value==='../Current/index.html','Local picker keeps the current run selected');
+    check(saved.options[0].value==='../Sibling%20%232/timeline.html','Newer legacy sibling links use encoded folder names');
+    let siblings=['Current','Copied'];
+    window.showDirectoryPicker=async ({mode})=>{
+      check(mode==='read','Read-only folder access');
+      return {async *values(){
+        for (const name of siblings) yield {name,kind:'directory',async getFileHandle(key){
+          return {name:key,getFile:async()=>new File(['window.JEMULA_TIMELINE = {}'],key)};
+        }};
+      }};
+    };
+    await window.jemulaWatchResults();
+    check([...saved.options].some(option=>option.value==='../Copied/index.html'),'Manual folder copy discovered');
+    siblings.pop();
+    await window.jemulaRefreshSaved();
+    check(saved.length===1 && saved.disabled && saved.value==='../Current/index.html','Removed folder dropped');
+    await window.jemulaWatchResults();
+    check(saved.length===2 && saved.value==='../Current/index.html','Stop watching restores the local catalogue');
     check(count()==='Stations: 4/78','Transmitting and NAV stations initially visible');
     const navToggle=document.getElementById('navBtn');
     check(!navToggle.disabled && navToggle.getAttribute('aria-pressed')==='false' && !navToggle.classList.contains('on'),'NAV hidden by default, toggle available');
@@ -70,7 +95,10 @@ window.addEventListener('load', async function() {
     navToggle.click();check(navToggle.getAttribute('aria-pressed')==='false','NAV can be hidden again');
     if (window.JEMULA_TIMELINE.txops) {
       check(window.testTxops.length > 0 && window.testTxops.every(rect => rect.w > 0 && rect.h === 70), 'TXOP stays within its transmitting station lane');
-      check(window.testLabels.some(l=>l.text==='TXOP 2.000 ms'),'TXOP occupied duration label');
+      // Only --txop injects a two-millisecond opportunity. The recorded
+      // baseline has its own occupied duration in the first TXOP row.
+      const duration=window.JEMULA_TIMELINE.txops[window.JEMULA_TIMELINE.txopFields.indexOf('dur')];
+      check(window.testLabels.some(l=>l.text==='TXOP '+duration.toFixed(3)+' ms'),'TXOP occupied duration label');
       const txopText=window.testLabels.find(label=>label.text.startsWith('TXOP '));
       const dataText=window.testLabels.find(label=>label.text.startsWith('data '));
       check(dataText && txopText.font===dataText.font,'TXOP and frame label fonts match');

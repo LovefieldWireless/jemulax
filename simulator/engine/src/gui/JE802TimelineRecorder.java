@@ -53,6 +53,9 @@ import plot.JEPlots;
  */
 public final class JE802TimelineRecorder implements JE802TimelineSink, JE802SpectrumSink {
 
+	/** Entry point for all views of a saved run, including runs without packets. */
+	public static final String RESULTS_PAGE = "index.html";
+
 	/** Times are milliseconds; three decimals is well under one microsecond. */
 	private static final int TIME_DECIMALS = 3;
 
@@ -62,7 +65,7 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
     private String kmzFile;
     public synchronized void setKmzFile(String kmz) { kmzFile = kmz; }
 
-	/** Link the completed run to its sibling Cesium player. */
+	/** Link the completed run to its sibling JemulaX Earth player. */
 	public synchronized void setAnimationFile(String file) {
 		animationFile = file;
 	}
@@ -107,20 +110,22 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
     private final Column spectrum = new Column(11);
     static final int MAX_SPECTRUM_SIGNALS = 100_000;
     private boolean spectrumEnabled;
-    private double spectrumEndMs;
+    private long spectrumEndUs;
     private double spectrumCutMs = -1;
 
     /** Spectrum collection is separate from packet drawing and its event budget. */
     public synchronized void setSpectrumEnabled(double endMs) {
         spectrumEnabled = true;
-        spectrumEndMs = endMs;
+        spectrumEndUs = Math.round(endMs * 1000);
     }
 
     @Override
     public synchronized void addSpectrumSignal(JETime start, JETime duration, int receiver, int channel,
             int source, String type, long sequence, double powerMw, double noiseMw,
             double centerMhz, double bandwidthMhz) {
-        if (!spectrumEnabled) return;
+        if (!spectrumEnabled || start.getTime() >= spectrumEndUs) return;
+        // Clip the observation only. The receiver still sees the entire signal.
+        long observedUs = Math.min(duration.getTime(), spectrumEndUs - start.getTime());
         if (spectrum.rows.size() >= MAX_SPECTRUM_SIGNALS) {
             if (spectrumCutMs < 0) spectrumCutMs = start.getTimeMs();
             return;
@@ -130,13 +135,13 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
             throw new IllegalArgumentException("Spectrum samples require finite power and positive noise/bandwidth");
         }
         this.row(receiver);
-        spectrum.add(start.getTimeMs(), duration.getTimeMs(), receiver, channel, source, labelId(type),
+        spectrum.add(start.getTimeMs(), observedUs / 1000.0, receiver, channel, source, labelId(type),
                 sequence, powerMw, noiseMw, centerMhz, bandwidthMhz);
     }
 
     private void writeSpectrum(Writer out) throws IOException {
         if (!spectrumEnabled) return;
-        out.write(",\n\"spectrumEnabled\":true,\n\"spectrumEndMs\":" + spectrumEndMs);
+        out.write(",\n\"spectrumEnabled\":true,\n\"spectrumEndMs\":" + spectrumEndUs / 1000.0);
         out.write(",\n\"spectrumCutMs\":" + (spectrumCutMs < 0 ? "null" : spectrumCutMs));
         out.write(",\n\"spectrumFields\":[\"t\",\"dur\",\"receiver\",\"channel\",\"source\",\"type\",\"seq\","
                 + "\"power_mW\",\"noise_mW\",\"center_MHz\",\"bandwidth_MHz\"]");
@@ -365,7 +370,7 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
 	}
 
 	/**
-	 * Writes {@code timeline.js} and the viewer {@code timeline.html} into
+	 * Writes {@code timeline.js} and the results page {@code index.html} into
 	 * the given directory.
 	 *
 	 * @return the viewer file, for the caller to report
@@ -413,9 +418,17 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
 		} catch (java.nio.file.AtomicMoveNotSupportedException filesystemCannot) {
 			Files.move(tempPath, finalPath, StandardCopyOption.REPLACE_EXISTING);
 		}
-		File viewer = new File(directory, "timeline.html");
+		File viewer = new File(directory, RESULTS_PAGE);
 		copyViewerTemplate(viewer);
         if (spectrumEnabled) copySpectrumResources(directory);
+        // Publish completed runs only. Live snapshots update many times per run.
+        if (maxRowsPerKind == 0) {
+            try {
+                SavedResults.updateCatalog(Path.of("results"), directory.toPath());
+            } catch (IOException unavailable) {
+                System.err.println("Could not update the saved-simulation picker. " + unavailable.getMessage());
+            }
+        }
 
 		return viewer;
 	}
@@ -615,7 +628,7 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
 		}
 	}
 
-	private static void writeJsonString(Writer out, String value) throws IOException {
+	static void writeJsonString(Writer out, String value) throws IOException {
 		out.write('"');
 		for (int i = 0; i < value.length(); i++) {
 			char c = value.charAt(i);
@@ -649,9 +662,9 @@ public final class JE802TimelineRecorder implements JE802TimelineSink, JE802Spec
 
 	/** The viewer ships as a classpath resource so it works from a jar too. */
 	private static void copyViewerTemplate(File target) throws IOException {
-		try (java.io.InputStream in = JE802TimelineRecorder.class.getResourceAsStream("/viewer/timeline.html")) {
+		try (java.io.InputStream in = JE802TimelineRecorder.class.getResourceAsStream("/viewer/" + RESULTS_PAGE)) {
 			if (in == null) {
-				throw new IOException("viewer template /viewer/timeline.html is missing from the classpath");
+				throw new IOException("viewer template /viewer/" + RESULTS_PAGE + " is missing from the classpath");
 			}
 			Files.copy(in, target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 		}

@@ -198,7 +198,7 @@ public class JE802Control extends JEmula {
 	private boolean showGui;
 
 	/**
-	 * Builds the run's page, {@code timeline.html}: one screen with the run's
+	 * Builds the run's results page, {@code index.html}, with the run's
 	 * Throughput and Delay, the plots its algorithms draw, and - when the
 	 * scenario sets {@code showGui="true"} - the packet timeline. There is no
 	 * Java window any more; the page opens in the browser when the run is done
@@ -217,7 +217,7 @@ public class JE802Control extends JEmula {
 	}
 
 	/**
-	 * Writes the browser timeline next to the run's other results, and opens
+	 * Writes the browser viewer next to the run's other results, and opens
 	 * it in the browser when the scenario sets {@code showGui="true"} and
 	 * there is a desktop to open it on.
 	 *
@@ -257,7 +257,7 @@ public class JE802Control extends JEmula {
 										: "no desktop here to open it on; open the file above."));
 			}
 		} catch (java.io.IOException e) {
-			this.warning("Timeline export failed: " + e.getMessage());
+			this.warning("Results page export failed: " + e.getMessage());
 		}
 	}
 
@@ -402,7 +402,16 @@ public class JE802Control extends JEmula {
 		if (channelNode != null) {
 			wirelessMedium = new JEWirelessMedium(theUniqueEventScheduler, theUniqueRandomBaseGenerator, channelNode);
             if (wirelessMedium.isSpectrumRecording()) {
-                theTimelineRecorder.setSpectrumEnabled(theUniqueEventScheduler.getEmulationEnd().getTimeMs());
+                double endMs = theUniqueEventScheduler.getEmulationEnd().getTimeMs();
+                Element channels = (Element) channelNode;
+                if (channels.hasAttribute("spectrumEnd_ms")) {
+                    double limit = Double.parseDouble(channels.getAttribute("spectrumEnd_ms"));
+                    if (!Double.isFinite(limit) || limit < 0.001) {
+                        throw new IllegalArgumentException("spectrumEnd_ms must be at least 0.001 ms");
+                    }
+                    endMs = Math.min(endMs, limit);
+                }
+                theTimelineRecorder.setSpectrumEnabled(endMs);
                 wirelessMedium.setSpectrumSink(theTimelineRecorder);
             }
 		} else {

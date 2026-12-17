@@ -304,7 +304,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 
     <section id="output">
       <div id="viewerWrap">
-        <iframe id="viewer" title="Timeline" src="/viewer/timeline.html"></iframe>
+        <iframe id="viewer" title="JemulaX Results" src="/viewer/index.html"></iframe>
         <div id="placeholder" hidden></div>
       </div>
       <pre id="log">No run yet.</pre>
@@ -763,7 +763,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
         // is always on screen now, and covering it to explain itself would hide
         // the very thing being explained.
         hint.textContent = data.state === "done"
-          ? "The run finished but wrote no timeline."
+          ? "The run finished but wrote no results page."
           : "The run failed - see the log below.";
       }
     }).catch(function (e) {
@@ -802,7 +802,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       if (!w || typeof w.jemulaApply !== "function") {
         // The frame is not ready to be fed yet (first paint, or it was
         // navigated). Load it the slow way this once; it will be ready next time.
-        viewer.src = "/runs/" + currentRun + "/timeline.html?snapshot=" + encodeURIComponent(tag);
+        viewer.src = "/runs/" + currentRun + "/index.html?snapshot=" + encodeURIComponent(tag);
         return;
       }
       // The payload is a plain assignment to window.JEMULA_TIMELINE.
@@ -864,7 +864,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
       list.textContent = "";
       data.files.forEach(function (file) {
         var li = document.createElement("li");
-        // Clicking the name opens the file - timeline.html renders, .csv and
+        // Clicking the name opens the file - index.html renders, .csv and
         // .m show as text. The separate arrow downloads it. Forcing every
         // click to download made looking at a result harder than it is on a
         // desktop, which is the opposite of the point.
@@ -1139,47 +1139,48 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 (function () {
   const picker = document.getElementById("savedSimulation");
   const folder = document.getElementById("savedFolder");
-  let items = [], current = "";
+  let current = "", previous = "", request = 0;
   async function refresh() {
+    if (document.hidden) return;
+    const id = ++request;
+    current = window.jemulaCurrentResult || "";
+    folder.disabled = !current;
     try {
-      const run = location.pathname.match(/^\/runs\/(\d+)\//);
-      if (run) {
-        const response = await fetch("/api/run?id=" + run[1]);
-        current = (await response.json()).results;
-      } else if (location.pathname.startsWith("/saved/")) {
-        current = "results/" + decodeURIComponent(location.pathname.slice(7).replace(/\/timeline.html$/, ""));
-      }
-      if (location.pathname === "/" && window.jemulaCurrentResult) current = window.jemulaCurrentResult;
-      const response = await fetch("/api/saved?current=" + encodeURIComponent(current));
+      const response = await fetch("/api/saved?current=" + encodeURIComponent(current), {cache:"no-store"});
       if (!response.ok) return;
-      items = await response.json();
-      items.sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)||a.name.localeCompare(b.name));
+      const items = await response.json();
+      const signature = JSON.stringify([current, items]);
+      if (id !== request || signature === previous) return;
+      previous = signature;
       picker.replaceChildren();
+      if (!items.some(item => item.path === current)) {
+        const placeholder = new Option(items.length ? "Saved simulations (" + items.length + ")" : "No saved simulations", "");
+        placeholder.disabled = true;
+        picker.add(placeholder);
+        placeholder.selected = true;
+      }
       for (const item of items) {
         const date = item.timestamp ? new Date(item.timestamp).toLocaleString(undefined, {
-          year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false
+          year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false
         }) : "";
-        const option = new Option(date ? date + " · " + item.name : item.name, item.url);
-        option.selected = item.path === current;
+        const option = new Option(date ? item.name + " · " + date : item.name, item.url);
         picker.add(option);
+        if (item.path === current) option.selected = true;
       }
-      if (!current) picker.selectedIndex = -1;
       picker.disabled = !items.length;
-      folder.disabled = !current;
     } catch (unavailable) {
-      picker.disabled = true;
-      folder.disabled = location.protocol !== "file:";
-      picker.title = "Open through the Jemula console to discover local results";
+      // Retain the last successful list while the console reconnects.
     }
   }
-  picker.onchange = function () { location.href = picker.value; };
-  picker.addEventListener("pointerdown", refresh);
+  picker.onchange = function () { if (picker.value) location.href = picker.value; };
   folder.onclick = async function () {
-    if (location.protocol === "file:") { window.open("./", "_blank"); return; }
     const response = await fetch("/api/open?path=" + encodeURIComponent(current));
     if (!response.ok) alert((await response.json()).error);
   };
   window.jemulaRefreshSaved = refresh;
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", refresh);
+  setInterval(refresh, 10000);
   refresh();
 })();
 </script>

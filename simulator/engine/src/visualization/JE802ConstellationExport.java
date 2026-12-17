@@ -5,7 +5,6 @@ import java.io.BufferedWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
@@ -69,7 +68,7 @@ final class JE802ConstellationExport {
             data.append(",\"catalogue\":").append(metadata.replace("<", "\\u003c"));
             Files.writeString(results.resolve("catalogue-manifest.json"), metadata, StandardCharsets.UTF_8);
             Path orbits = emulator.JE802Starter.resolveFile(manifest).toPath().resolveSibling("orbit-paths.json");
-            if (Files.isRegularFile(orbits)) data.append(",\"orbits\":").append(Files.readString(orbits, StandardCharsets.UTF_8));
+            if (Files.isRegularFile(orbits)) data.append(",\"orbits\":").append(Files.readString(orbits, StandardCharsets.UTF_8).replace("<", "\\u003c"));
         }
         data.append('}');
         Path directory = Files.createDirectories(results.resolve("animation"));
@@ -79,17 +78,7 @@ final class JE802ConstellationExport {
             Files.copy(kml, zip);
             zip.closeEntry();
         }
-        String template;
-        try (var stream = JE802ConstellationExport.class.getResourceAsStream("/cesium-constellation.html")) {
-            if (stream == null) throw new IllegalStateException("Constellation viewer missing");
-            template = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        }
-        try (var texture = JE802ConstellationExport.class.getResourceAsStream("/earth-blue-marble.png")) {
-            if (texture == null) throw new IllegalStateException("Earth texture missing");
-            template = template.replace("__EARTH_TEXTURE__", Base64.getEncoder().encodeToString(texture.readAllBytes()));
-        }
-        Files.writeString(directory.resolve(name + "-cesium.html"),
-                template.replace("__CONSTELLATION_DATA__", data), StandardCharsets.UTF_8);
+        JE802EarthPlayer.write(directory, name, animation, start, end, null, data);
     }
 
     private static void quote(StringBuilder out, String value) {

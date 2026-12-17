@@ -1,4 +1,4 @@
-// Check the complete generated constellation over HTTP using Chrome DevTools.
+// Exercise catalogue exports over HTTP and detailed device scenes from disk.
 // Node 22+; CHROME_BIN may override the Chrome executable.
 const fs=require('node:fs');
 const path=require('node:path');
@@ -6,13 +6,22 @@ const http=require('node:http');
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const folder=path.resolve(process.argv[2]||'results/JemulaX_Starlink_Real');
-const expected=JSON.parse(fs.readFileSync(path.join(folder,'catalogue-manifest.json'),'utf8')).simulatedSatellites;
-const source=fs.readdirSync(path.join(folder,'animation')).find(name=>name.endsWith('-cesium.html'));
-const html=fs.readFileSync(path.join(folder,'animation',source),'utf8').replace('<head>',
-  '<head><script>window.testErrors=[];window.addEventListener("error",e=>testErrors.push(e.message));window.addEventListener("unhandledrejection",e=>testErrors.push(String(e.reason)));</script>');
+const madrid=path.basename(folder).startsWith('JemulaX_Sat01_Madrid_');
+const constellation=madrid || folder.includes('Constellation_64');
+const completePass=constellation || folder.includes('Bern_Satellite_Pass');
+const fleet=fs.existsSync(path.join(folder,"catalogue-manifest.json"));
+const expected=fleet && JSON.parse(fs.readFileSync(path.join(folder,'catalogue-manifest.json'),'utf8')).simulatedSatellites;
+const source=fs.readdirSync(path.join(folder,'animation')).find(name=>name.endsWith('-earth.html'));
+const animation='animation/'+source;
+const pages=new Set(['index.html','timeline.js',animation]);
 const temporary=fs.mkdtempSync(path.resolve('results/constellation-navigation-'));
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const server=http.createServer((request,response)=>{response.setHeader('Content-Type','text/html; charset=utf-8');response.end(html);});
+const server=http.createServer((request,response)=>{
+  const file=request.url.slice(1).split('?')[0];
+  if(!pages.has(file)) return response.writeHead(404).end();
+  response.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':'text/html; charset=utf-8');
+  fs.createReadStream(path.join(folder,file)).pipe(response);
+});
 let chrome,socket;
 const deadline=setTimeout(()=>{console.error('Chrome constellation check timed out');process.exitCode=1;socket?.close();chrome?.kill();server.close();server.closeAllConnections();},60000);
 (async()=>{
@@ -37,48 +46,259 @@ const deadline=setTimeout(()=>{console.error('Chrome constellation check timed o
     socket.send(JSON.stringify({id,method,params}));
   });
   await send('Page.enable');
-  await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});
+  await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+    window.testErrors=[];
+    // Keep the decoded SWISSIMAGE source for an independent screen-to-map check.
+    const decodeImage=HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode=async function(){
+      await decodeImage.call(this);
+      if(this.naturalWidth===4096 && this.naturalHeight===4096) window.campusPhoto=this;
+    };
+    window.addEventListener('error',e=>testErrors.push(e.message));
+    window.addEventListener('unhandledrejection',e=>testErrors.push(String(e.reason)));
+  `});
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+  await send('Network.enable');
+  await send('Network.setBlockedURLs',{urls:['https://*']});
+  const base='http://127.0.0.1:'+server.address().port+'/';
+  await send('Page.navigate',{url:fleet?base+animation:require('node:url').pathToFileURL(path.join(folder,animation)).href});
   let ready=false;
   for(let i=0;i<100;i++){
-    const result=await send('Runtime.evaluate',{expression:'document.documentElement.dataset.constellationReady',returnByValue:true});
+    const result=await send('Runtime.evaluate',{expression:'document.documentElement?.dataset.ready',returnByValue:true});
+    if(result.result?.result?.value==='error') break;
     if(result.result?.result?.value==='true'){ready=true;break;}await pause(200);
   }
-  assert(ready,'Constellation viewer did not initialize');
-  const result=await send('Runtime.evaluate',{expression:`(async()=>{
- const check=(ok,message)=>{if(!ok)throw Error(message);};
- try {
-  for(let i=0;i<100&&!document.documentElement.dataset.constellationReady;i++)await new Promise(r=>setTimeout(r,100));
-  check(document.documentElement.dataset.constellationReady==='true','Viewer ready: '+document.getElementById('error').textContent);
-  check(window.jemulaConstellationCounts.satellites===${expected},'Complete satellite count');
-  check(window.jemulaConstellationPoints.length===${expected}+13,'Satellites and ground stations displayed');
-  check(document.getElementById('target').options.length===${expected}+13,'All targets selectable');
-  const viewer=window.jemulaConstellationViewer;
-  viewer.scene.renderError.addEventListener((scene,error)=>testErrors.push(String(error)));
-  check(viewer.entities.values.every(entity=>!entity.ellipse&&!entity.cylinder),'Unsupported beam geometry is not constructed');
-  viewer.render();
-  viewer.clock.shouldAnimate=false;viewer.clock.tick();
-  const before=Cesium.Cartesian3.clone(window.jemulaConstellationPoints.get(0).position);
-  viewer.clock.currentTime=Cesium.JulianDate.addSeconds(viewer.clock.currentTime,20,new Cesium.JulianDate());viewer.clock.tick();
-  check(Cesium.Cartesian3.distance(before,window.jemulaConstellationPoints.get(0).position)>10000,'Satellites move along real traces');
-  check(document.getElementById('path').textContent==='Orbits: Selected','Selected orbit enabled by default');
-  check(JSON.parse(document.getElementById('orbitData').textContent).orbits[0].length>150,'Full orbit samples available');
-  document.getElementById('path').click();check(document.getElementById('path').textContent==='Orbits: All','All orbits selectable');
-  document.getElementById('path').click();document.getElementById('path').click();
-  check(document.getElementById('beams').disabled,'Unsupported beams visible and disabled');
-  document.getElementById('labels').click();document.getElementById('labels').click();
-  check(document.getElementById('labels').textContent==='Labels: Off','Label modes available');
-  document.getElementById('labels').click();
-  document.getElementById('loop').click();check(viewer.clock.clockRange===Cesium.ClockRange.LOOP_STOP,'Loop enabled');
-  document.getElementById('loop').click();check(viewer.clock.clockRange===Cesium.ClockRange.CLAMPED,'Loop disabled');
-  document.getElementById('follow').click();viewer.clock.tick();document.getElementById('overview').click();
-  check(testErrors.length===0,testErrors.join('; '));
-  document.body.dataset.testResult='PASS';
- }catch(error){document.body.dataset.testResult='FAIL: '+error.message;}
-})();`,awaitPromise:true,returnByValue:true});
-  if(result.result?.exceptionDetails)throw Error(result.result.exceptionDetails.text);
-  const outcome=await send('Runtime.evaluate',{expression:'document.body.dataset.testResult',returnByValue:true});
-  assert.equal(outcome.result?.result?.value,'PASS');
-  console.log('PASS: '+expected+' satellites, orbital motion, orbit/label/loop/follow controls, no beam geometry or render errors.');
+  async function evaluate(expression){
+    const response=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+    if(response.result?.exceptionDetails) throw Error(response.result.exceptionDetails.exception?.description||response.result.exceptionDetails.text);
+    return response.result.result.value;
+  }
+  assert(ready,await evaluate('document.getElementById("error").textContent || "Viewer did not initialize"'));
+  const check=async expression=>assert(await evaluate(expression),expression);
+  const screenshot=async name=>{
+    if(!process.env.EARTH_SCREENSHOTS)return;
+    await pause(400);
+    const image=await send('Page.captureScreenshot',{format:'png'});
+    fs.writeFileSync(path.join('results',name+'.png'),Buffer.from(image.result.data,'base64'));
+  };
+  await evaluate(`
+    window.player=window.jemulaxEarth;
+    window.click=id=>document.getElementById(id).click();
+    window.mode=()=>document.getElementById('cameraMode').textContent;
+    window.move=t=>{player.state.t=t;player.render();};
+    window.selectTarget=i=>{
+      const target=document.getElementById('target');
+      target.value=i;target.dispatchEvent(new Event('change'));
+    };
+    player.state.playing=false;
+    move(start);
+    window.before=player.tracks[0].position;
+  `);
+  await screenshot(path.basename(folder));
+  await check('document.getElementById("view").getContext("webgl2").getError()===0');
+  await check('performance.getEntriesByType("resource").every(e=>!e.name.startsWith("https:"))');
+  await check('player.tracks.every(t=>t.position.every(Number.isFinite))');
+  await check(`(()=>{
+    const camera=document.getElementById('cameraMode').getBoundingClientRect();
+    const alps=document.getElementById('alps').getBoundingClientRect();
+    const flag=document.querySelector('#alps svg').getBoundingClientRect();
+    return camera.y===alps.y && camera.right<alps.left && camera.width>alps.width &&
+      flag.width>0 && flag.width===flag.height;
+  })()`);
+  if(fleet){
+    await check('mode()==="Overview" && (click("cameraMode"),mode()==="Follow") && (click("cameraMode"),mode()==="Overview")');
+    await check('player.tracks.filter(t=>t.satellite).length==='+expected);
+    await check('player.tracks.length==='+ (expected+13));
+    await check('document.getElementById("target").options.length==='+ (expected+13));
+    await check('document.getElementById("beams").disabled && !player.state.beams');
+    await check('player.state.path==="selected" && player.tracks[0].orbit.length>150');
+    await check('lengthOf(sub(before,rotateZ(player.tracks[0].orbit.slice(0,3),-skyAt(epoch).gmst)))<100');
+    await check('move(start+20), lengthOf(sub(player.tracks[0].position,before))>10000');
+    await check('click("path"),player.render(),player.state.path==="all"');
+    await check('click("path"),click("path"),player.state.path==="selected"');
+    await check('click("labels"),player.render(),click("labels"),player.state.labels==="off"');
+    await evaluate('click("labels")');
+  }else if(folder.includes('ETH_Zurich')){
+    await check('player.tracks.length===4 && player.buildings.count===296 && player.buildings.mesh.count>900000');
+    await check('player.state.ground==="power" && !!player.ground.white && !!player.ground.black');
+    await check('move(start+10),lengthOf(sub(player.tracks[0].position,before))>1');
+    await evaluate('click("buildings");player.render()');
+    await screenshot('zurich');
+    await check('player.state.buildings');
+    await check('player.state.terrain && lengthOf(sub(player.tracks[3].display,player.tracks[3].position))>400');
+    await check('document.querySelector("#ground option[value=off]").textContent==="Aerial photo"');
+    await evaluate(`
+      selectTarget(3);
+      const groundSelect=document.getElementById("ground");
+      groundSelect.value="off";
+      groundSelect.dispatchEvent(new Event("change"));
+      player.render();
+    `);
+    await screenshot('zurich-aerial');
+    // Compare pixels on the actual globe to the WMS image. Derive the expected
+    // location in double precision from the ray, independent of the GLSL math.
+    const error=await evaluate(`(()=>{
+      click("buildings");
+      Object.assign(player.state,{range:180,elevation:Math.PI/2,beams:false,path:"off"});
+      player.render();
+      const gl=document.getElementById("view").getContext("webgl2");
+      const {basis,extent}=player.camera;
+      // The ETH site is translated rigidly to its elevation. Trace the ray
+      // back in the original site frame when looking up WMS coordinates.
+      const ap=player.tracks[3];
+      const eye=sub(player.camera.eye,sub(ap.display,ap.position));
+      const ctx=document.createElement("canvas").getContext("2d");
+      const pixels=new Uint8Array(1280*800*4);
+      gl.readPixels(0,0,1280,800,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      const sun=skyAt(epoch+player.state.t*1000).sun;
+      let diff=0,count=0;
+      for(let y=80;y<800;y+=96) for(let x=80;x<1280;x+=112) {
+        const ray=apply(basis,[((x+.5)/640-1)*extent[0],((y+.5)/400-1)*extent[1],1]);
+        const normal=enu(add(eye,ray,earthHit(eye,ray)))[2];
+        const u=(A*Math.atan2(normal[1],normal[0])-950813)/.375;
+        const v=(6004498-A*Math.atanh(normal[2]))/.375;
+        ctx.drawImage(campusPhoto,u-.5,v-.5,1,1,0,0,1,1);
+        const red=ctx.getImageData(0,0,1,1).data[0]*(.69+.45*Math.sqrt(dot(normal,sun)));
+        diff+=Math.abs(pixels[4*(y*1280+x)]-red);
+        count++;
+      }
+      return diff/count;
+    })()`);
+    assert(error<9,'SWISSIMAGE does not match projected ground points, mean red error '+error);
+    await check('click("alps"),player.render(),player.state.focus && player.camera.local && player.state.terrain');
+    await check('player.terrain.height(7.961,46.537)>4000 && !document.getElementById("place").hidden');
+    await screenshot('swiss-alps');
+    await check('click("terrain"),player.render(),!player.state.terrain && lengthOf(sub(player.camera.center,player.state.focus))<.01');
+    await check('click("terrain"),player.render(),lengthOf(sub(player.camera.center,player.state.focus))>3000');
+    await check(`(()=>{
+      const previous=player.state.focus;
+      document.getElementById('view').dispatchEvent(new MouseEvent('dblclick',{clientX:800,clientY:480}));
+      player.render();
+      return lengthOf(sub(player.state.focus,previous))>500;
+    })()`);
+    await check('click("cameraMode"),player.render(),!player.state.focus && player.state.follow');
+  }else if(completePass){
+    await check('player.tracks[0].inertial && player.state.follow && player.state.beams');
+    await check('mode()==="Follow"');
+    await check('click("cameraMode"),player.render(),mode()==="Inspect" && player.state.inspect && player.state.range<200000');
+    await screenshot('spacecraft');
+    await check('click("cameraMode"),mode()==="Overview" && !player.state.follow && !player.state.inspect');
+    await check('click("cameraMode"),mode()==="Follow" && player.state.follow && !player.state.inspect');
+    await check('move(start+159),lengthOf(sub(player.tracks[0].position,before))>1e6');
+    await check('beamAt(player.tracks[0],player.state.t).target!==null');
+    await evaluate('player.render()');
+    await screenshot('pass');
+    await evaluate('click("cameraMode");click("cameraMode");click("axis");player.render()');
+    await screenshot('overview');
+    await check('player.state.selected===-1 && player.state.path==="all"');
+    // Each device in these scenarios has one cone and one outline in Overview.
+    // Compare actual WebGL draws against Beams off, including ground selection.
+    const beams=await evaluate(`(()=>{
+      const gl=document.getElementById('view').getContext('webgl2');
+      const draw=gl.drawArrays;
+      let triangles=0,lines=0;
+      gl.drawArrays=function(primitive,first,count){
+        if(primitive===gl.TRIANGLES) triangles++;
+        if(primitive===gl.LINES) lines++;
+        draw.call(this,primitive,first,count);
+      };
+      function counts(){
+        triangles=lines=0;
+        player.render();
+        return [triangles,lines];
+      }
+      try {
+        click('beams');
+        const off=counts();
+        click('beams');
+        return [-1,0,player.tracks.length-1].map(index=>{
+          selectTarget(index);
+          return counts().map((value,i)=>value-off[i]);
+        });
+      } finally {
+        gl.drawArrays=draw;
+        selectTarget(-1);
+      }
+    })()`);
+    const devices=constellation?77:2;
+    assert.deepEqual(beams,Array(3).fill([devices,devices]),'Overview shows every cone and outline regardless of selection');
+    await check('window.eye=player.camera.eye,selectTarget(0),player.render(),lengthOf(sub(eye,player.camera.eye))<1');
+    await evaluate('click("sun");player.render()');
+    await screenshot('sun');
+    await evaluate('selectTarget(player.tracks.length-1);click("cameraMode");click("cameraMode");player.render()');
+    await check('player.state.range > 2*player.tracks.at(-1).size');
+    await screenshot('dish');
+    await check('click("cameraMode"),click("cameraMode"),player.state.selected===player.tracks.length-1 && mode()==="Follow"');
+    await evaluate('selectTarget(0)');
+  }
+  await check('click("loop"),player.state.loop');
+  if(!fleet){
+    const expectPreview=completePass;
+    const seam=await evaluate(`(async()=>{
+      move(end);
+      const old=player.tracks.map(t=>t.position),forward=player.camera.basis[2];
+      const utc=document.getElementById('time').textContent;
+      // Cross the actual animation-frame boundary with negligible time drift.
+      player.state.speed=1e-6;
+      click('play');
+      await new Promise(requestAnimationFrame);
+      player.state.playing=false;
+      return {lap:player.state.lap,preview:!document.getElementById('preview').hidden,
+        jumped:player.state.t-start>.01,heading:dot(forward,player.camera.basis[2]),
+        utc:document.getElementById('time').textContent>=utc,
+        distance:Math.max(...player.tracks.map((t,i)=>lengthOf(sub(t.position,old[i]))))};
+    })()`);
+    assert.equal(seam.lap,expectPreview?1:0);
+    assert.equal(seam.preview,expectPreview);
+    assert(!seam.jumped);
+    if(expectPreview){
+      assert(seam.distance<3 && seam.heading>.999999 && seam.utc,JSON.stringify(seam));
+      console.log('Orbit boundary',seam);
+      await screenshot('orbit-preview');
+      await check('click("restart"),player.state.playing=false,player.render(),player.state.loop && !player.state.lap && document.getElementById("preview").hidden');
+    }
+  }
+  await check('click("loop"),!player.state.loop && !player.state.lap');
+  // A programmatic click also succeeds behind the canvas. Check actual hit
+  // targets, then rotate the camera and reset north with pointer events.
+  const compass=await evaluate(`(()=>{
+    if(!player.state.follow) click('cameraMode');
+    player.state.azimuth=.95;
+    player.render();
+    for(const id of ['north','zoomIn','zoomOut','sun']){
+      const button=document.getElementById(id),r=button.getBoundingClientRect();
+      if(!button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))) return null;
+    }
+    const r=document.getElementById('north').getBoundingClientRect();
+    return {x:r.x+r.width/2,y:r.y+r.height/2};
+  })()`);
+  assert(compass,'Camera toolbar must be visible above the globe');
+  await check('Math.abs(document.getElementById("needle").transform.baseVal.getItem(0).angle)>1');
+  for(const type of ['mousePressed','mouseReleased'])
+    await send('Input.dispatchMouseEvent',{type,...compass,button:'left',clickCount:1});
+  await check('player.render(),player.state.follow && player.state.north && Math.abs(document.getElementById("needle").transform.baseVal.getItem(0).angle)<.01');
+  if(!fleet) await check('click("cameraMode"),mode()==="Inspect"');
+  await check('click("cameraMode"),player.render(),mode()==="Overview" && !player.state.follow');
+  await check('click("restart"),player.state.playing && player.state.t===start');
+  await check('document.documentElement.dataset.ready==="true" && document.getElementById("view").getContext("webgl2").getError()===0');
+  assert.deepEqual(await evaluate('testErrors'),[]);
+  if(completePass) {
+    await send('Page.navigate',{url:base+'index.html'+(madrid?'?view=animation':'')});
+    await check(`(async()=>{
+      for(let i=0;i<100;i++){
+        const frame=document.getElementById('animation');
+        if(frame && !frame.hidden && frame.contentDocument?.documentElement?.dataset.ready==='true'){
+          const doc=frame.contentDocument,north=doc.getElementById('north'),r=north.getBoundingClientRect();
+          return frame.src.endsWith('${animation}') &&
+            frame.contentWindow.jemulaxEarth.tracks.length===${constellation?77:2} &&
+            north.contains(doc.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }
+        await new Promise(resolve=>setTimeout(resolve,100));
+      }
+      return false;
+    })()`);
+  }
+  console.log('PASS: '+path.basename(folder)+' Earth scene, motion, layers and playback controls');
   socket.send(JSON.stringify({id:++sequence,method:'Browser.close'}));
  }catch(error){console.error(error);process.exitCode=1;}
  finally{

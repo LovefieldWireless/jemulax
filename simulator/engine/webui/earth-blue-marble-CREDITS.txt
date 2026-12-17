@@ -5,4 +5,41 @@ Credit: NASA/Goddard Space Flight Center Scientific Visualization Studio.
 The Blue Marble Next Generation data is courtesy of Reto Stockli (NASA/GSFC)
 and NASA's Earth Observatory.
 NASA media guidelines: https://www.nasa.gov/nasa-brand-center/images-and-media/
-Bundled unchanged as the viewer's global fallback underneath live Esri imagery.
+Original lower-resolution reference image.
+
+JemulaX Earth uses these unmodified NASA Earth Observatory maps.
+earth/blue-marble.jpg (5400 x 2700), Blue Marble Next Generation with topography, August 2004.
+Credit: Reto Stöckli, NASA Earth Observatory.
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/august/world.topo.200408.3x5400x2700.jpg
+earth/black-marble.jpg (3600 x 1800), Black Marble 2016 composite.
+Credit: NASA Earth Observatory, images by Joshua Stevens using Suomi NPP VIIRS data from Miguel Román, NASA GSFC.
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg
+https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
+
+eth-zurich.gz contains building geometry derived from © swisstopo, swissBUILDINGS3D.
+See docs/earth-player.md for tile identifiers, processing and attribution.
+
+earth/eth-swissimage.jpg (4096 x 4096), SWISSIMAGE, © swisstopo.
+https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10
+https://wms.geo.admin.ch/?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=ch.swisstopo.swissimage&STYLES=default&CRS=EPSG:3857&BBOX=950813,6002962,952349,6004498&WIDTH=4096&HEIGHT=4096&FORMAT=image/jpeg
+SHA-256 540b4c9630d1efc6badb972e25450b1573182f443a6f8e27e44440096ae543b4
+
+earth/swiss.jpg and earth/jungfrau.jpg, SWISSIMAGE, © swisstopo.
+https://wms.geo.admin.ch/?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=ch.swisstopo.swissimage&STYLES=default&CRS=EPSG:4326&BBOX=45.70,5.80,48.05,10.80&WIDTH=3072&HEIGHT=2048&FORMAT=image/jpeg
+SHA-256 5978ce65cc21d3cfbd04edf61b8eef8045f9730ed86dd7cca70029b29f16e1c8
+https://wms.geo.admin.ch/?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=ch.swisstopo.swissimage&STYLES=default&CRS=EPSG:4326&BBOX=46.40,7.78,46.70,8.216&WIDTH=3072&HEIGHT=3072&FORMAT=image/jpeg
+SHA-256 3cfb7efc50fbdc3b10a7d928ab206d92d3dfeba2fa44d61b9078727de03a4bd1
+
+earth/terrain.gz is a derived, resampled elevation grid.
+Regional terrain © swisstopo, Terrain Service, 20250101, version 1.43646.0.
+https://docs.geo.admin.ch/visualize-data/terrain-service.html
+https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/20250101/{z}/{x}/{y}.terrain?v=1.43646.0
+Global terrain from Mapzen Terrain Tiles, AWS Open Data, Terrarium zoom 3.
+GMTED2010 data courtesy of the U.S. Geological Survey.
+ETOPO1 data courtesy of the National Oceanic and Atmospheric Administration.
+DOC/NOAA/NESDIS/NCEI > National Centers for Environmental Information, NESDIS, NOAA, U.S. Department of Commerce
+https://doi.org/10.7289/V5C8276M
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+https://s3.amazonaws.com/elevation-tiles-prod/terrarium/3/{x}/{y}.png
+SHA-256 d9721a6bb43db544b07856b3ffc445da21b366ef3b0cbf90156c0e9d0af8301d

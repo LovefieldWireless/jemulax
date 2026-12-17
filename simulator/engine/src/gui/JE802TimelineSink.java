@@ -6,7 +6,7 @@ import kernel.JETime;
  * Everything the simulation tells the timeline about, as an interface.
  *
  * <p>{@link JE802TimelineRecorder} records the calls for the browser
- * timeline (timeline.html). The simulation used to hold a Swing window
+ * timeline in the results page (index.html). The simulation used to hold a Swing window
  * directly, which needed a display; the window is gone.
  */
 public interface JE802TimelineSink {
