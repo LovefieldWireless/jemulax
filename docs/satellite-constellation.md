@@ -201,6 +201,35 @@ elevation is different from coverage by the configured narrow antenna beams.
 
 ## Packet timing examples
 
+### Sat01 and Madrid
+
+Run both examples from the same checkout. Their XML settings differ only in
+`timeOfFlight` and the results folder.
+
+- [With flight time](../my-simulations/scenarios/examples/JemulaX_Sat01_Madrid_ToF.xml)
+- [Without flight time](../my-simulations/scenarios/examples/JemulaX_Sat01_Madrid_NoToF.xml)
+
+The satellite initially points at Madrid. Sat01 (MAC 2) offers ten 1,000-byte
+UDP packets at 10 ms intervals from 10 through 100 ms. Madrid (MAC 66)
+replies with ten packets from 110 through 200 ms. Both use channel 6,
+6 Mb/s, 50 dBm, AC 2 and RTS/CTS. The other 75 radios stay silent on
+channel 11. The transmit power is an illustrative timing-test setting.
+Both scenarios retain the full 5,725.712 s orbit and the original antenna
+traces. Spectrum recording stops at 220 ms.
+
+Open each run's `index.html` for Timeline, Spectrum 3D and Animation. Select
+Madrid to inspect received downlink DATA, or Sat01 for uplink DATA. Run
+`python tools/compare_madrid.py` from the repository root after both simulations
+to check every exchange and write `results/JemulaX_Sat01_Madrid_compare.html`.
+This page aligns transmissions and receptions on a shared 10 ms window per
+packet. The displayed duration runs from RTS transmission to ACK reception.
+The full results and spectrum links resolve relative to the comparison file.
+
+Use `python tools/generate_madrid_exchange.py` to regenerate the two XML files
+from the traffic-free constellation.
+
+### Sat01 and Bern
+
 The Sat01–Bern diagnostic scenarios retain the constellation geometry and add
 traffic near the overhead pass. The RTS/CTS versions add Zimmerwald as a NAV
 listener. The `_ToF` version enables `timeOfFlight="true"` globally.

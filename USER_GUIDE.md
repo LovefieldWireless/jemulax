@@ -134,6 +134,11 @@ across all stations. Omit it or use `false` for the original instantaneous mediu
 Compare `JemulaX_Sat01_Bern_RTS_CTS.xml` and `JemulaX_Sat01_Bern_RTS_CTS_ToF.xml`.
 Both use 50 dBm at the two endpoints for this timing experiment.
 
+The [Sat01–Madrid comparison](docs/satellite-constellation.md#sat01-and-madrid)
+includes ten downlink and ten uplink packets in a full 64-satellite orbit.
+After both runs, `python tools/compare_madrid.py` builds a synchronized
+comparison of all 20 exchanges from the two recorded timelines and spectra.
+
 For each receiver the simulator samples straight-line distance at transmission
 start, divides by 299,792,458 m/s and rounds to the nearest microsecond.
 Reception, carrier sensing and interference use the resulting arrival interval.
@@ -1051,10 +1056,17 @@ Time of flight, when enabled, is reflected in receiver-specific arrival times.
 channels 1, 6 and 11 with several packet sizes. The ETH example adds pedestrian
 mobility and a cell tower.
 
+With spectrum recording enabled, set `spectrumEnd_ms="220"` on
+`JEWirelessChannels` to record only the first 220 ms. The default is the
+full run. The cutoff clips the recorded portion of any signal still arriving
+at that instant. Packet reception and the rest of the simulation continue.
+
 Spectrum recording has a separate limit of 100,000 received signals per run.
-The view marks truncated recordings. Long traces are paged in windows of 1,500
-exact power intervals rather than averaging away short overlaps. Individual sender
-curves are limited to twelve per window; the total always includes every signal.
+The view marks truncated recordings. The 3D plot samples 35 frequencies per
+channel. Long traces use selectable windows of up to 200 exact power intervals
+for one channel, or 66 for three channels. Previous and Next step between
+adjacent windows. The total includes every signal, with individual curves
+for up to twelve senders per window.
 The result folder contains `spectrum.html`, `spectrum-view.js` and the bundled
 Plotly.js 3.1.0 library with its MIT license; no network download is needed to view it.
 
