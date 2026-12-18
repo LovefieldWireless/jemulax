@@ -29,6 +29,9 @@ local swisstopo buildings in the ETH Zurich example.
 ## Get started
 
 Install **JDK 17 or newer**, or use **Docker Desktop** with Docker running.
+Use the included Gradle wrapper (`./gradlew` or `gradlew.bat`); Gradle 9.3.1
+supports running the build on JDK 17 through 25. In an IDE, select the project's
+Gradle wrapper rather than a separately installed Gradle version.
 From the project folder, start the browser console:
 
 | Environment | Local JDK | Docker |
