@@ -42,6 +42,20 @@ import layer1_80211Phy.JE802_11Phy;
  */
 class JE802_11VchTest {
 
+  @Test void beaconsBeatDataButNotImmediateControlResponses() {
+    var beacon = new JE802_11Mpdu();
+    beacon.setType(JE802_11Mpdu.JE80211MpduType.beacon);
+    beacon.setAC(0);
+    var other = new JE802_11Mpdu();
+    other.setAC(1);
+    assertTrue(JE802_11Vch.higherPriority(beacon, other));
+    for (var type : List.of(JE802_11Mpdu.JE80211MpduType.ack, JE802_11Mpdu.JE80211MpduType.cts)) {
+      other.setType(type);
+      assertTrue(JE802_11Vch.higherPriority(other, beacon));
+      org.junit.jupiter.api.Assertions.assertFalse(JE802_11Vch.higherPriority(beacon, other));
+    }
+  }
+
   private JEEventScheduler scheduler;
   private JE802_11Vch vch;
   private CapturingSink phySink;

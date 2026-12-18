@@ -250,9 +250,36 @@ public final class JE802_11Mac extends JE802_Mac {
 		}
 	}
 
+	/** Dedicated AC 0 queue: PIFS, fixed CW, no TXOP. Never created when disabled. */
+	public void configureBeaconQueue(Element sme, int cw) {
+		if (backoffEntityMap.containsKey(0)) throw new IllegalArgumentException("AC 0 is reserved for beacons");
+		var doc = sme.getOwnerDocument();
+		Element definition = doc.createElement("JE802BackoffEntity");
+		definition.setAttribute("AC", "0");
+		definition.setAttribute("queuesize", "1");
+		Element mib = doc.createElement("MIB802.11e");
+		definition.appendChild(mib);
+		mib.setAttribute("dot11EDCAAIFSN", "1");
+		mib.setAttribute("dot11EDCACWmin", String.valueOf(cw));
+		mib.setAttribute("dot11EDCACWmax", String.valueOf(cw));
+		mib.setAttribute("dot11EDCAPF", "1");
+		mib.setAttribute("dot11EDCAMSDULifetime", "2147483647");
+		mib.setAttribute("dot11EDCATXOPLimit", "0");
+		try {
+			backoffEntityMap.put(0, new JE802_11BackoffEntity(theUniqueEventScheduler,
+					theUniqueRandomGenerator, theUniqueGui, definition, this, theVch));
+		} catch (XPathExpressionException failure) {
+			throw new IllegalArgumentException("Cannot configure AP beacon queue", failure);
+		}
+	}
+
+	public boolean isBeaconAccessBusy() {
+		return backoffEntityMap.containsKey(0) && currentTransmissionEnd.isLaterThan(theUniqueEventScheduler.now());
+	}
+
 	public void checkQueueSize(final int queueSize) {
 		for (JE802_11BackoffEntity be : this.backoffEntityMap.values()) {
-			if (be != null) {
+			if (be != null && be.getAC() != 0) {
 				if (queueSize > be.getQueueSize()) {
 					warning("TCP buffer size bigger than backoff entity queue size at Station"
 							+ this.theMacAddress + "AC" + be.getAC());
@@ -300,6 +327,10 @@ public final class JE802_11Mac extends JE802_Mac {
 				handleMsduDiscardedInd(anEvent, now);
 			} else if (anEventName.equals("empty_queue_ind")) {
 				handleEmptyQueueInd(anEvent, anEventName, now);
+			} else if (anEventName.equals("beacon_req")) {
+				var queue = backoffEntityMap.get(0);
+				if (queue == null) error("Beacon requested without an AP beacon queue");
+				send(new JEEvent("MPDUDeliv_req", queue, now, anEvent.getParameterList()));
 			} else if (anEventName.equals("MSDUDeliv_req")) {
 				handleMsduDelivReq(anEvent);
 			} else if (anEventName.equals("packet_exiting_system_ind")) {
@@ -336,6 +367,10 @@ public final class JE802_11Mac extends JE802_Mac {
 
 	// send this event to all backoff entities
 	private void handlePhyRxEndInd(JEEvent anEvent, JETime now) {
+		var received = anEvent.getParameterList().get(0);
+		if (received instanceof JE802_11Mpdu frame && frame.isBeacon()) {
+			send(new JEEvent("beacon_received", smeHandlerId, now, anEvent.getParameterList()));
+		}
 		for (JE802_11BackoffEntity aBE : this.backoffEntityMap.values()) {
 			this.send(new JEEvent("PHY_RxEnd_ind", aBE, now, anEvent.getParameterList()));
 		}
@@ -352,6 +387,12 @@ public final class JE802_11Mac extends JE802_Mac {
 	private void handlePhyRxStartInd(JEEvent anEvent, JETime now) {
 		this.parameterlist = anEvent.getParameterList();
 		Integer anAc = (Integer) this.parameterlist.get(1);
+		if (anAc == 0) {
+			for (var queue : backoffEntityMap.values()) {
+				send(new JEEvent("MPDUReceive_ind", queue, now, this.parameterlist));
+			}
+			return;
+		}
 
 		Integer aWinningBeId = this.theVch.getTransmitterId();
 		JE802_11BackoffEntity aTargetBe;
@@ -423,6 +464,7 @@ public final class JE802_11Mac extends JE802_Mac {
 	}
 
 	private void handleMsduDiscardedInd(JEEvent anEvent, JETime now) {
+		if (anEvent.getParameterList().get(0) instanceof JE802_11Mpdu frame && frame.isBeacon()) return;
 		boolean queueFull = (Boolean) anEvent.getParameterList().get(1);
 
 		// the ip layer is only interested in packets discarded because
@@ -445,6 +487,7 @@ public final class JE802_11Mac extends JE802_Mac {
 
 	// forward empty queue to ipLayer
 	private void handleEmptyQueueInd(JEEvent anEvent, String anEventName, JETime now) {
+		if (((Integer) anEvent.getParameterList().get(0)) == 0) return;
 		this.parameterlist = anEvent.getParameterList();
 		this.parameterlist.add(this.thePhy.getCurrentChannelId());
 		this.send(new JEEvent(anEventName, this.smeHandlerId, now,
@@ -498,6 +541,8 @@ public final class JE802_11Mac extends JE802_Mac {
 	}
 
 	private void handleBroadcastSent(JEEvent anEvent) {
+		var beaconQueue = backoffEntityMap.get(0);
+		if (beaconQueue != null && anEvent.getSourceHandlerId().equals(beaconQueue.getHandlerId())) return;
 		List<Object> parameterList = new ArrayList<>();
 		parameterList.add(this.thePhy.getCurrentChannelId());
 		this.send(new JEEvent("broadcast_sent", this.smeHandlerId,
@@ -509,6 +554,12 @@ public final class JE802_11Mac extends JE802_Mac {
 		Integer anAc = (Integer) this.parameterlist.get(0);
 		this.send(new JEEvent(anEventName, this.backoffEntityMap
 				.get(anAc), now));
+		for (var queue : backoffEntityMap.values()) {
+			if (!queue.getAC().equals(anAc) && (anAc == 0 || queue.getAC() == 0)) {
+				send(new JEEvent("PHY_RxEnd_ind", queue, now,
+						new ArrayList<>(java.util.Collections.singletonList(null))));
+			}
+		}
 	}
 
 	// one backoff entity transmits. If there are others, send the frame to
@@ -528,6 +579,7 @@ public final class JE802_11Mac extends JE802_Mac {
 			for (JE802_11BackoffEntity aBE : this.backoffEntityMap
 					.values()) {
 				if (aBE.getHandlerId() != aWinningBeId) {
+					if (aBE.getAC() == 0) send(new JEEvent("virtual_collision_ind", aBE, now));
 					this.parameterlist.clear();
 					this.parameterlist.add(anMpdu.getDA());
 					this.parameterlist.add(anMpdu.getAC());

@@ -112,6 +112,17 @@ public abstract class JE802Phy extends JEEventHandler {
 
   protected Double theNoiseFloor_dB;
 
+  private final JE802AntennaActivity antennaActivity;
+
+  protected void recordAntennaTransmission(JETime time) {
+    antennaActivity.record(time.getTimeMs());
+  }
+
+  /** Simulation milliseconds; visibility follows the configured animation sample interval. */
+  public String getAntennaActivityJson() {
+    return antennaActivity.toJson();
+  }
+
   protected boolean onceTx = false;
 
   protected double theBusyThreshold_dBm;
@@ -135,6 +146,10 @@ public abstract class JE802Phy extends JEEventHandler {
     this.statEval = statEval;
 
     Element phyElem = (Element) aTopLevelNode;
+    Element animation = (Element) phyElem.getOwnerDocument().getElementsByTagName("JE802Animation").item(0);
+    double animationInterval = animation != null && animation.hasAttribute("trajectoryInterval_ms")
+        ? Double.parseDouble(animation.getAttribute("trajectoryInterval_ms")) : 1000;
+    antennaActivity = new JE802AntennaActivity(animationInterval, statEval.getEvaluationStarttime().getTimeMs());
 
     if (phyElem.getTagName().startsWith("JE802") && phyElem.getTagName().endsWith("PHY")) {
 
@@ -241,6 +256,13 @@ public abstract class JE802Phy extends JEEventHandler {
    * at whatever rate landed at index 4, with plausible output and no
    * warning. Reading the flag makes the attribute mean what it says.
    */
+  /** Beacons use the lowest basic rate, independently of the unicast control-rate switch. */
+  public JE802PhyMode getBeaconPhyMode() {
+    return thePhyModeList.stream().filter(JE802PhyMode::isBasic)
+        .min(java.util.Comparator.comparingInt(JE802PhyMode::getRateMbps))
+        .orElseThrow(() -> new IllegalArgumentException("AP beacons require at least one basic PHY mode"));
+  }
+
   public JE802PhyMode getBasicPhyMode(JE802PhyMode aPhyMode) {
     if (!useBasicModes) {
       return aPhyMode;

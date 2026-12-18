@@ -123,8 +123,14 @@ public final class JE802_11TimerBackoff extends JETimer {
 		// standard specifies Uniform[0, CW] inclusive, this yields [0, CW).
 		// That is a one-slot difference at the very top of the range, not a
 		// halving of the contention window.
-		this.theRandomVar = new JERandomVar(theUniqueRandomGenerator, "Uniform", 0.0, this.theCW / 2.0);
-		this.theRemainingInterval = this.aSlotTime.times((long)this.theRandomVar.nextvalue());
+		if (theAC == 0) {
+			// The optional management queue uses an inclusive integer window.
+			int slots = aCW == 0 ? 0 : theUniqueRandomGenerator.nextInt(aCW + 1);
+			this.theRemainingInterval = this.aSlotTime.times(slots);
+		} else {
+			this.theRandomVar = new JERandomVar(theUniqueRandomGenerator, "Uniform", 0.0, this.theCW / 2.0);
+			this.theRemainingInterval = this.aSlotTime.times((long)this.theRandomVar.nextvalue());
+		}
 		int aRemainingWindow = (int) this.theRemainingInterval.dividedby(this.aSlotTime);
 		this.theRemainingInterval = this.aSlotTime.times(aRemainingWindow);
 		JETime aCWInterval = this.aSlotTime.times(this.theCW);

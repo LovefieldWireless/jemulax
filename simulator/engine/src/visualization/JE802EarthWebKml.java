@@ -92,6 +92,7 @@ final class JE802EarthWebKml {
             JEAntenna sampled=configured.at(time.getTimeMs(),new Vector3d(station.getXLocation(time),station.getYLocation(time),station.getZLocation(time)));
             Element data=child(marker,"ExtendedData");
             metadata(data,"earthModel",device.type());
+            metadata(data,"antennaActivity_ms",station.getPhy().getAntennaActivityJson());
             metadata(data,"earthScale_m",String.valueOf(device.size()));
             metadata(data,"earthHeading_deg",String.valueOf(device.heading()));
             metadata(data,"earthTilt_deg",String.valueOf(device.tilt()));

@@ -11,13 +11,16 @@ Older exports keep their original viewer until regenerated.
 
 The camera button shows the active mode. Click it to cycle through **Follow**
 → **Inspect** → **Overview** → **Follow**. The point-only fleet viewer skips
-Inspect. The smaller **Alps** button beside it opens the Swiss terrain view.
+Inspect. The **Alps** button at the bottom of the controls opens the Swiss terrain view.
 
 - **Follow** tracks the selected satellite in its direction of travel or a
   ground device in local geographic coordinates. Drag to orbit and pinch or
   scroll to adjust range. The red compass needle at the upper right points
   north. Click it to align the camera with geographic north and keep following
   the selected device.
+  Choosing another device smoothly flies the camera to it, including while paused.
+  Inspect keeps its close-up mode and your camera elevation angle. Dragging, zooming or changing the view ends
+  the flight; reduced-motion settings use an immediate change.
 - **Inspect** brings a satellite, dish, tower, access point or pedestrian
   into close view. Choosing another device keeps the close-up.
 - **Overview** fixes the camera relative to space. Select a satellite to
@@ -32,6 +35,18 @@ Inspect. The smaller **Alps** button beside it opens the Swiss terrain view.
   Its orbit and label controls cycle between selected, all and off. Labels
   in dense areas are thinned to reduce overlap. There are no beam commands
   or individual model close-ups in this mode.
+
+## Antenna patterns
+
+**Beams** cycles **Off → Always → Activities → Off** and starts at **Always**.
+The mode applies to all devices in Follow, Inspect, Overview and terrain exploration,
+regardless of the selected target. Activities shows a device's pattern when it
+transmits any frame (including control frames) within that animation sample.
+Samples use `trajectoryInterval_ms`, aligned with the evaluation start time.
+The pattern disappears in the next sample unless that sample also contains a
+transmission. Pausing, seeking and reverse playback use the displayed simulation time. Orbit preview does not invent new
+transmissions. Older exports need a new simulation run to include activity data.
+The fleet viewer keeps Beams disabled because its catalogue has no antenna data.
 
 ## Looping a complete orbit
 

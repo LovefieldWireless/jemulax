@@ -893,8 +893,11 @@ Run `my-simulations/scenarios/examples/JemulaX_Constellation_64.xml` for 64 sate
 one in each distinct orbital plane at 550 km: Sat01–Sat48 use 53° inclination
 and Sat49–Sat64 use 72°. Each group spans the full 360° in orbital-plane orientation. Each trace has
 1,000 positions and smooth playback. This example opens in Follow for Sat01.
-The **Orbits** and **Beams** switches show/hide each whole group,
-including all satellite footprints and the ground-station cone. Orbits starts off and Beams starts on;
+The **Orbits** switch shows/hides the orbit group. **Beams** cycles
+**Off → Always → Activities → Off** for all satellite footprints and ground cones
+in every camera view. Activities shows each device only in animation samples
+containing a transmission, including control frames. The sample interval is
+`trajectoryInterval_ms`, aligned with the evaluation start time. Orbits starts off and Beams starts at Always;
 Loop starts off and playback starts at 5×. See `docs/satellite-constellation.md`
 for generation, geometry and visibility limits.
 
@@ -917,11 +920,12 @@ Ground-station display scale is fixed within each view (9.6 km diameter in Follo
 4.8 km in Overview). Satellite motion no longer changes the model scale;
 perspective changes its apparent size naturally. Physical/KML size remains 20 m.
 
-Current viewer defaults: Follow Sat01, Orbits off, Labels on, Beams on, Loop off, playback 5×.
+Current viewer defaults: Follow Sat01, Orbits off, Labels on, Beams Always, Loop off, playback 5×.
 
-In **Follow**, the player shows all ground-station cones. Following a satellite
-shows its own beam and the beams of other satellites targeting any station.
-Following a ground station shows the satellite beams aimed at that station.
+The same Beams mode applies in **Follow**, **Inspect**, **Overview** and terrain
+exploration, independently of the selected device. Activities uses recorded
+transmissions at the displayed simulation time, including during seeking or reverse
+playback. Orbit preview adds no transmissions. Regenerate older runs to record activity.
 
 The 64-satellite example now includes 13 ground stations: Bern plus Madrid, Oslo,
 Hawaii (Honolulu), San Francisco, New York, Seattle, Austin, Mexico City, Buenos
@@ -1136,10 +1140,10 @@ It refreshes every 10 seconds while visible and when you return to the page.
 The console scans sibling folders. When you open `index.html` from disk, the
 page reads `jemulax-runs.js` in the parent folder. JemulaX updates this list
 as runs finish. To track folders copied or removed by hand, use
-**Options > Watch results folder…** in a browser with
+**Options > Set results folder** in a browser with
 [folder access](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker).
 Choose the parent folder containing the current run. The page requests read-only
-access until you close it or switch runs. **Stop watching folder** returns
+access until you close it or switch runs. **Reset results folder** returns
 to the saved list. New runs store their wall-clock start time separately from
 the simulation calendar. Older runs use the timeline data file's modification time.
 **Options > Download kmz** downloads the geographic export; **Open Folder** follows
@@ -1204,3 +1208,21 @@ remain visual and do not add wall loss. `PixelSize_m="5"` and
 tower. The optional grid limit accepts 1–128; omitted, it retains the legacy
 24-cell limit. `heatmapSources="all"` preserves the original sum of all stations'
 potential power. These heatmaps are coverage snapshots, not packet activity.
+
+### AP beacons
+
+Enable periodic management broadcasts on an AP with:
+
+```xml
+<JE802SME role="ap" beaconEnabled="true" beaconInterval_ms="1000"
+    beaconSize_byte="1000" beaconCw="0" />
+```
+
+Beacons have a separate high-priority PIFS queue, a fixed contention window,
+and no ACK, RTS/CTS or retransmission. They wait for the medium and do not
+preempt immediate ACK/CTS responses. Set `beaconEnabled="false"` to disable them;
+legacy SME elements stay silent. See [AP beacons](docs/beacons.md) for the
+explicit access-model assumptions, per-station start/stop settings and limits.
+All 13 constellation ground stations enable one-second beacons with staggered
+start times. Beacons are labeled in the packet timeline and activate antenna
+patterns, but are not application DATA packets.

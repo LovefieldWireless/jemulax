@@ -84,7 +84,7 @@ const deadline=setTimeout(()=>{console.error('Chrome constellation check timed o
   await evaluate(`
     window.player=window.jemulaxEarth;
     window.click=id=>document.getElementById(id).click();
-    window.mode=()=>document.getElementById('cameraMode').textContent;
+    window.mode=()=>document.getElementById('cameraMode').textContent.replace(/^View: /,'');
     window.move=t=>{player.state.t=t;player.render();};
     window.selectTarget=i=>{
       const target=document.getElementById('target');
@@ -94,6 +94,76 @@ const deadline=setTimeout(()=>{console.error('Chrome constellation check timed o
     move(start);
     window.before=player.tracks[0].position;
   `);
+  if(!fleet) {
+    await check(`(()=>{
+      click('beams');
+      const activities=player.state.beams==='activities' && document.getElementById('beams').textContent==='Beams: Activities';
+      click('beams');
+      const off=player.state.beams==='off' && document.getElementById('beams').getAttribute('aria-pressed')==='false';
+      click('beams');
+      return activities && off && player.state.beams==='always';
+    })()`);
+    // Count actual cone triangles across all camera modes, then expire activity
+    // and seek backwards. Synthetic windows isolate visibility from scenario traffic.
+    await check(`(()=>{
+      const gl=document.getElementById('view').getContext('webgl2'), draw=gl.drawArrays;
+      const saved=player.tracks.map(t=>t.activity);
+      let triangles=0, cones;
+      gl.drawArrays=function(mode,first,count){if(mode===gl.TRIANGLES) triangles++;draw.call(this,mode,first,count);};
+      const counts=()=>{triangles=0;player.render();return triangles;};
+      const at=start+1;
+      try {
+        player.tracks.forEach(t=>t.activity=[[at*1000,(at+1)*1000]]);
+        for(let i=0;i<3;i++) {
+          move(at);player.state.beams='off';const off=counts();
+          player.state.beams='always';const always=counts();
+          cones??=always-off;
+          if(always-off!==cones) return false;
+          player.state.beams='activities';
+          if(always<=off || counts()!==always) return false;
+          move(at+1);if(counts()!==off) return false;
+          move(at);if(counts()!==always) return false;
+          click('cameraMode');
+        }
+        return true;
+      } finally {
+        gl.drawArrays=draw;
+        player.tracks.forEach((t,i)=>t.activity=saved[i]);
+        player.state.beams='always';move(start);
+      }
+    })()`);
+  }
+  if(!fleet) {
+    // Flights animate with playback paused, preserve the mode, and can redirect.
+    await evaluate(`
+      window.flightStart=player.camera.eye.slice();
+      selectTarget(player.tracks.length-1);player.render();
+      window.flightFirst=player.camera.eye.slice();
+    `);
+    await check('player.transitioning && lengthOf(sub(flightFirst,flightStart))<1000 && !player.state.playing');
+    await pause(200);
+    await check('player.transitioning && lengthOf(sub(player.camera.eye,flightStart))>1000');
+    await evaluate('window.redirect=player.camera.eye.slice();selectTarget(0);player.render();');
+    await check('player.transitioning && lengthOf(sub(player.camera.eye,redirect))<1000');
+    await pause(2400);
+    await check('!player.transitioning && player.state.follow && !player.state.inspect');
+    await evaluate(`click("cameraMode");player.state.elevation=.73;player.render();
+      selectTarget(player.tracks.findIndex((t,i)=>t.satellite && i!==player.state.selected)>=0 ?
+        player.tracks.findIndex((t,i)=>t.satellite && i!==player.state.selected) : player.tracks.length-1);
+      player.render();`);
+    await check('player.transitioning && player.state.inspect && player.state.elevation===.73');
+    await pause(250);
+    await check('!player.tracks[player.state.selected].satellite || Math.abs(dot(player.camera.basis[2],unit(player.camera.center))+Math.sin(.73))<.00001');
+    await pause(2400);
+    await check('!player.transitioning && player.state.inspect && player.state.elevation===.73');
+    await evaluate('selectTarget(0);click("zoomIn");player.render();');
+    await check('!player.transitioning && player.state.elevation===.73');
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    await evaluate('selectTarget(player.tracks.length-1);player.render();');
+    await check('!player.transitioning');
+    await send('Emulation.setEmulatedMedia',{features:[]});
+    await evaluate('click("restart");player.state.playing=false;move(start);');
+  }
   await screenshot(path.basename(folder));
   await check('document.getElementById("view").getContext("webgl2").getError()===0');
   await check('performance.getEntriesByType("resource").every(e=>!e.name.startsWith("https:"))');
@@ -102,7 +172,11 @@ const deadline=setTimeout(()=>{console.error('Chrome constellation check timed o
     const camera=document.getElementById('cameraMode').getBoundingClientRect();
     const alps=document.getElementById('alps').getBoundingClientRect();
     const flag=document.querySelector('#alps svg').getBoundingClientRect();
-    return camera.y===alps.y && camera.right<alps.left && camera.width>alps.width &&
+    const beams=document.getElementById('beams').getBoundingClientRect();
+    const labels=document.getElementById('labels').getBoundingClientRect();
+    const layers=document.querySelector('.layers').getBoundingClientRect();
+    return document.getElementById('cameraMode').textContent.startsWith('View: ') &&
+      camera.bottom<beams.top && beams.bottom<=labels.top && alps.top>=layers.bottom &&
       flag.width>0 && flag.width===flag.height;
   })()`);
   if(fleet){
@@ -110,7 +184,7 @@ const deadline=setTimeout(()=>{console.error('Chrome constellation check timed o
     await check('player.tracks.filter(t=>t.satellite).length==='+expected);
     await check('player.tracks.length==='+ (expected+13));
     await check('document.getElementById("target").options.length==='+ (expected+13));
-    await check('document.getElementById("beams").disabled && !player.state.beams');
+    await check('document.getElementById("beams").disabled && player.state.beams==="off"');
     await check('player.state.path==="selected" && player.tracks[0].orbit.length>150');
     await check('lengthOf(sub(before,rotateZ(player.tracks[0].orbit.slice(0,3),-skyAt(epoch).gmst)))<100');
     await check('move(start+20), lengthOf(sub(player.tracks[0].position,before))>10000');
@@ -139,7 +213,7 @@ const deadline=setTimeout(()=>{console.error('Chrome constellation check timed o
     // location in double precision from the ray, independent of the GLSL math.
     const error=await evaluate(`(()=>{
       click("buildings");
-      Object.assign(player.state,{range:180,elevation:Math.PI/2,beams:false,path:"off"});
+      Object.assign(player.state,{range:180,elevation:Math.PI/2,beams:"off",path:"off"});
       player.render();
       const gl=document.getElementById("view").getContext("webgl2");
       const {basis,extent}=player.camera;
@@ -178,7 +252,7 @@ const deadline=setTimeout(()=>{console.error('Chrome constellation check timed o
     })()`);
     await check('click("cameraMode"),player.render(),!player.state.focus && player.state.follow');
   }else if(completePass){
-    await check('player.tracks[0].inertial && player.state.follow && player.state.beams');
+    await check('player.tracks[0].inertial && player.state.follow && player.state.beams==="always"');
     await check('mode()==="Follow"');
     await check('click("cameraMode"),player.render(),mode()==="Inspect" && player.state.inspect && player.state.range<200000');
     await screenshot('spacecraft');
@@ -208,9 +282,9 @@ const deadline=setTimeout(()=>{console.error('Chrome constellation check timed o
         return [triangles,lines];
       }
       try {
-        click('beams');
+        player.state.beams='off';
         const off=counts();
-        click('beams');
+        player.state.beams='always';
         return [-1,0,player.tracks.length-1].map(index=>{
           selectTarget(index);
           return counts().map((value,i)=>value-off[i]);
@@ -230,6 +304,7 @@ const deadline=setTimeout(()=>{console.error('Chrome constellation check timed o
     await screenshot('dish');
     await check('click("cameraMode"),click("cameraMode"),player.state.selected===player.tracks.length-1 && mode()==="Follow"');
     await evaluate('selectTarget(0)');
+    await pause(2400); // Let the device flight finish before checking orbit continuity.
   }
   await check('click("loop"),player.state.loop');
   if(!fleet){
@@ -283,7 +358,7 @@ const deadline=setTimeout(()=>{console.error('Chrome constellation check timed o
   await check('document.documentElement.dataset.ready==="true" && document.getElementById("view").getContext("webgl2").getError()===0');
   assert.deepEqual(await evaluate('testErrors'),[]);
   if(completePass) {
-    await send('Page.navigate',{url:base+'index.html'+(madrid?'?view=animation':'')});
+    await send('Page.navigate',{url:base+'index.html'+(constellation?'?view=animation':'')});
     await check(`(async()=>{
       for(let i=0;i<100;i++){
         const frame=document.getElementById('animation');

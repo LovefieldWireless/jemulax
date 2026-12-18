@@ -75,11 +75,36 @@ handoffs are written to the trace even when its mode stays `target`.
 The same antenna traces drive simulator direction and JemulaX Earth beam direction.
 Gain determines the Gaussian pattern's 3 dB opening: approximately 19.1° full
 width for satellites and 85.2° for ground stations. Illustrated cones and footprint
-rings are geometry, not a radio-service guarantee. Traffic is disabled; this
-example does not validate an 802.11 satellite link budget. Regional coverage
+rings are geometry, not a radio-service guarantee. Ground Station Bern (MAC 1)
+and Ground Station Madrid (MAC 66) each send 1,000-byte UDP packets to Sat01
+(MAC 2) every 20 seconds, at 00:20 through 10:00: 30 application packets per
+source. No new packets are generated after that. Both send DATA directly (RTS
+threshold 2,346 bytes); unacknowledged frames can retry. With nonzero flight
+time, unrelated reception wake-ups leave the pending ACK/CTS deadline intact.
+This corrects an endless retransmission loop exposed by simultaneous uplinks;
+zero-flight-time scheduling is unchanged.
+
+Madrid and Sat01 use the same illustrative 50 dBm transmit setting as the paired
+Madrid timing examples below. Sat01 initially points at Madrid, then switches to
+Bern at 74 s. The first Madrid packets can therefore be received during the
+initial pass. Delivery later in the run depends on radio geometry and pointing;
+this example does not validate an 802.11 satellite link budget. Regional coverage
 analysis is not part of the default generation step.
-The scenario enables `timeOfFlight="true"`; without traffic there are no packet
-propagation delays to observe. JemulaX Earth animation and KMZ export remain enabled.
+
+The scenario enables `timeOfFlight="true"`. Animation activity uses 10-second
+samples, so successive packet attempts are separated by inactive samples.
+JemulaX Earth animation, packet Timeline and KMZ export remain enabled.
+
+## AP beacons
+
+Each ground station is explicitly configured as an AP in `JE802SME`, with
+1000-byte beacons every 1000 ms. First target times are staggered by 71 ms in
+ground-station order. Beaconing can be disabled per AP with
+`beaconEnabled="false"`; the 20-second Bern/Madrid DATA schedules are independent.
+Beacons use the basic PHY rate, a separate PIFS queue and fixed CW 0, with no
+ACKs, RTS/CTS or retries. See [the beacon model](beacons.md) for the access-policy
+assumptions and XML settings. The one-second beacon cadence keeps ground AP
+patterns visible throughout each 10-second animation activity sample.
 
 ## Viewer controls
 
@@ -89,7 +114,7 @@ The page opens in **Follow Sat01**, with these defaults:
 |---|---|
 | Playback speed | 5×; maximum 5,000× |
 | Orbits | Off |
-| Beams | On |
+| Beams | Always |
 | Labels | On |
 | Loop | Off; playback pauses at the end |
 | Legend | Expanded |
@@ -137,15 +162,14 @@ orbit in bright cyan and dims the other orbits. The selected satellite
 has a yellow selection ring. Selecting a ground station leaves all orbital lines
 gray and thin. Selecting All enables Orbits again.
 
-With **Beams** enabled:
-
-- Satellite Follow shows its own beam and footprint, other satellites currently
-  targeting any ground station, and all ground-station cones.
-- Ground-station Follow shows beams and footprints from satellites currently
-  targeting that station, plus all ground-station cones.
-- **Overview** shows every satellite beam and footprint in gold and every
-  ground-station cone in blue. Selecting a device keeps the full set visible.
-  Rotate the globe to see beams on the far side.
+**Beams** cycles **Off → Always → Activities → Off**. The same mode applies in
+Follow, Inspect, Overview and terrain exploration, regardless of the selected
+device. Always shows every satellite beam and footprint in gold and every
+ground-station cone in blue. Activities shows each device's pattern when it
+transmits within the current animation sample (`trajectoryInterval_ms`), and hides
+it in samples without transmissions.
+Seeking and reverse playback use recorded activity at the displayed time.
+Rotate the globe to see beams on the far side.
 
 Near the horizon, the satellite footprint rim is clipped towards Earth's limb
 when some cone-edge rays miss Earth, rather than hiding the entire beam. Ground
@@ -226,7 +250,7 @@ packet. The displayed duration runs from RTS transmission to ACK reception.
 The full results and spectrum links resolve relative to the comparison file.
 
 Use `python tools/generate_madrid_exchange.py` to regenerate the two XML files
-from the traffic-free constellation.
+from the constellation geometry.
 
 ### Sat01 and Bern
 

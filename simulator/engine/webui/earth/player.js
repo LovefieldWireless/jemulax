@@ -14,7 +14,7 @@ function fail(error) {
 
 async function main() {
   const canvas=$('view'), overlay=$('overlay'), ctx=overlay.getContext('2d');
-  let dirty=true, previous=performance.now(), camera;
+  let dirty=true, previous=performance.now(), camera, flight=null;
   const redraw=()=>{dirty=true;};
   const photo='__CAMPUS_PHOTO__';
   if(photo) $('imagery').title='Request Esri imagery outside the local campus photo while following or exploring';
@@ -29,7 +29,7 @@ async function main() {
     track.satellite ? completeOrbit(track,start,end) : !track.orbit);
   const defaultSpeed=fleet ? 10 : orbital ? 5 : 1;
   const state={t:start,lap:0,playing:true,speed:defaultSpeed,loop:false,follow:!fleet,selected:0,
-    labels:fleet?'selected':'all',path:fleet?'selected':'off',beams:!fleet,atmosphere:true,
+    labels:fleet?'selected':'all',path:fleet?'selected':'off',beams:fleet?'off':'always',atmosphere:true,
     axis:false,imagery:false,terrain:true,focus:null,buildings:false,ground:'off',north:false};
   const sceneTime=()=>state.t+state.lap*(end-start);
   const sceneUtc=()=>epoch+sceneTime()*1000;
@@ -133,15 +133,10 @@ async function main() {
   function drawBeams() {
     const faces=[], edges=[];
     const overview=orbital && !state.follow && !state.focus;
-    // Selection in Overview only highlights an orbit. Only a following
-    // camera restricts satellite beams to the target and active links.
-    const target=state.follow ? tracks[state.selected] : null;
-    const grounds=target?.satellite ? tracks.filter(t=>!t.satellite) : [target];
     for(const track of tracks) {
+      if(!beamVisible(track,state.beams,sceneTime())) continue;
       const beam=beamAt(track,state.t,state.lap ? stations : null);
       if(!beam) continue;
-      if(target && track.satellite && track!==target &&
-          (!beam.target || !grounds.some(t=>lengthOf(sub(t.position,beam.target))<1))) continue;
       const segments=tracks.length>8 && (!overview || track.satellite) ? 16 : 48;
       const ring=coneRim(track.display,beam,segments,!track.satellite);
       if(!ring) continue;
@@ -184,6 +179,7 @@ async function main() {
 
   let lastTarget=0;
   function overview(solar=false) {
+    flight=null;
     if(state.selected>=0) lastTarget=state.selected;
     state.focus=null;
     state.follow=false;
@@ -209,6 +205,7 @@ async function main() {
   }
 
   function follow(inspect=false) {
+    flight=null;
     state.focus=null;
     state.follow=true;
     state.inspect=inspect;
@@ -226,6 +223,7 @@ async function main() {
   }
 
   function explore(point,range,azimuth,elevation) {
+    flight=null;
     Object.assign(state,{follow:false,inspect:false,focus:point,range,azimuth,elevation});
     sync();
   }
@@ -266,10 +264,6 @@ async function main() {
         basis[0]=cross(basis[2],basis[1]);
       }
     }
-    const north=state.follow || state.focus ? enu(center)[1] : Z;
-    const angle=Math.atan2(dot(basis[0],north),dot(basis[1],north))/DEG;
-    $('needle').setAttribute('transform','rotate('+angle+' 20 20)');
-    $('northLabel').setAttribute('transform','rotate('+(-angle)+' 20 5.8)');
     const aspect=canvas.width/canvas.height, half=Math.tan(24*DEG);
     const extent=[half*Math.max(aspect,1),half*Math.max(1,1/aspect)];
     return {eye,basis,extent,center,local:!!state.focus || state.follow && !target.satellite};
@@ -352,6 +346,25 @@ async function main() {
     const utc=sceneUtc(), sky=skyAt(utc);
     updatePositions();
     camera=cameraAt(sky);
+    if(flight) {
+      const progress=(performance.now()-flight.started)/flight.duration;
+      camera=flightCamera(flight.from,camera,progress,state.inspect);
+      if(state.terrain && progress<1) {
+        const up=enu(camera.eye)[2], ground=terrain.lift(terrain.surfaceFrame(camera.eye).point);
+        const clearance=dot(sub(camera.eye,ground),up);
+        if(clearance<2) {
+          camera.eye=add(camera.eye,up,2-clearance);
+          const forward=unit(sub(camera.center,camera.eye));
+          const right=unit(cross(forward,camera.basis[1]));
+          camera.basis=[right,cross(right,forward),forward];
+        }
+      }
+      if(progress>=1) flight=null;
+    }
+    const north=state.follow || state.focus ? enu(camera.center)[1] : Z;
+    const angle=Math.atan2(dot(camera.basis[0],north),dot(camera.basis[1],north))/DEG;
+    $('needle').setAttribute('transform','rotate('+angle+' 20 20)');
+    $('northLabel').setAttribute('transform','rotate('+(-angle)+' 20 5.8)');
     begin(camera,sky,state);
     if(state.axis) {
       draw(axis,gl.LINES,ZERO,IDENTITY,[.95,.95,.87],.9);
@@ -375,10 +388,10 @@ async function main() {
     if(state.buildings && buildings && lengthOf(sub(camera.eye,buildings.origin))<30000)
       draw(buildings.mesh,gl.TRIANGLES,raised(buildings.origin),buildings.basis,undefined,.84,2);
     drawPaths(sky);
-    if(state.beams) drawBeams();
+    if(state.beams!=='off') drawBeams();
     labels();
     $('preview').hidden=state.lap===0;
-    if(state.lap) $('preview').textContent=state.beams?'Orbit preview · estimated beams':'Orbit preview';
+    if(state.lap) $('preview').textContent=state.beams==='always'?'Orbit preview · estimated beams':'Orbit preview';
     $('time').textContent=new Date(utc).toISOString().replace('T',' ').replace('Z',' UTC');
     $('seek').value=state.t;
     dirty=false;
@@ -389,7 +402,7 @@ async function main() {
     const mode=state.focus ? 'Explore' : state.inspect ? 'Inspect' : state.follow ? 'Follow' : 'Overview';
     const next=!state.follow ? 'Follow' : state.inspect || fleet ? 'Overview' : 'Inspect';
     const button=$('cameraMode');
-    button.textContent=state.focus ? 'Follow' : mode;
+    button.textContent='View: '+(state.focus ? 'Follow' : mode);
     button.title='Switch to '+next;
     button.setAttribute('aria-label',mode+' camera. Switch to '+next);
     pressed('terrain',state.terrain);
@@ -407,7 +420,10 @@ async function main() {
       pressed(key,mode!=='off');
       $(key).textContent=(key==='path'?'Orbits':'Labels')+(fleet?': '+mode[0].toUpperCase()+mode.slice(1):'');
     }
-    for(const key of ['beams','axis','atmosphere','imagery','buildings','loop']) pressed(key,state[key]);
+    for(const key of ['axis','atmosphere','imagery','buildings','loop']) pressed(key,state[key]);
+    pressed('beams',state.beams!=='off');
+    $('beams').textContent='Beams: '+state.beams[0].toUpperCase()+state.beams.slice(1);
+    if(!fleet) $('beams').title='Cycle Off → Always → Activities. Activities shows each device only in animation samples containing a transmission.';
     $('swiss').hidden=!state.terrain && !state.buildings && !photo;
     $('esri').hidden=!state.imagery;
     $('play').textContent=state.playing?'Ⅱ':'▶';
@@ -417,10 +433,23 @@ async function main() {
   }
 
   function select(index) {
+    const from=state.follow && index>=0 && index!==state.selected ? camera : null;
+    const inspectPose=state.inspect ? {elevation:state.elevation} : null;
+    if(inspectPose && tracks[state.selected]?.satellite && tracks[index]?.satellite) {
+      inspectPose.azimuth=state.azimuth;
+      inspectPose.range=state.range;
+    }
     state.selected=index;
     if(state.follow || state.focus && index>=0) follow(state.inspect);
     else if(state.focus) overview();
     else if(index<0) state.path='all';
+    if(inspectPose && state.inspect) Object.assign(state,inspectPose);
+    if(from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      updatePositions();
+      const to=cameraAt(skyAt(sceneUtc()));
+      flight={from,started:performance.now(),
+        duration:1200+Math.min(1000,lengthOf(sub(from.eye,to.eye))/10000)};
+    }
     sync();
   }
   picker.onchange=()=>select(Number(picker.value));
@@ -436,6 +465,7 @@ async function main() {
   };
   $('sun').onclick=()=>overview(true);
   $('north').onclick=()=>{
+    flight=null;
     state.north=true;
     state.azimuth=0;
     if(!state.follow && !state.focus) {
@@ -454,7 +484,11 @@ async function main() {
     if(!state.loop) state.lap=0;
     sync();
   };
-  for(const key of ['beams','axis','atmosphere','imagery','buildings'])
+  $('beams').onclick=()=>{
+    state.beams=({off:'always',always:'activities',activities:'off'})[state.beams];
+    sync();
+  };
+  for(const key of ['axis','atmosphere','imagery','buildings'])
     $(key).onclick=()=>{state[key]=!state[key];sync();};
   $('axis').textContent='Earth axis · '+(skyAt(epoch).tilt/DEG).toFixed(2)+'°';
   $('legendToggle').onclick=()=>{
@@ -465,7 +499,7 @@ async function main() {
   };
   $('seek').min=start;
   $('seek').max=end;
-  $('seek').oninput=()=>{state.t=Number($('seek').value);redraw();};
+  $('seek').oninput=()=>{flight=null;state.t=Number($('seek').value);redraw();};
   $('play').onclick=()=>{
     if(!state.playing && !state.loop && state.t===end && state.speed>0) state.t=start;
     if(!state.playing && !state.loop && state.t===start && state.speed<0) state.t=end;
@@ -483,6 +517,7 @@ async function main() {
   };
 
   function zoom(factor) {
+    flight=null;
     state.range=clamp(state.range*factor,state.focus?500:state.follow?3:A*1.02,80000000);
     redraw();
   }
@@ -506,6 +541,7 @@ async function main() {
   canvas.onpointermove=e=>{
     const last=pointers.get(e.pointerId);
     if(!last) return;
+    flight=null;
     const x=e.clientX,y=e.clientY;
     pointers.set(e.pointerId,[x,y]);
     if(pointers.size===2) {
@@ -541,6 +577,7 @@ async function main() {
       redraw();
     }
     previous=now;
+    if(flight) redraw();
     if(dirty) {
       try {render();} catch(error) {fail(error);return;}
     }
@@ -551,7 +588,7 @@ async function main() {
   else follow();
   render();
   $('message').hidden=true;
-  window.jemulaxEarth={state,tracks,buildings,ground,terrain,render,get camera(){return camera;}};
+  window.jemulaxEarth={state,tracks,buildings,ground,terrain,render,get camera(){return camera;},get transitioning(){return !!flight;}};
   document.documentElement.dataset.ready='true';
   previous=performance.now();
   requestAnimationFrame(tick);

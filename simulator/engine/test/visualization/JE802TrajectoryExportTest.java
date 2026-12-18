@@ -62,6 +62,7 @@ class JE802TrajectoryExportTest {
         when(station.getStatEval().getEvaluationStarttime()).thenReturn(new JETime(0));
         when(station.getStatEval().getEvaluationEnd()).thenReturn(new JETime(600000.0));
         when(station.getTrafficGenList()).thenReturn(List.of());
+        when(station.getPhy().getAntennaActivityJson()).thenReturn("[[0.0,10000.0]]");
         var stations=List.of(station);
         Document snapshot=new JE802EarthWebKml(animation,stations,mock(JEWirelessMedium.class),results,"Pass").build();
         Element snapshotRoot=(Element)snapshot.getElementsByTagNameNS(JE802EarthWebKml.NS,"Document").item(0);
@@ -74,6 +75,7 @@ class JE802TrajectoryExportTest {
         snapshotRoot.appendChild(ground);
         Document track=JE802TrajectoryExport.build(animation,stations,snapshot);
         var xpath=javax.xml.xpath.XPathFactory.newInstance().newXPath();
+        assertEquals("[[0.0,10000.0]]",xpath.evaluate("string(//*[local-name()='Placemark'][@id='station-2']/*[local-name()='ExtendedData']/*[local-name()='Data'][@name='antennaActivity_ms']/*[local-name()='value'])",track));
         assertEquals("3",xpath.evaluate("count(//*[local-name()='Folder'][starts-with(*[local-name()='name'],'Ground heatmaps')]/*[local-name()='Folder'])",track),"Keep all ground layers even when the scenario has moving stations");
         var whens=track.getElementsByTagNameNS(JE802EarthWebKml.NS,"when");
         var coords=track.getElementsByTagNameNS(JE802TrajectoryExport.GX,"coord");

@@ -41,6 +41,7 @@ function readKml(encoded,epoch) {
       orbit.set(rotateZ(xyz.subarray(3*i,3*i+3),times[i]*SPIN),3*i);
     const commands=JSON.parse(data.antennaTrace||'[]');
     tracks.push({name:get(placemark,'name'),kind:data.earthModel,satellite:data.earthModel==='satellite',
+      activity:JSON.parse(data.antennaActivity_ms||'[]'),
       times,xyz,orbit,inertial,step:data.trajectoryPlayback==='step',data,commands,commandTimes:commands.map(c=>c[0])});
   }
   tracks.sort((a,b)=>Number(!!b.orbit)-Number(!!a.orbit));

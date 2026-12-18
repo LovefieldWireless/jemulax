@@ -107,3 +107,54 @@ for(const kind of ['satellite','mobile','cellTower','accessPoint','groundStation
   origin.forEach((v,i)=>close(buildings.origin[i],v));
   console.log('PASS: Earth orientation, coordinates, terrain, stepping, beams, device and building meshes');
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+// Absolute simulation time controls activity independently of camera/track steps.
+const visible=(mode,t)=>sandbox.beamVisible({activity:[[1000,2000],[3000,5000]],step:true},mode,t);
+assert(!visible('off',10));
+assert(visible('always',0));
+for(const [t,expected] of [[0,false],[.999,false],[1,true],[1.999,true],[2,false],
+    [2.999,false],[3,true],[4.999,true],[5,false],[1.5,true],[0,false]])
+  assert.equal(visible('activities',t),expected,'Activity at '+t+' simulated seconds');
+assert(!sandbox.beamVisible({},'activities',10),'Older exports have no invented activity');
+
+// Flights stay above Earth and maintain an orthonormal camera, even at antipodes.
+const flightMath=vm.runInContext("({add,mul,unit,sub,cross,lengthOf,dot})",sandbox);
+function flightPose(lon,lat,alt,range) {
+  const center=ecef(lon,lat,alt), up=sandbox.enu(center)[1];
+  const eye=flightMath.add(center,flightMath.unit(center),range);
+  const forward=flightMath.unit(flightMath.sub(center,eye));
+  const right=flightMath.unit(flightMath.cross(forward,up));
+  return {center,eye,basis:[right,flightMath.cross(right,forward),forward],extent:[.5,.5],local:true};
+}
+for(const [a,b] of [[flightPose(0,0,0,50),flightPose(180,0,0,50)],
+    [flightPose(8,47,0,20),flightPose(8.01,47.01,0,500)],
+    [flightPose(0,0,550000,1800000),flightPose(90,-40,0,30)]]) {
+  assert.equal(sandbox.flightCamera(a,b,0),a);
+  assert.equal(sandbox.flightCamera(a,b,1),b);
+  for(let i=1;i<100;i++) {
+    const pose=sandbox.flightCamera(a,b,i/100);
+    assert(pose.eye.every(Number.isFinite));
+    assert(pose.eye[0]**2/A**2+pose.eye[1]**2/A**2+pose.eye[2]**2/B**2>=1);
+    for(const axis of pose.basis) close(flightMath.lengthOf(axis),1);
+    close(flightMath.dot(pose.basis[0],pose.basis[1]),0);
+    close(flightMath.dot(pose.basis[0],pose.basis[2]),0);
+    close(flightMath.dot(pose.basis[1],pose.basis[2]),0);
+  }
+}
+
+// Inspect flights preserve the actual pitch, not just the stored arrival setting.
+function inspectPose(lon,lat) {
+  const center=ecef(lon,lat,550000), up=flightMath.unit(center), east=sandbox.enu(center)[0];
+  const north=flightMath.cross(up,east), angle=.73, range=190000;
+  const eye=flightMath.add(center,flightMath.add(flightMath.mul(north,Math.cos(angle)),up,Math.sin(angle)),range);
+  const forward=flightMath.unit(flightMath.sub(center,eye)), right=flightMath.unit(flightMath.cross(forward,up));
+  return {center,eye,basis:[right,flightMath.cross(right,forward),forward],extent:[.5,.5]};
+}
+for(const [lon,lat] of [[80,50],[179,-50],[-120,80]]) {
+  const a=inspectPose(0,0), b=inspectPose(lon,lat);
+  for(let i=0;i<=100;i++) {
+    const pose=sandbox.flightCamera(a,b,i/100,true);
+    close(flightMath.dot(pose.basis[2],flightMath.unit(pose.center)),-Math.sin(.73));
+    close(flightMath.lengthOf(flightMath.sub(pose.eye,pose.center)),190000,.00001);
+  }
+}

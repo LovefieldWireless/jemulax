@@ -147,6 +147,21 @@ function previewTarget(position,stations) {
   return target;
 }
 
+// Evaluate recorded windows at absolute scene time, so seeking, reverse playback
+// and orbit previews cannot invent transmissions or replay them in a later orbit.
+function beamVisible(track,mode,t) {
+  if(mode==='off') return false;
+  if(mode==='always') return true;
+  const windows=track.activity||[], ms=t*1000;
+  let lo=0, hi=windows.length;
+  while(lo<hi) {
+    const mid=(lo+hi)>>>1;
+    if(windows[mid][0]<=ms) lo=mid+1;
+    else hi=mid;
+  }
+  return lo>0 && ms<windows[lo-1][1];
+}
+
 // The antenna schedule uses simulation milliseconds, independent of the
 // evaluation window. A target command overrides the local ENU direction.
 function beamAt(track,t,previewStations) {
@@ -189,4 +204,55 @@ function coneRim(origin,beam,segments,ground) {
     ring.push(mul(ray,distance));
   }
   return ring;
+}
+
+// Great-circle interpolation avoids flying through Earth between distant devices.
+// Choose a stable perpendicular for opposite vectors where the shortest arc is ambiguous.
+function arcVector(a,b,t) {
+  const cosine=clamp(dot(a,b),-1,1), angle=Math.acos(cosine);
+  if(angle<1e-6) return unit(add(mul(a,1-t),b,t));
+  let side=sub(b,mul(a,cosine));
+  if(lengthOf(side)<1e-6) side=cross(a,Math.abs(a[2])<.9?Z:X);
+  return add(mul(a,Math.cos(angle*t)),unit(side),Math.sin(angle*t));
+}
+
+function flightCamera(from,to,progress,inspect=false) {
+  if(progress<=0) return from;
+  if(progress>=1) return to;
+  const t=progress*progress*(3-2*progress);
+  const lift=Math.sin(PI*t)**2*Math.min(lengthOf(sub(from.eye,to.eye))*.2,A*.65);
+  function position(a,b,extra=0) {
+    const direction=arcVector(unit(a),unit(b),t);
+    return mul(direction,lengthOf(a)*(1-t)+lengthOf(b)*t+extra);
+  }
+  const center=position(from.center,to.center);
+  let eye;
+  if(inspect) {
+    // Carry the camera offset in the local tangent frame. Independent eye/target
+    // arcs (and flight lift) would pitch a close-up downwards during travel.
+    function offset(pose) {
+      const up=unit(pose.center), east=enu(pose.center)[0], north=cross(up,east);
+      const delta=sub(pose.eye,pose.center), range=lengthOf(delta);
+      return {az:Math.atan2(dot(delta,east),dot(delta,north)),
+        el:Math.asin(clamp(dot(delta,up)/range,-1,1)),range};
+    }
+    const a=offset(from), b=offset(to);
+    const az=a.az+Math.atan2(Math.sin(b.az-a.az),Math.cos(b.az-a.az))*t;
+    const el=a.el+(b.el-a.el)*t, range=a.range*(1-t)+b.range*t;
+    const up=unit(center), east=enu(center)[0], north=cross(up,east);
+    const delta=add(add(mul(east,Math.sin(az)*Math.cos(el)),north,Math.cos(az)*Math.cos(el)),up,Math.sin(el));
+    eye=add(center,delta,range);
+  } else eye=position(from.eye,to.eye,lift);
+  const direction=unit(eye);
+  const surface=1/Math.sqrt((direction[0]**2+direction[1]**2)/(A*A)+direction[2]**2/(B*B));
+  if(lengthOf(eye)<surface+2) eye=mul(direction,surface+2);
+  const forward=unit(sub(center,eye));
+  const up=inspect ? unit(center) : arcVector(from.basis[1],to.basis[1],t);
+  let right=cross(forward,up);
+  if(lengthOf(right)<1e-6) {
+    const axis=arcVector(from.basis[0],to.basis[0],t);
+    right=sub(axis,mul(forward,dot(axis,forward)));
+  }
+  right=unit(right);
+  return {...to,eye,center,basis:[right,cross(right,forward),forward]};
 }

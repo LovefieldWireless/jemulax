@@ -27,7 +27,7 @@ public class JE802PacketCountEval {
 	private long[] tcpCounts;
 
 	public JE802PacketCountEval() {
-		mpduCounts = new long[4];
+		mpduCounts = new long[5];
 		ipCounts = new long[4];
 		tcpCounts = new long[2];
 	}
@@ -43,6 +43,9 @@ public class JE802PacketCountEval {
 	public void addTransmittedPacket(JE802_11Mpdu aMpdu) {
 		JE80211MpduType type = aMpdu.getType();
 		switch (type) {
+		case beacon:
+			mpduCounts[4]++;
+			break;
 		case ack:
 			mpduCounts[0]++;
 			break;

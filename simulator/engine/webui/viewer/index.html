@@ -1757,12 +1757,12 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
     helpItem("Open Folder", function () { document.getElementById("savedFolder").click(); });
     var watchItem;
     if (location.protocol === "file:" && typeof window.showDirectoryPicker === "function") {
-      watchItem = helpItem("Watch results folder…", function () { window.jemulaWatchResults(); });
+      watchItem = helpItem("Set results folder", function () { window.jemulaWatchResults(); });
       watchItem.title = "Choose the parent folder containing the simulation folders";
     }
     helpButton.onclick = function () {
       refreshGrid();
-      if (watchItem) watchItem.textContent = window.jemulaWatchingResults() ? "Stop watching folder" : "Watch results folder…";
+      if (watchItem) watchItem.textContent = window.jemulaWatchingResults() ? "Reset results folder" : "Set results folder";
       var dark = document.documentElement.dataset.theme === "dark";
       themeItem.textContent = dark ? "Theme · Dark → Light" : "Theme · Light → Dark";
       var rect = helpButton.getBoundingClientRect();

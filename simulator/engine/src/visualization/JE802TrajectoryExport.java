@@ -79,6 +79,7 @@ final class JE802TrajectoryExport {
             String model=config!=null ? config.getAttribute("earthModel") : "mobile";
             if (model.isEmpty() || model.equals("auto")) model="mobile";
             data(doc,data,"earthModel",model);
+            data(doc,data,"antennaActivity_ms",station.getPhy().getAntennaActivityJson());
             data(doc,data,"trajectoryPlayback",playback);
             data(doc,data,"trajectoryFrame",frame);
             data(doc,data,"earthScale_m",String.valueOf(JE802EarthWebKml.number(config,"earthScale_m",model.equals("satellite")?20000:1.7)));

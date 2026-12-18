@@ -359,6 +359,33 @@ class JE802_11BackoffEntityStateTest {
 
 
   @Test
+  void damaged_receptions_do_not_restart_the_propagation_ack_wait() {
+    assertPropagationRetriesTerminate(100000);
+  }
+
+  @Test
+  void damaged_receptions_do_not_restart_the_propagation_cts_wait() {
+    assertPropagationRetriesTerminate(500);
+  }
+
+  private void assertPropagationRetriesTerminate(int rtsThreshold) {
+    when(mac.getDot11RTSThreshold()).thenReturn(rtsThreshold);
+    when(phy.flightTimeTo(org.mockito.ArgumentMatchers.anyInt())).thenReturn(new JETime(10.0));
+    scheduler.setEmulationEnd(new JETime(500.0));
+    entity.event_handler(msduDeliveryRequest(1L));
+    // Failed receptions during the long response wait used to schedule another
+    // send and restart the timeout indefinitely, never reaching the retry limit.
+    for (int i = 1; i < 5000; i++) {
+      scheduler.queue_event(new kernel.JEEvent("PHY_RxEnd_ind", entity.getHandlerId(),
+          new JETime(i * .1), java.util.Collections.singletonList(null)));
+    }
+    scheduler.start();
+    assertEquals(1, entity.getTheDiscardCnt(), "the original response deadlines must expire");
+    assertEquals(7, entity.getTheCollisionCnt(), "each attempt must consume one retry");
+    if (rtsThreshold > 1000) assertEquals(7, entity.getTheTxCnt());
+  }
+
+  @Test
   @DisplayName("a NAV from someone else's frame stops this station transmitting")
   void virtual_carrier_sense_defers_a_queued_frame() {
     // The receive path, and the point of the whole mechanism. An

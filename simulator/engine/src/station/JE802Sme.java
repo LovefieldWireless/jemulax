@@ -47,7 +47,7 @@ import layer2_80211Mac.JE802HopInfo;
 import layer2_80211Mac.JE802_11Mac;
 import layer2_80211Mac.JE802_11Mpdu;
 
-import org.w3c.dom.Node;
+import org.w3c.dom.Element;
 
 /** @author Stefan Mangold */
 /**
@@ -85,20 +85,36 @@ public class JE802Sme extends JEEventHandler {
 
   private long seqNo = 0;
 
-  /**
-   * The {@code <JE802SME/>} element this used to take a {@link Node} for is
-   * declared {@code EMPTY} in the DTD and carries no attributes, so the
-   * parameter could never convey anything and was never read. Dropped
-   * rather than left as a decorative argument that suggests configuration
-   * exists where none does.
-   *
-   * <p>The element itself is still required on a station - it is a
-   * structural marker saying the station has a station-management entity,
-   * and removing that requirement would change which scenarios validate.
-   */
+  private JE802BeaconConfig beaconConfig;
+  private long beaconSequence;
+  private final java.util.Map<Integer, JETime> lastBeacons = new java.util.TreeMap<>();
+  private long receivedBeacons;
+
   public JE802Sme(JEEventScheduler aScheduler, Random aGenerator) {
     super(aScheduler, aGenerator);
     this.theState = state.active;
+  }
+
+  public void configureBeacons(Element element) {
+    beaconConfig = JE802BeaconConfig.read(element);
+    if (!beaconConfig.enabled()) return;
+    theMac.configureBeaconQueue(element, beaconConfig.contentionWindow());
+    send(new JEEvent("beacon_tick", this, new JETime(beaconConfig.startMs())));
+  }
+
+  public long getReceivedBeaconCount() { return receivedBeacons; }
+
+  public JETime getLastBeaconTime(int source) { return lastBeacons.get(source); }
+
+  private void beaconTick(JETime now) {
+    if (now.getTimeMs() >= beaconConfig.stopMs()) return;
+    var frame = new JE802_11Mpdu(getAddress(), theMac.getDot11BroadcastAddress(),
+        JE802_11Mpdu.JE80211MpduType.beacon, beaconSequence++, beaconConfig.sizeBytes(),
+        24, 0, getHandlerId(), null, now, null);
+    send(new JEEvent("beacon_req", theMac, now, new ArrayList<>(List.of(frame))));
+    // TBTT stays on the configured grid even if the preceding beacon was delayed.
+    JETime next = new JETime(beaconConfig.startMs() + beaconSequence * beaconConfig.intervalMs());
+    if (next.getTimeMs() < beaconConfig.stopMs()) send(new JEEvent("beacon_tick", this, next));
   }
 
   @Override
@@ -106,7 +122,13 @@ public class JE802Sme extends JEEventHandler {
     JETime now = anEvent.getScheduledTime();
     String anEventName = anEvent.getName();
 
-    if (anEventName.equals("packet_forward")) {
+    if (anEventName.equals("beacon_tick")) {
+      beaconTick(now);
+    } else if (anEventName.equals("beacon_received")) {
+      var frame = (JE802_11Mpdu) anEvent.getParameterList().get(0);
+      receivedBeacons++;
+      lastBeacons.put(frame.getSA(), now);
+    } else if (anEventName.equals("packet_forward")) {
     	handlePacketForward(anEvent, now);
     } else if (anEventName.equals("start_req")) {
       // intentionally a no-op: nothing reads or resends parameterlist in this

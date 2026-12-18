@@ -438,6 +438,7 @@ public class JE802_11Phy extends JE802Phy {
 	 */
 	private void handleTxStartReq(final JEEvent anEvent, final JETime now) {
         capture.clear();
+        recordAntennaTransmission(now);
 
 		this.parameterlist = anEvent.getParameterList();
 		JE802_11Mpdu aMpdu = (JE802_11Mpdu) this.parameterlist.get(0);

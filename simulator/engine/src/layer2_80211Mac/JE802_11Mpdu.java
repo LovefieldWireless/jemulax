@@ -67,7 +67,7 @@ public final class JE802_11Mpdu extends JE802_Mpdu {
 	private JE80211MpduType type;
 
 	public enum JE80211MpduType {
-		data, rts, cts, ack
+		data, rts, cts, ack, beacon
 	}
 
 	public JE802_11Mpdu(final int aSourceAddress, final int aDestAddress, final JE80211MpduType type, final long aSequenceNum,
@@ -122,6 +122,8 @@ public final class JE802_11Mpdu extends JE802_Mpdu {
 	public boolean isData() {
 		return type == JE80211MpduType.data;
 	}
+
+	public boolean isBeacon() { return type == JE80211MpduType.beacon; }
 
 	public boolean isRts() {
 		return type == JE80211MpduType.rts;

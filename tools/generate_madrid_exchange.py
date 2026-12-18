@@ -24,9 +24,15 @@ def scenario(time_of_flight):
     stations = {s.get("earthName"): s for s in root.findall("JE802Station")}
     satellite, madrid = stations["Sat01"], stations["Ground Station Madrid"]
     for station in stations.values():
+        # The base constellation now has periodic Bern/Madrid uplinks. These
+        # paired timing examples define their own two short traffic bursts.
+        station.find("JE802SME").set("beaconEnabled", "false")
+        for existing in station.findall("JE802TrafficGen"):
+            station.remove(existing)
         radio = station.find(".//MIB802.11abgn")
         if station in (satellite, madrid):
             radio.set("dot11CurrentTransmitPowerLevel_dBm", "50")
+            station.find(".//MIB802.11-1999").set("dot11RTSThreshold", "500")
         else:
             # Isolate the two endpoints on channel 6 for receiver spectrum.
             radio.set("dot11CurrentChannelNumber", "11")

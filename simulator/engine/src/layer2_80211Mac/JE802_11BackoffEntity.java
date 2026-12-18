@@ -323,6 +323,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		endTxop();
 		theTxState = txState.idle;
 		updateBackoffTimer();
+		if (theMpduData != null && theMpduData.isBeacon()) deferForIFS();
 	}
 
 	private void event_PHY_TxEnd_ind(JEEvent anEvent) {
@@ -389,7 +390,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	 * {@code size >= threshold}, so the threshold is inclusive.
 	 */
 	private boolean needsRtsProtection(final JE802_11Mpdu aMpdu) {
-		return needsRtsProtection(aMpdu.getFrameBodySize(), theMac.getDot11RTSThreshold());
+		return !aMpdu.isBeacon() && needsRtsProtection(aMpdu.getFrameBodySize(), theMac.getDot11RTSThreshold());
 	}
 
 	/** @see #needsRtsProtection(JE802_11Mpdu) */
@@ -848,6 +849,9 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 			}
 			JE80211MpduType type = theMpduRx.getType();
 			switch (type) {
+			case beacon:
+				keep_going(); // management broadcast: no ACK or upper-layer data delivery
+				break;
 			case data:
 				receiveData();
 				break;
@@ -1070,7 +1074,9 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 
 		parameterlist = anEvent.getParameterList();
 		JE802_11Mpdu aMpdu = (JE802_11Mpdu) parameterlist.get(0);
-		aMpdu.setPhyMode(theMac.getPhy().getCurrentPhyMode());
+		if (aMpdu.isBeacon() && (isShutDown || theMpduData != null || !theQueue.isEmpty())) return;
+		aMpdu.setPhyMode(aMpdu.isBeacon() ? theMac.getPhy().getBeaconPhyMode()
+				: theMac.getPhy().getCurrentPhyMode());
 		aMpdu.setTxTime(calcTxTime(aMpdu)); // here we actually
 		// store the txtime in the Mpdu as well now set the NAV to
 		// FRAMEDURATION(the tx time)-SYNCDUR (usually 20us)+SIFS+ACK frame:
@@ -1094,10 +1100,11 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		if (aMpdu.getDA() != theMac.getDot11BroadcastAddress()) {
 			dataNav = dataNav.plus(theMac.getPhy().flightTimeTo(aMpdu.getDA()));
 		}
+		if (aMpdu.isBeacon()) dataNav = new JETime(0L);
 		aMpdu.setNAV(dataNav);
 		if ((theMpduData == null) && (!theInterFrameSpaceTimer.is_active())) {
 			theMpduData = aMpdu;
-			theMpduData.setType(JE80211MpduType.data);
+			if (!theMpduData.isBeacon()) theMpduData.setType(JE80211MpduType.data);
 			theMpduData.setSA(theMac.getMacAddress());
 			theMpduData.setTxTime(calcTxTime(theMpduData));
 			theMpduData.setNAV(dataNav);
@@ -1301,6 +1308,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		// interframe space is ongoing (SIFS, AIFS)
 		return (theNavTimer.getExpiryTime().isLaterThan(theUniqueEventScheduler.now())
 				|| theMac.getPhy().isCcaBusy()
+				|| theMac.isBeaconAccessBusy()
 				|| theInterFrameSpaceTimer.is_active());
 	}
 
@@ -1402,7 +1410,16 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		}
 	}
 
+	// A reception wake-up must not retransmit a pending frame while its response
+	// is still in flight. Restarting that timer can otherwise bypass retry limits
+	// forever. Keep the original zero-flight-time scheduling unchanged.
+	private boolean waitingForPropagationResponse() {
+		return theTxTimeoutTimer.is_active() && theMpduData != null
+				&& theMac.getPhy().flightTimeTo(theMpduData.getDA()).getTimeMs() > 0;
+	}
+
 	private boolean checkAndTxRTS(boolean IfsExpired) {
+		if (waitingForPropagationResponse()) return false;
 		if (theBackoffTimer.is_active()) {
 			warning("Station " + theMac.getMacAddress() + " backoff still busy");
 			return false;
@@ -1471,6 +1488,8 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	}
 
 	private boolean checkAndTxDATA(boolean IfsExpired) {
+		if (theMpduData != null && theMpduData.isBeacon() && theTxState == txState.txData) return false;
+		if (waitingForPropagationResponse()) return false;
 		if (theBackoffTimer.is_active()) {
 			warning("Station " + theMac.getMacAddress() + " backoff still busy");
 			return false;
@@ -1479,7 +1498,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 			return false; // no DATA to send
 		}
 		boolean busy = cca_busy();
-		if (theMpduData.isData()) {
+		if (theMpduData.isData() || theMpduData.isBeacon()) {
 			if (IfsExpired && !txopContinuation && !theTxState.equals(txState.txRts)) {
 				if (theBackoffTimer.is_paused() && !busy) {
 					theBackoffTimer.resume(cca_busy()); // continue down counting
@@ -1537,6 +1556,13 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		int framebodysize = aMpdu.getFrameBodySize();
 		int headersize = aMpdu.getHeaderSize();
 		JE802PhyMode aPhyMode = aMpdu.getPhyMode();
+		if (aMpdu.isBeacon()) {
+			return transmissionDuration(theMac.getPhy().getPLCPPreamble(),
+					theMac.getPhy().getPLCPHeaderWithoutServiceField(), theMac.getPhy().getPLCPServiceField_bit(),
+					theMac.getPhy().getSymbolDuration(),
+					frameSizeBytes(framebodysize, headersize, theMac.getDot11MacFCS_byte(), false),
+					aPhyMode.getBitsPerSymbol());
+		}
 		return calcTxTime(framebodysize, headersize, aPhyMode);
 	}
 

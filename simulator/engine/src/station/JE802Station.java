@@ -176,6 +176,10 @@ public class JE802Station extends JEmula {
         this.theSme.setMac(this.theMac);
         this.thePhy.setMac(this.theMac);
         this.theMac.setPhy(this.thePhy);
+        if (!aChannel.isRadioEnabled() && "true".equals(((Element) smeNode).getAttribute("beaconEnabled"))) {
+          throw new IllegalArgumentException("radioEnabled=false: disable AP beacons for a geometry-only run");
+        }
+        this.theSme.configureBeacons((Element) smeNode);
 
         this.ipLayer = new JE802RouteManager(aScheduler,aGenerator, this.theSme, statEval);
         this.theSme.setIpHandlerId(this.ipLayer.getHandlerId());

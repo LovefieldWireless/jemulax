@@ -133,7 +133,7 @@ public final class JE802_11Vch extends JEEventHandler {
 			if (anEventName.equals("txattempt_req")) { // ----------------------------------------------
 				this.parameterlist = anEvent.getParameterList();
 				JE802_11Mpdu anMpdu = (JE802_11Mpdu) this.parameterlist.get(0);
-				if (anMpdu.getAC() < this.theTxMpdu.getAC()) {
+				if (higherPriority(anMpdu, this.theTxMpdu)) {
 					this.theTxMpdu = anMpdu;
 					this.theTransmittingEntityId = anEvent.getSourceHandlerId();
 				}
@@ -143,6 +143,15 @@ public final class JE802_11Vch extends JEEventHandler {
 				this.error("undefined event '" + anEventName + "' in state " + this.theVchState.toString());
 			}
 		}
+	}
+
+	static boolean higherPriority(JE802_11Mpdu candidate, JE802_11Mpdu current) {
+		if (candidate.isBeacon() || current.isBeacon()) {
+			boolean response = candidate.isAck() || candidate.isCts();
+			boolean currentResponse = current.isAck() || current.isCts();
+			if (response != currentResponse) return response;
+		}
+		return candidate.getAC() < current.getAC();
 	}
 
 	public Integer getTransmitterId() {

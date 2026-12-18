@@ -25,7 +25,10 @@ header a{font-size:17px;font-weight:650;letter-spacing:-.5px}header span{color:v
 #status{margin:4px 0 12px}
 .row button{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px}
 #cameraMode{flex:1;color:var(--aqua)}
-#cameraMode::before{content:"↻";font-size:16px;line-height:1}
+.cycle{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--aqua)}
+.cycle::before{content:"↻";font-size:16px;line-height:1}
+#beams{width:100%;margin:4px 0}
+.extras{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;justify-content:flex-end}
 #alps svg{width:16px;height:16px}
 #target,#ground{width:100%;margin:6px 0;min-width:0}
 .layers{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
@@ -69,26 +72,29 @@ footer{bottom:15px;left:50%;transform:translateX(-50%);width:min(780px,calc(100%
   <div id="legendControls">
     <div id="status"></div>
     <div class="row">
-      <button id="cameraMode">Follow</button>
-      <button id="alps" aria-label="Explore the Swiss Alps" title="Explore the Eiger, Mönch and Jungfrau. Double-click the ground to move.">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path fill="#ff0000" d="M0 0h32v32H0z"/>
-          <path fill="#fff" d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z"/>
-        </svg>Alps
-      </button>
+      <button class="cycle" id="cameraMode">View: Follow</button>
+
     </div>
     <select id="target" aria-label="Satellite or ground station"></select>
     <div id="place" hidden style="margin-top:7px;font-size:12px;color:var(--aqua)"></div>
     <div class="layers">
+      <button class="cycle" id="beams">Beams: Always</button>
       <button class="layer" id="labels">Labels</button>
       <button class="layer" id="path">Orbits</button>
-      <button class="layer" id="beams">Beams</button>
       <button class="layer" id="atmosphere">Atmosphere</button>
       <button class="layer" id="terrain" title="Show elevation. Double-click the globe to explore a location.">3D terrain</button>
       <button class="layer" id="axis">Earth axis</button>
       <button class="layer" id="imagery" title="Request Esri imagery while following or exploring">Online imagery</button>
       <button class="layer" id="buildings" hidden>Buildings</button>
       <select id="ground" aria-label="Ground plane" hidden></select>
+    </div>
+    <div class="row extras">
+      <button id="alps" aria-label="Explore the Swiss Alps" title="Explore the Eiger, Mönch and Jungfrau. Double-click the ground to move.">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path fill="#ff0000" d="M0 0h32v32H0z"/>
+          <path fill="#fff" d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z"/>
+        </svg>Alps
+      </button>
     </div>
   </div>
 </div>
