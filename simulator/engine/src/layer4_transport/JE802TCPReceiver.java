@@ -35,6 +35,7 @@
 package layer4_transport;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Random;
 
 import kernel.JEEvent;
@@ -56,11 +57,11 @@ import layer2_80211Mac.JE802HopInfo;
  */
 public class JE802TCPReceiver extends JEEventHandler {
 
-	// sequence number of last received packet
-	private long lastReceived;
+	// Highest contiguous sequence. Senders start at zero.
+	private long lastReceived = -1;
 
 	// window on the receiver side
-	private long[] receiverWindow;
+	private final long[] receiverWindow;
 
 	private JETime now;
 
@@ -78,6 +79,7 @@ public class JE802TCPReceiver extends JEEventHandler {
 		super(aScheduler, aGenerator);
 		this.ipHandlerId = aMacHandlerId;
 		this.receiverWindow = new long[bufferSize];
+		Arrays.fill(receiverWindow, -1);
 		this.bulkAcks = bulkAcks;
 		this.ackAC = ackAC;
 	}
@@ -101,25 +103,14 @@ public class JE802TCPReceiver extends JEEventHandler {
 		int ac = (Integer) anEvent.getParameterList().get(2);
 
 		this.message(("received " + seqNo), 30);
-		if (seqNo < lastReceived + receiverWindow.length && seqNo > lastReceived) {
-			receiverWindow[(int) seqNo % receiverWindow.length] = packet.getSeqNo();
-		} else {
-			receiverWindow[(int) seqNo % receiverWindow.length] = -1;
-		}
-
-		// search for next contiguous arrived sequence in buffer
-		int i = (int) (lastReceived + 1) % receiverWindow.length;
-		// search for seqNo should be acked next, cumulative ack
-		while (receiverWindow[i] != -1) {
-			if (lastReceived == 0) {
-				receiverWindow[0] = -1;
-			}
-			lastReceived = receiverWindow[i];
-			receiverWindow[i] = -1;
-			i++;
-			// buffer wrap around
-			if (i == receiverWindow.length) {
-				i = 0;
+		// A stale duplicate must not clear a newer segment in the same ring slot.
+		if (seqNo > lastReceived && seqNo <= lastReceived + receiverWindow.length) {
+			receiverWindow[(int) (seqNo % receiverWindow.length)] = seqNo;
+			int next = (int) ((lastReceived + 1) % receiverWindow.length);
+			while (receiverWindow[next] == lastReceived + 1) {
+				receiverWindow[next] = -1;
+				lastReceived++;
+				next = (next + 1) % receiverWindow.length;
 			}
 		}
 		// when sending an ack, we don't set a timeout for it, if it doesn't

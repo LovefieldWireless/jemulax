@@ -109,11 +109,8 @@ import layer3_network.JE802RouteManager;
 /**
  * Owns one station's TCP endpoints and routes events to the right one.
  *
- * <p>A station can carry several simultaneous connections, so this class
- * keeps a {@link JE802TCPSender} and {@link JE802TCPReceiver} per port and
- * dispatches each incoming event to the pair the port identifies. It is the
- * layer the traffic generator talks to when a flow is marked as TCP rather
- * than plain best-effort traffic.
+ * <p>Local senders are selected by port. Each remote sender has its
+ * own receive window, even when multiple stations use the same port.
  *
  * <p>It also aggregates the per-connection counters
  * ({@code getTransmittedPackets}, {@code getLostPackets}) that end up in the
@@ -131,7 +128,7 @@ public class JE802TCPManager extends JEEventHandler {
 	// maps ports to sender instances
 	private final Map<Integer, JE802TCPSender> senderMap;
 
-	// maps ports to receiver instances
+	// A TCP data segment carries the unique JE802TCPSender handler ID.
 	private final Map<Integer, JE802TCPReceiver> receiverMap;
 
 	private JETime now;
@@ -246,11 +243,11 @@ public class JE802TCPManager extends JEEventHandler {
 					this.send(new JEEvent("TCP_ACK", tcpSender.getHandlerId(), now, anEvent.getParameterList()));
 					// on the receiver side
 				} else {
-					JE802TCPReceiver tcpReceiver = receiverMap.get(packet.getPort());
+					JE802TCPReceiver tcpReceiver = receiverMap.get(packet.getSourceHandlerId());
 					if (tcpReceiver == null) {
 						tcpReceiver = new JE802TCPReceiver(theUniqueEventScheduler, theUniqueRandomGenerator,
 								this.router.getHandlerId(), bufferSize, this.bulkAcks, this.ackAC);
-						receiverMap.put(packet.getPort(), tcpReceiver);
+						receiverMap.put(packet.getSourceHandlerId(), tcpReceiver);
 					}
 					this.send(new JEEvent("TCPPacketReceived", tcpReceiver.getHandlerId(), now, this.parameterlist));
 				}
