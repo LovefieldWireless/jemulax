@@ -4,13 +4,13 @@
 <JE802>
   <JE802Control startDateTime="2026-12-15T12:00:00Z" showGui="true" EmulationDuration_ms="5725712">
     <JE802StatEval seed="11" EvalThrpPerAC="true" EvalDelayPerAC="true" EvalOfferPerAC="true" EvaluationStarttime_ms="0" EvaluationInterval_ms="60000" Path2Results="results/JemulaX_Sat01_Madrid_ToF" EvalTotalOffer="true" EvalTotalThrp="true" EvalTotalDelay="true" HistogramMax_ms="100" HistogramNumOfBins="100" />
-    <JE802Animation baseLatitude="46.8867944" baseLongitude="7.4781694" maxDelay="5" maxThrp="5" mbPerBlock="0.5" maxTxdBm="-30" minTxdBm="-70" PixelSize_m="10000" generateGoogleEarth="true" title="JemulaX · Sat01 and Madrid · 64 satellites" showHeatmaps="false" snapshotTime_ms="0" exportTrajectory="true" trajectoryInterval_ms="5725712" trajectoryPlayback="smooth" trajectoryFrame="inertial" />
+    <JE802Animation baseLatitude="46.8867944" baseLongitude="7.4781694" maxDelay="5" maxThrp="5" mbPerBlock="0.5" maxTxdBm="-30" minTxdBm="-70" PixelSize_m="10000" generateGoogleEarth="true" title="JemulaX · Sat01 and Madrid · 64 satellites" showHeatmaps="false" snapshotTime_ms="0" exportTrajectory="true" trajectoryInterval_ms="10000" trajectoryPlayback="smooth" trajectoryFrame="inertial" />
   </JE802Control>
   <JE802RoutingParameters routingEnabled="false" channelSwitchingEnabled="false" multiChannelPathMetricEnabled="false" activeRouteTimeout_ms="3000" ipHeaderByte="20" brokenLinkAfterLoss="10" helloInterval_ms="5000" channelSwitchingDelay_ms="1" />
   <JE802Station earthModel="groundStation" earthName="Ground Station Bern" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="0" yLocation="0" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="0" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -20,14 +20,14 @@
       <JE802BackoffEntity AC="2" queuesize="10">
         <MIB802.11e dot11EDCAAIFSN="2" dot11EDCACWmax="1023" dot11EDCACWmin="15" dot11EDCAMSDULifetime="1000" dot11EDCAPF="2.0" dot11EDCATXOPLimit="3008" />
       </JE802BackoffEntity>
-      <MIB802.11-1999 dot11BroadcastAddress="255" dot11FragmentationThreshold="2346" dot11LongRetryLimit="4" dot11MACAddress="1" dot11MaxReceiveLifetime="1000" dot11MaxTransmitMSDULifetime="1000" dot11RTSThreshold="500" dot11ShortRetryLimit="7" />
+      <MIB802.11-1999 dot11BroadcastAddress="255" dot11FragmentationThreshold="2346" dot11LongRetryLimit="4" dot11MACAddress="1" dot11MaxReceiveLifetime="1000" dot11MaxTransmitMSDULifetime="1000" dot11RTSThreshold="2346" dot11ShortRetryLimit="7" />
     </JE80211MAC>
   </JE802Station>
   <JE802Station earthModel="groundStation" earthName="Ground Station Madrid" earthScale_m="20">
     <JE802TrafficGen AC="2" DA="2" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="1000" mean_load_Mbps="0.8" port="5002" starttime_ms="100" stoptime_ms="201" type="cbr" />
     <JE802Mobility isMobile="false" xLocation="-849302.7114492265" yLocation="-719029.0277908797" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="71" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="6" dot11CurrentTransmitPowerLevel_dBm="50" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -43,7 +43,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station Oslo" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="248672.0332062202" yLocation="1447739.5953383092" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="142" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -59,7 +59,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station Hawaii" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="-12557780.006343253" yLocation="-2842767.004779073" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="213" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -75,7 +75,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station San Francisco" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="-9866093.704574443" yLocation="-1012630.9493815268" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="284" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -91,7 +91,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station New York" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="-6188956.840787642" yLocation="-686133.6991293742" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="355" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -107,7 +107,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station Seattle" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="-9859463.018685648" yLocation="79949.60693556642" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="426" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -123,7 +123,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station Austin" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="-7991857.803111992" yLocation="-1846983.175705802" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="497" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -139,7 +139,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station Mexico City" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="-8097439.893077788" yLocation="-3051063.3375840047" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="568" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -155,7 +155,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station Buenos Aires" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="-5002238.758303237" yLocation="-9056272.284042494" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="639" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -171,7 +171,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station Tokyo" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="10038853.164506178" yLocation="-1245865.4975636273" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="710" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -187,7 +187,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station Seoul" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="9076355.560971508" yLocation="-1035791.0388851007" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="781" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -203,7 +203,7 @@
   <JE802Station earthModel="groundStation" earthName="Ground Station Sydney" earthScale_m="20">
     <JE802Mobility isMobile="false" xLocation="10916792.433562094" yLocation="-8974600.74001094" zLocation="0" interpolationInterval_ms="900" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
-    <JE802SME />
+    <JE802SME role="ap" beaconEnabled="false" beaconInterval_ms="1000" beaconSize_byte="1000" beaconCw="0" beaconStart_ms="852" />
     <JE80211PHY channelBusyThreshold_dBm="-82" noiseFloor_dB="5.0" PLCPHeaderWithoutServiceField_ms="0.004" PLCPPreamble_ms="0.016" PLCPServiceField_bit="16" PLCPTail_bit="6" SymbolDuration_ms="0.004">
       <MIB802.11abgn SIFS="0.016" aSlotTime="0.009" dot11CurrentChannelNumber="11" dot11CurrentTransmitPowerLevel_dBm="0" />
       <JEAntenna xDirection="0" yDirection="0" zDirection="1" pattern="gaussian" gain_dBi="7" />
@@ -220,7 +220,7 @@
     <JE802TrafficGen AC="2" DA="66" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="1000" mean_load_Mbps="0.8" port="5001" starttime_ms="0" stoptime_ms="101" type="cbr" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat01.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -234,10 +234,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat02" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat02.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -251,10 +250,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat03" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat03.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -268,10 +266,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat04" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat04.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -285,10 +282,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat05" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat05.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -302,10 +298,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat06" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat06.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -319,10 +314,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat07" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat07.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -336,10 +330,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat08" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat08.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -353,10 +346,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat09" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat09.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -370,10 +362,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat10" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat10.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -387,10 +378,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat11" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat11.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -404,10 +394,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat12" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat12.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -421,10 +410,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat13" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat13.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -438,10 +426,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat14" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat14.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -455,10 +442,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat15" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat15.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -472,10 +458,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat16" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat16.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -489,10 +474,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat17" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat17.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -506,10 +490,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat18" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat18.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -523,10 +506,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat19" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat19.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -540,10 +522,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat20" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat20.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -557,10 +538,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat21" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat21.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -574,10 +554,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat22" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat22.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -591,10 +570,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat23" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat23.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -608,10 +586,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat24" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat24.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -625,10 +602,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat25" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat25.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -642,10 +618,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat26" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat26.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -659,10 +634,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat27" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat27.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -676,10 +650,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat28" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat28.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -693,10 +666,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat29" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat29.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -710,10 +682,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat30" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat30.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -727,10 +698,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat31" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat31.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -744,10 +714,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat32" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat32.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -761,10 +730,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat33" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat33.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -778,10 +746,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat34" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat34.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -795,10 +762,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat35" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat35.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -812,10 +778,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat36" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat36.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -829,10 +794,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat37" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat37.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -846,10 +810,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat38" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat38.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -863,10 +826,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat39" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat39.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -880,10 +842,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat40" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat40.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -897,10 +858,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat41" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat41.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -914,10 +874,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat42" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat42.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -931,10 +890,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat43" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat43.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -948,10 +906,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat44" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat44.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -965,10 +922,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat45" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat45.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -982,10 +938,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat46" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat46.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -999,10 +954,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat47" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat47.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1016,10 +970,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat48" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat48.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1033,10 +986,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat49" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat49.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1050,10 +1002,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat50" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat50.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1067,10 +1018,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat51" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat51.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1084,10 +1034,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat52" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat52.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1101,10 +1050,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat53" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat53.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1118,10 +1066,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat54" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat54.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1135,10 +1082,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat55" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat55.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1152,10 +1098,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat56" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat56.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1169,10 +1114,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat57" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat57.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1186,10 +1130,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat58" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat58.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1203,10 +1146,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat59" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat59.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1220,10 +1162,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat60" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat60.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1237,10 +1178,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat61" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat61.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1254,10 +1194,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat62" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat62.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1271,10 +1210,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat63" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat63.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
@@ -1288,10 +1226,9 @@
     </JE80211PHY>
   </JE802Station>
   <JE802Station earthModel="satellite" earthName="Sat64" earthScale_m="208.33333333333334" earthHeading_deg="-25" earthTilt_deg="25">
-    <JE802TrafficGen AC="2" DA="1" EvalDelay="true" EvalThrp="true" EvalOffer="true" HistogramMax_ms="60" HistogramNumOfBins="600" isTcpTraffic="false" max_packet_size_byte="2000" mean_load_Mbps="2.2" port="47768196" starttime_ms="0" stoptime_ms="0" type="disabled" />
     <JE802TCP b="1" bufferSizePackets="10" minimumTimeoutMs="50" slowStartThreshold="10" />
     <JE802Mobility isMobile="true" xLocation="0" yLocation="0" zLocation="550000" offsetTime_ms="0.0" interpolationInterval_ms="60000" traceFile="my-simulations/scenarios/traces/JemulaX_Constellation_64/Sat64.txt" traceFormat="geographic" />
-    <JE802SME />
+    <JE802SME beaconEnabled="false" />
     <JE80211MAC dot11MacAddress4_byte="6" dot11MacFCS_byte="4" dot11MacHeaderACK_byte="10" dot11MacHeaderCTS_byte="10" dot11MacHeaderDATA_byte="24" dot11MacHeaderRTS_byte="16" dot11WepEncryption="false">
       <JE802Mlme NameOfAlgorithm="phymode_6Mbps" ComputingInterval_ms="5725712" ShowPlot="false" />
       <JE802BackoffEntity AC="2" queuesize="10">
