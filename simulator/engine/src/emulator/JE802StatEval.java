@@ -326,7 +326,7 @@ public class JE802StatEval extends JEEventHandler {
 	int SA = (Integer) this.parameterlist.get(2);
 	double aDelay = theUniqueEventScheduler.now().getTimeMs() - tcpPacket.getCreationTime().getTimeMs();
 	long seqNo = tcpPacket.getSeqNo();
-	int length = tcpPacket.getLength();
+	int length = tcpPacket.getPayloadLength();
 
 	if (anEvent.getScheduledTime().isLaterThan(theEvaluationStarttime)) {
 		if (this.flag_EvalTotalThrp) {

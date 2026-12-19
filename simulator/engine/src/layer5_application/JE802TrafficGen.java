@@ -122,6 +122,8 @@ public class JE802TrafficGen extends JEEventHandler {
 
 	private boolean stopped = false;
 
+	private boolean bufferBlocked = false;
+
 	private boolean isTcpStream;
 
 	private String fileSuffix;
@@ -226,7 +228,7 @@ public class JE802TrafficGen extends JEEventHandler {
 		} else if (anEventName.equals("eval_start_req")) {
 			handleEvalStartReq(now);
 		} else if (anEventName.equals("TCPBufferFull")) {
-			stopped = true;
+			bufferBlocked = true;
 		} else if (anEventName.equals("TCPBufferReady")) {
 			handleTcpBufferReady(now);
 		} else if (anEventName.equals("eval_req")) {
@@ -532,12 +534,15 @@ public class JE802TrafficGen extends JEEventHandler {
 	 * The TCP send buffer has room again, so generation can resume.
 	 */
 	private void handleTcpBufferReady(final JETime now) {
+		if (stopped) {
+			return;
+		}
 		if (this.type == TrafficType.saturation || this.type == TrafficType.saturation_fixed) {
 			if (!tcp.isBufferFull(port)) {
 				this.send(new JEEvent("newpacket_ind", this.getHandlerId(), now));
 			}
 		}
-		stopped = false;
+		bufferBlocked = false;
 	}
 
 	/**
@@ -587,47 +592,50 @@ public class JE802TrafficGen extends JEEventHandler {
 	 */
 	private void handlePacketExitingSystem(final JEEvent anEvent, final JETime now) {
 		JE802TCPPacket packet = (JE802TCPPacket) anEvent.getParameterList().get(0);
-		boolean toSample = true;
+		if (!packet.recordFirstDelivery()) {
+			return;
+		}
 		if (EvalThrp) {
-			toSample = endThrpResults.sampleNoDuplicate(now.getTimeMs(), packet.getSourceHandlerId(), packet.getSeqNo(),
-					packet.getLength());
+			endThrpResults.sample(now.getTimeMs(), packet.getSourceHandlerId(), packet.getSeqNo(),
+					packet.getPayloadLength());
 		}
-		if (EvalDelay && toSample) {
+		if (EvalDelay) {
 			double delay = now.getTimeMs() - packet.getCreationTime().getTimeMs();
-			endDelayResults.sampleNoDuplicate(now.getTimeMs(), packet.getSourceHandlerId(), packet.getSeqNo(), delay);
+			endDelayResults.sample(now.getTimeMs(), packet.getSourceHandlerId(), packet.getSeqNo(), delay);
 		}
-		if (toSample) {
-			anEvent.getParameterList().add(this.AC);
-			anEvent.getParameterList().add(this.stationAddress);
-			this.send(anEvent, theStatEval); // forward all packets for
-			// global evaluation
-		}
+		anEvent.getParameterList().add(this.AC);
+		anEvent.getParameterList().add(this.stationAddress);
+		this.send(anEvent, theStatEval);
 	}
 
 	/**
 	 * A newly generated packet is ready to be handed down to the MAC.
 	 */
 	private void handleNewPacketInd(final JETime now) {
+		// A stop is permanent. A later buffer-ready event can only lift backpressure.
+		if (stopped || (stopTime.getTime() > 0 && !now.isEarlierThan(stopTime))) {
+			return;
+		}
 		if (tcp.isBufferFull(port)) {
-			stopped = true;
+			bufferBlocked = true;
 		}
 		switch (this.type) {
 		case data:
 			JETime aNextPacketArrivalTime = JETime.add(now, new JETime(this.var_interarr_ms.nextvalue()));
 			this.send(new JEEvent("newpacket_ind", this.getHandlerId(), aNextPacketArrivalTime));
-			if (!stopped) {
+			if (!bufferBlocked) {
 				this.tcpDelivery(now);
 			}
 			break;
 		case saturation:
-			if (!stopped) {
+			if (!bufferBlocked) {
 				// do not create event for next packet. Wait for indication
 				// from lower layer instead.
 				this.tcpDelivery(now);
 			}
 			break;
 		case saturation_fixed:
-			if (!stopped) {
+			if (!bufferBlocked) {
 				// do not create event for next packet. Wait for indication
 				// from lower layer instead.
 				this.tcpDelivery(now);
@@ -636,7 +644,7 @@ public class JE802TrafficGen extends JEEventHandler {
 		case cbr:
 			JETime aNextPacketArrivalT = JETime.add(now, new JETime(this.var_interarr_ms.nextvalue()));
 			this.send(new JEEvent("newpacket_ind", this.getHandlerId(), aNextPacketArrivalT));
-			if (!stopped) {
+			if (!bufferBlocked) {
 				this.tcpDelivery(now);
 			}
 			break;
@@ -644,11 +652,11 @@ public class JE802TrafficGen extends JEEventHandler {
 			this.error("unknown type of traffic: " + this.type);
 			break;
 		}
-		if (this.EvalOffer && !stopped) {
+		if (this.EvalOffer && !bufferBlocked) {
 			this.theOffer.sample(theUniqueEventScheduler.now().getTimeMs(), this.stationAddress,
 					(Integer) this.parameterlist.get(1), Double.valueOf(((Integer) this.parameterlist.get(0)).doubleValue()));
 		}
-		if (!stopped) {
+		if (!bufferBlocked) {
 			this.send(new JEEvent("packet_inject_into_system_ind", this.theStatEval.getHandlerId(), theUniqueEventScheduler
 					.now(), this.parameterlist));
 		}
