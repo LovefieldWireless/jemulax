@@ -156,9 +156,6 @@ public class JE802TCPSender extends JEEventHandler {
 	 */
 	private static final double RTO_MAX_MS = 60000.0;
 
-	// tcp header bytes
-	private final int tcpHeaderSize = 20;
-
 	// number of acknowledgments needed until fast retransmit is initiated
 	private final int fastRetransmitAcks = 3;
 
@@ -315,7 +312,7 @@ public class JE802TCPSender extends JEEventHandler {
 				lastChannel = channel;
 			}
 
-			JE802TCPPacket packet = new JE802TCPPacket(seqNo, size + tcpHeaderSize, packetPort, now, true, false,
+			JE802TCPPacket packet = new JE802TCPPacket(seqNo, size + JE802TCPPacket.TCP_HEADER_BYTES, packetPort, now, true, false,
 					this.getHandlerId(), returnRoute);
 			// A list of its own, not the shared field: this event is held by
 			// a JETimer and re-sent on every retransmission, so it outlives
