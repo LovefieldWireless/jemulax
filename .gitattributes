@@ -28,5 +28,8 @@ gradlew   text eol=lf
 *.pdf     binary
 *.ttf     binary
 
+# Keep the exact downloaded bytes covered by the catalogue metadata.
+my-simulations/scenarios/catalogues/starlink-2026-12-16.json binary
+
 # Keep upstream generated bundles intact, including whitespace in shader strings.
 simulator/engine/webui/lib/*.min.js -whitespace linguist-vendored=true
