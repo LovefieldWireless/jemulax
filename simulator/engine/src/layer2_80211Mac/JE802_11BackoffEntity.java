@@ -485,7 +485,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	 *
 	 * <p>This is the 802.11 airtime calculation in full: a fixed PLCP
 	 * preamble and header, then a whole number of OFDM symbols carrying the
-	 * PLCP service field and the frame itself, the last symbol padded rather
+	 * PLCP service field, frame and tail bits, the last symbol padded rather
 	 * than shared. Everything that follows from it - NAV durations, ACK and
 	 * CTS timeouts, throughput - is this number plus arithmetic.
 	 *
@@ -499,16 +499,17 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	 * @param plcpPreamble       fixed preamble duration
 	 * @param plcpHeader         PLCP header duration, excluding the service field
 	 * @param serviceField_bit   service field bits, which ride in the payload symbols
+	 * @param tailBits           encoder tail bits before symbol padding
 	 * @param symbolDuration     duration of one OFDM symbol
 	 * @param frameSizeBytes     bytes on the air, from {@link #frameSizeBytes}
 	 * @param bitsPerSymbol      bits one symbol carries at the chosen PHY mode
 	 */
 	static JETime transmissionDuration(final JETime plcpPreamble, final JETime plcpHeader,
-			final int serviceField_bit, final JETime symbolDuration, final int frameSizeBytes,
+			final int serviceField_bit, final int tailBits, final JETime symbolDuration, final int frameSizeBytes,
 			final int bitsPerSymbol) {
 		JETime aTxTime = plcpPreamble;
 		aTxTime = aTxTime.plus(plcpHeader);
-		int aNumOfPayload_bit = serviceField_bit + frameSizeBytes * 8;
+		int aNumOfPayload_bit = serviceField_bit + frameSizeBytes * 8 + tailBits;
 		int aNumOfSymbols = symbolsForPayload(aNumOfPayload_bit, bitsPerSymbol);
 		JETime aPayloadDuration = symbolDuration.times(aNumOfSymbols);
 		aTxTime = aTxTime.plus(aPayloadDuration);
@@ -1360,18 +1361,17 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 			theMpduCtrl = new JE802_11Mpdu(0, aDA, JE80211MpduType.cts, 0,
 					0, headersize, theAC, -1, null, null, null);
 			theMpduCtrl.setSA(theMac.getMacAddress());
-			// calculate CTS transmission time
-			theMpduCtrl.setPhyMode(theMac.getPhy().getCurrentPhyMode());
-			theMpduCtrl.setTxTime(calcTxTime(0, theMac .getDot11MacHeaderCTS_byte(),
-					theMac.getPhy().getCurrentPhyMode()));
+			// A response follows the incoming RTS rate and the configured basic-rate policy.
+			JE802PhyMode responseMode = theMac.getPhy().getBasicPhyMode(theMpduRx.getPhyMode());
+			theMpduCtrl.setPhyMode(responseMode);
+			theMpduCtrl.setTxTime(calcTxTime(0, headersize, responseMode));
 			// set seqno
 			theMpduCtrl.setSeqNo(theMpduRx.getSeqNo());
 			// calculate CTS's nav value. The RTS's own transmission time is
 			// recomputed here the same way its sender computed it - the
 			// received MPDU carries the NAV but not the duration of the frame
 			// that delivered it.
-			JETime anRtsTxTime = calcTxTime(0, theMac.getDot11MacHeaderRTS_byte(),
-					theMac.getPhy().getBasicPhyMode(theMpduRx.getPhyMode()));
+			JETime anRtsTxTime = calcTxTime(0, theMac.getDot11MacHeaderRTS_byte(), theMpduRx.getPhyMode());
 			JETime remaining = ctsNavDuration(anRtsNav, theSIFS, anRtsTxTime);
 			theMpduCtrl.setNAV(remaining.minus(theMac.getPhy().flightTimeTo(aDA)));
 		} else {
@@ -1546,6 +1546,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 				theMac.getPhy().getPLCPPreamble(),
 				theMac.getPhy().getPLCPHeaderWithoutServiceField(),
 				theMac.getPhy().getPLCPServiceField_bit(),
+				theMac.getPhy().getPLCPTail_bit(),
 				theMac.getPhy().getSymbolDuration(),
 				frameSizeBytes(framebodysize, headersize, theMac.getDot11MacFCS_byte(),
 						theMac.isDot11WepEncr()),
@@ -1559,7 +1560,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		if (aMpdu.isBeacon()) {
 			return transmissionDuration(theMac.getPhy().getPLCPPreamble(),
 					theMac.getPhy().getPLCPHeaderWithoutServiceField(), theMac.getPhy().getPLCPServiceField_bit(),
-					theMac.getPhy().getSymbolDuration(),
+					theMac.getPhy().getPLCPTail_bit(), theMac.getPhy().getSymbolDuration(),
 					frameSizeBytes(framebodysize, headersize, theMac.getDot11MacFCS_byte(), false),
 					aPhyMode.getBitsPerSymbol());
 		}

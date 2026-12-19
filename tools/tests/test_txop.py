@@ -119,10 +119,14 @@ class TxopTest(unittest.TestCase):
         data, frames = self.run_case(traffic_type="saturation")
         starts, _ = self.exchanges(data, frames)
         self.assertGreater(len(set(f[1] for f in starts)), 5)
+        # At 6 Mb/s each 4 us symbol carries 24 bits. Include SERVICE and TAIL
+        # before rounding, plus the fixed 20 us preamble and signal header.
+        durations_us = {
+            20 + 4 * ((16 + 8 * (size + 20 + 24 + 4) + 6 + 23) // 24)
+            for size in range(100, 200)
+        }
         for frame in starts:
-            # 100..199 application bytes + IP/MAC/FCS at 6 Mbps.
-            self.assertGreaterEqual(frame[1], 0.220)
-            self.assertLessEqual(frame[1], 0.352)
+            self.assertIn(frame[1], {us / 1000 for us in durations_us})
         txops = [data["txops"][i:i+6] for i in range(0, len(data["txops"]), 6)]
         self.assertTrue(any(sum(t[0] <= f[0] < t[0] + t[1] for f in starts) > 1 for t in txops))
 

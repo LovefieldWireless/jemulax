@@ -237,6 +237,18 @@ class JE802_11BackoffEntityFormulaTest {
     private static final JETime PLCP_HEADER = new JETime(0.004);     // 4us, one symbol
     private static final JETime SYMBOL = new JETime(0.004);          // 4us
     private static final int SERVICE_BITS = 16;
+    private static final int TAIL_BITS = 6;
+
+    @Test
+    void tailIsIncludedBeforeRoundingToWholeSymbols() {
+      // 16 service bits plus 1,048 bytes exactly fill 350 symbols.
+      assertEquals(1420, JE802_11BackoffEntity.transmissionDuration(
+          PREAMBLE, PLCP_HEADER, SERVICE_BITS, 0, SYMBOL, 1048, 24).getTime());
+      assertEquals(1424, JE802_11BackoffEntity.transmissionDuration(
+          PREAMBLE, PLCP_HEADER, SERVICE_BITS, TAIL_BITS, SYMBOL, 1048, 24).getTime());
+      assertEquals(1420, JE802_11BackoffEntity.transmissionDuration(
+          PREAMBLE, PLCP_HEADER, SERVICE_BITS, TAIL_BITS, SYMBOL, 1047, 24).getTime());
+    }
 
     @Test
     void matches_a_duration_computed_by_hand() {
@@ -246,12 +258,12 @@ class JE802_11BackoffEntityFormulaTest {
       // A 1500-byte body at 6 Mb/s (24 bits per OFDM symbol), 34 bytes of
       // MAC header, 4 bytes of FCS:
       //   on-air bytes  = 1500 + 34 + 4                = 1538
-      //   payload bits  = 16 + 1538*8                  = 12320
-      //   symbols       = ceil(12320 / 24)             = 514  (513.33 rounds up)
+      //   payload bits  = 16 + 1538*8 + 6              = 12326
+      //   symbols       = ceil(12326 / 24)             = 514  (513.58 rounds up)
       //   payload time  = 514 * 4us                    = 2056us
       //   total         = 16us + 4us + 2056us          = 2076us = 2.076ms
       JETime duration = JE802_11BackoffEntity.transmissionDuration(
-          PREAMBLE, PLCP_HEADER, SERVICE_BITS, SYMBOL,
+          PREAMBLE, PLCP_HEADER, SERVICE_BITS, TAIL_BITS, SYMBOL,
           JE802_11BackoffEntity.frameSizeBytes(1500, 34, 4, false), 24);
 
       assertEquals(2.076, duration.getTimeMs(), 1e-9);
@@ -268,8 +280,8 @@ class JE802_11BackoffEntityFormulaTest {
       // The speed-up is deliberately NOT asserted as exactly 9x, even though
       // 216/24 = 9. The last symbol is padded rather than shared, and that
       // padding is proportionally more expensive the more each symbol
-      // carries: 12320 payload bits need ceil(12320/24) = 514 symbols but
-      // only ceil(12320/216) = 58, and 514/58 = 8.862, not 9. An earlier
+      // carries: 12326 payload bits need ceil(12326/24) = 514 symbols but
+      // only ceil(12326/216) = 58, and 514/58 = 8.862, not 9. An earlier
       // version of this test asserted 9.0 and failed - the arithmetic in the
       // test was wrong, not the code. Pinning the shortfall is worth more
       // than pinning the ideal ratio, because the shortfall is the real
@@ -277,9 +289,9 @@ class JE802_11BackoffEntityFormulaTest {
       int onAirBytes = JE802_11BackoffEntity.frameSizeBytes(1500, 34, 4, false);
 
       JETime slow = JE802_11BackoffEntity.transmissionDuration(
-          PREAMBLE, PLCP_HEADER, SERVICE_BITS, SYMBOL, onAirBytes, 24);
+          PREAMBLE, PLCP_HEADER, SERVICE_BITS, TAIL_BITS, SYMBOL, onAirBytes, 24);
       JETime fast = JE802_11BackoffEntity.transmissionDuration(
-          PREAMBLE, PLCP_HEADER, SERVICE_BITS, SYMBOL, onAirBytes, 216);
+          PREAMBLE, PLCP_HEADER, SERVICE_BITS, TAIL_BITS, SYMBOL, onAirBytes, 216);
 
       double fixedOverhead_ms = 0.020;
       double slowPayload = slow.getTimeMs() - fixedOverhead_ms;
@@ -299,7 +311,7 @@ class JE802_11BackoffEntityFormulaTest {
       // The floor on airtime, and why ACKs are not free. Even with nothing
       // to send, the service field occupies a symbol that must be padded.
       JETime duration = JE802_11BackoffEntity.transmissionDuration(
-          PREAMBLE, PLCP_HEADER, SERVICE_BITS, SYMBOL, 0, 24);
+          PREAMBLE, PLCP_HEADER, SERVICE_BITS, TAIL_BITS, SYMBOL, 0, 24);
 
       assertEquals(0.016 + 0.004 + 0.004, duration.getTimeMs(), 1e-9);
     }
@@ -307,10 +319,10 @@ class JE802_11BackoffEntityFormulaTest {
     @Test
     void duration_grows_monotonically_with_frame_size() {
       JETime previous = JE802_11BackoffEntity.transmissionDuration(
-          PREAMBLE, PLCP_HEADER, SERVICE_BITS, SYMBOL, 0, 24);
+          PREAMBLE, PLCP_HEADER, SERVICE_BITS, TAIL_BITS, SYMBOL, 0, 24);
       for (int bytes = 1; bytes <= 2304; bytes++) {
         JETime current = JE802_11BackoffEntity.transmissionDuration(
-            PREAMBLE, PLCP_HEADER, SERVICE_BITS, SYMBOL, bytes, 24);
+            PREAMBLE, PLCP_HEADER, SERVICE_BITS, TAIL_BITS, SYMBOL, bytes, 24);
         assertTrue(current.getTimeMs() >= previous.getTimeMs(),
             "airtime shrank going from " + (bytes - 1) + " to " + bytes + " bytes");
         previous = current;
