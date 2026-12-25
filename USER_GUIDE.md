@@ -924,9 +924,8 @@ See [online detail and lighting](docs/earth-player.md#online-detail-and-lighting
 for coverage and controls. Local buildings and heatmaps share a level area at
 the site's elevation. Terrain is visual only and does not affect propagation.
 
-The satellite pass now uses 1,000 evenly spaced orbital positions, including the
-start and end, about 5.73 seconds apart. The example still contains one satellite;
-a future 16-satellite constellation can use the same sampling density.
+The Bern satellite pass uses 1,000 evenly spaced orbital positions, including
+the start and end, about 5.73 seconds apart.
 
 Playback stops at the endpoint by default. With **Loop** on, the Bern pass
 and 64-satellite examples continue into an [orbit preview](docs/earth-player.md#looping-a-complete-orbit).
@@ -935,25 +934,30 @@ Turn Loop off to return to the recorded pass. Restart keeps your Loop preference
 
 ### 64-satellite non-polar constellation
 
-Run `my-simulations/scenarios/examples/JemulaX_Constellation_64.xml` for 64 satellites,
-one in each distinct orbital plane at 550 km: Sat01–Sat48 use 53° inclination
-and Sat49–Sat64 use 72°. Each group spans the full 360° in orbital-plane orientation. Each trace has
-1,000 positions and smooth playback. This example opens in Follow for Sat01.
-**Orbits** shows or hides the paths, polar axis and equator together. **Beams** cycles
+Run [JemulaX_Constellation_64.xml](my-simulations/scenarios/examples/JemulaX_Constellation_64.xml)
+for 64 satellites in distinct orbital planes at 550 km. Sat01–Sat48 use
+53° inclination and Sat49–Sat64 use 72°. Each group spans the full 360° in
+orbital-plane orientation. Each trace has 1,000 positions and smooth playback.
+See the [constellation guide](docs/satellite-constellation.md) for generation,
+geometry and visibility limits.
+
+The viewer starts in **Follow** on Sat01 at 5× speed with north up and
+**Beams** set to Always. **Orbits**, **Labels** and **Loop** start off.
+Orbits controls the paths, polar axis and equator together. Labels controls
+device names.
+
+**Beams** cycles
 **Off → Always → Activities → Off** for all satellite footprints and ground cones
 in every camera view. Activities shows each device only in animation samples
 containing a transmission, including control frames. The sample interval is
-`trajectoryInterval_ms`, aligned with the evaluation start time. Orbits starts off and Beams starts at Always;
-Loop starts off and playback starts at 5×. See `docs/satellite-constellation.md`
-for generation, geometry and visibility limits.
+`trajectoryInterval_ms`, aligned with the evaluation start time.
 
 The constellation picker switches targets in Follow and Inspect. In Overview,
 selecting a satellite highlights it without moving the camera. Restart selects
 Sat01 and restores its default Follow view.
 
-The Follow target picker also includes Ground Station Bern, which holds the camera
-centred on the fixed ground station. The **Labels** toggle controls device
-names. Beams start on, while labels and orbits start off.
+Choose **Ground Station Bern** in Follow to keep the camera centred on
+that station as satellites pass overhead.
 
 The Bern and constellation antenna traces now track the ground station up to
 60° off nadir, with line of sight required, for an earlier and longer tracking pass.
@@ -964,9 +968,6 @@ visible on the near side of Earth. Drag the globe to see the far side.
 
 Ground stations use their 20 m diameter in Follow, Inspect and terrain exploration.
 Zoom in on a station to see its dish. Only Overview uses enlarged models.
-
-The viewer starts in Follow on Sat01 at 5× playback speed with Beams set to Always.
-Orbits, Labels and Loop start off.
 
 The same Beams mode applies in **Follow**, **Inspect**, **Overview** and terrain
 exploration, independently of the selected device. Activities uses recorded
