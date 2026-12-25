@@ -1,6 +1,5 @@
 package visualization;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -19,7 +18,7 @@ import org.w3c.dom.Node;
 import station.JE802Station;
 import util.Vector3d;
 
-/** Time-stamped KML tracks and a JemulaX player reading those same tracks. */
+/** Builds the time-stamped tracks embedded in the JemulaX player. */
 final class JE802TrajectoryExport {
     static final String GX = "http://www.google.com/kml/ext/2.2";
     private JE802TrajectoryExport() { }
@@ -37,13 +36,14 @@ final class JE802TrajectoryExport {
         root.setAttributeNS("http://www.w3.org/2000/xmlns/","xmlns:gx",GX);
         Element document = child(doc,root,"Document");
         text(doc,document,"name",animation.hasAttribute("title") ? animation.getAttribute("title")+" — trajectory" : "JemulaX trajectories");
-        text(doc,document,"description","UTC time-stamped mobility positions. JemulaX reconstructs moving polygon devices from ExtendedData."
-                + " The separate snapshot KML contains the native 3D scene for Google Earth Web.");
+        text(doc,document,"description","UTC time-stamped mobility positions. JemulaX reconstructs moving polygon devices from ExtendedData.");
         // Retain stationary device geometry and its styles from the Web snapshot.
         Element snapshotDocument = (Element)snapshot.getElementsByTagNameNS(JE802EarthWebKml.NS,"Document").item(0);
         for (Node node=snapshotDocument.getFirstChild();node!=null;node=node.getNextSibling()) {
             if (!(node instanceof Element source)) continue;
-            if (source.getLocalName().equals("Style")) document.appendChild(doc.importNode(source,true));
+            if (source.getLocalName().equals("Style") || source.getLocalName().equals("ExtendedData")) {
+                document.appendChild(doc.importNode(source, true));
+            }
             if (source.getLocalName().equals("Folder")) {
                 String name = source.getElementsByTagNameNS(JE802EarthWebKml.NS,"name").item(0).getTextContent();
                 if (!name.startsWith("Devices") && !name.startsWith("Antenna beams") && !name.startsWith("Landmarks") && !name.startsWith("Ground heatmaps")) continue;
@@ -131,45 +131,11 @@ final class JE802TrajectoryExport {
         var transformer=TransformerFactory.newInstance().newTransformer();
         transformer.setOutputProperty(OutputKeys.ENCODING,"UTF-8");transformer.setOutputProperty(OutputKeys.INDENT,"yes");
         var buffer=new java.io.ByteArrayOutputStream();transformer.transform(new DOMSource(doc),new StreamResult(buffer));
-        byte[] bytes=buffer.toByteArray();Files.write(playerDirectory.resolve(filename+"-track.kml"),bytes);
-        Document earthWeb=earthWebTrajectory(snapshot,doc,animation);
-        transformer.transform(new DOMSource(earthWeb),new StreamResult(results.resolve(filename+"-trajectory.kml").toFile()));
         JE802EarthPlayer.write(playerDirectory, filename, animation,
                 stations.get(0).getStatEval().getEvaluationStarttime().getTimeMs(),
-                stations.get(0).getStatEval().getEvaluationEnd().getTimeMs(), bytes, null);
+                stations.get(0).getStatEval().getEvaluationEnd().getTimeMs(), buffer.toByteArray(), null);
     }
-    /** Earth Web reads native paths and points; timestamps remain descriptive data, not gx animation. */
-    static Document earthWebTrajectory(Document snapshot,Document animated,Element animation) {
-        Document output=(Document)snapshot.cloneNode(true);
-        Element document=(Element)output.getElementsByTagNameNS(JE802EarthWebKml.NS,"Document").item(0);
-        Element paths=child(output,document,"Folder");text(output,paths,"name","Satellite trajectories — Google Earth Web");
-        Element samples=child(output,document,"Folder");text(output,samples,"name","Time-stamped positions — enable to inspect");
-        text(output,samples,"visibility","0");
-        Instant epoch=emulator.JE802ScenarioTime.start(animation);
-        Element source=(Element)animated.getElementsByTagNameNS(JE802EarthWebKml.NS,"Document").item(0);
-        for(Element placemark:children(source,"Placemark")) {
-            if(placemark.getElementsByTagNameNS(JE802EarthWebKml.NS,"LineString").getLength()>0) {
-                paths.appendChild(output.importNode(placemark,true));
-            }
-            var tracks=placemark.getElementsByTagNameNS(GX,"Track");
-            if(tracks.getLength()==0) continue;
-            Element track=(Element)tracks.item(0);
-            String name=placemark.getElementsByTagNameNS(JE802EarthWebKml.NS,"name").item(0).getTextContent();
-            String mode=track.getElementsByTagNameNS(JE802EarthWebKml.NS,"altitudeMode").item(0).getTextContent();
-            var whens=track.getElementsByTagNameNS(JE802EarthWebKml.NS,"when");
-            var coords=track.getElementsByTagNameNS(GX,"coord");
-            for(int i=0;i<whens.getLength();i++) {
-                String utc=whens.item(i).getTextContent();
-                double ms=java.time.Duration.between(epoch,Instant.parse(utc)).toNanos()/1000000.0;
-                Element point=child(output,samples,"Placemark");text(output,point,"name",name+" — "+utc);
-                text(output,point,"description","UTC: "+utc+"; simulation time: "+ms+" ms. Static position sample; use the JemulaX viewer for animation.");
-                Element data=child(output,point,"ExtendedData");data(output,data,"time_utc",utc);data(output,data,"simulation_ms",String.valueOf(ms));
-                Element geometry=child(output,point,"Point");text(output,geometry,"altitudeMode",mode);
-                text(output,geometry,"coordinates",coords.item(i).getTextContent().trim().replaceAll("\\s+",","));
-            }
-        }
-        return output;
-    }
+
     private static Element child(Document doc,Node parent,String name) {
         Element element=doc.createElementNS(JE802EarthWebKml.NS,name);parent.appendChild(element);return element;
     }

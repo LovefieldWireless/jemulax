@@ -50,7 +50,7 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import station.JE802Station;
 
-/** Writes self-contained polygon KML for Google Earth Web, plus the same KML in a KMZ. */
+/** Produces the independently selected Google Earth Web archive and JemulaX player. */
 public class JE802EarthVisualization extends JEmula {
     private final Element animation;
     private final Path results;
@@ -84,42 +84,43 @@ public class JE802EarthVisualization extends JEmula {
     public String animationFile() { return animationFile; }
 
     public void createDOM() {
-        message("Generating self-contained Google Earth Web KML ...");
+        boolean kmz = Boolean.parseBoolean(animation.getAttribute("generateGoogleEarth"));
+        boolean player = Boolean.parseBoolean(animation.getAttribute("exportTrajectory"));
+        if (!kmz && !player) return;
         try {
             Files.createDirectories(results);
-            if ("points".equals(animation.getAttribute("satelliteDisplay"))) {
-                JE802ConstellationExport.write(animation, stations, results, filename);
-                kmzFile = filename + ".kmz";
+            boolean points = "points".equals(animation.getAttribute("satelliteDisplay"));
+            var scene = points ? null : new JE802EarthWebKml(animation, stations, medium, results, filename).build();
+            if (kmz) {
+                Path archive = results.resolve(filename + ".kmz");
+                try (var zip = new ZipOutputStream(Files.newOutputStream(archive))) {
+                    var entry = new ZipEntry("doc.kml");
+                    entry.setTimeLocal(LocalDateTime.of(2000, 1, 1, 12, 0));
+                    zip.putNextEntry(entry);
+                    if (points) {
+                        JE802ConstellationExport.writeSnapshot(animation, stations, filename, zip);
+                    } else {
+                        var transformer = TransformerFactory.newInstance().newTransformer();
+                        transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
+                        transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+                        transformer.transform(new DOMSource(scene), new StreamResult(zip));
+                    }
+                    zip.closeEntry();
+                }
+                kmzFile = archive.getFileName().toString();
+                message("Google Earth Web KMZ written to " + archive);
+            }
+            if (player) {
+                if (points) {
+                    JE802ConstellationExport.writePlayer(animation, stations, results, filename);
+                } else {
+                    JE802TrajectoryExport.write(animation, stations, scene, results, filename);
+                }
                 animationFile = "animation/" + filename + JE802EarthPlayer.SUFFIX;
-                message("Lightweight constellation snapshot and JemulaX Earth animation written.");
-                return;
+                message("JemulaX Earth animation written to " + results.resolve(animationFile));
             }
-            var document = new JE802EarthWebKml(animation, stations, medium, results, filename).build();
-            var transformer = TransformerFactory.newInstance().newTransformer();
-            transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
-            transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-            var bytes = new java.io.ByteArrayOutputStream();
-            transformer.transform(new DOMSource(document), new StreamResult(bytes));
-            byte[] kml = bytes.toByteArray();
-            Files.write(results.resolve(filename + ".kml"), kml);
-            // No models, images, external URLs or stale files from earlier runs:
-            // the complete scene is native KML geometry in a single document.
-            try (var zip = new ZipOutputStream(Files.newOutputStream(results.resolve(filename + ".kmz")))) {
-                var entry = new ZipEntry("doc.kml");
-                entry.setTimeLocal(LocalDateTime.of(2000, 1, 1, 12, 0));
-                zip.putNextEntry(entry);
-                zip.write(kml);
-                zip.closeEntry();
-            }
-            kmzFile = filename + ".kmz";
-            if ("true".equals(animation.getAttribute("exportTrajectory"))) {
-                JE802TrajectoryExport.write(animation, stations, document, results, filename);
-                animationFile = "animation/" + filename + JE802EarthPlayer.SUFFIX;
-                message("JemulaX Earth viewer and time-stamped trajectory KML written.");
-            }
-            message("Google Earth Web files written: " + results.resolve(filename + ".kml"));
         } catch (Exception e) {
-            error("Could not export Google Earth Web scene", e);
+            error("Could not export Earth visualization", e);
         }
     }
 

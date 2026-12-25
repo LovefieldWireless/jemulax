@@ -16,6 +16,23 @@ Credit: NASA Earth Observatory, images by Joshua Stevens using Suomi NPP VIIRS d
 https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg
 https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
 
+earth/swiss-buildings.gz contains a tile availability index derived from
+© swisstopo, swissBUILDINGS3D, Swiss 3D Tiles release 20261116.
+https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/tileset.json
+Detailed online building geometry is served by swisstopo.
+
+earth/swiss-layers.gz contains tile coverage indexes and three simplified
+tree shapes from © swisstopo. The Earth player requests tree positions,
+transport structures and place names from these Swiss 3D Tiles datasets.
+https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/20250728/tileset.json
+https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/20260520/tileset.json
+https://3d.geo.admin.ch/ch.swisstopo.swissnames3d.3d/v2/20260817/tileset.json
+
+earth/draco_decoder_nodejs.js and earth/draco_decoder.wasm are the unchanged
+decoder files from draco3d 1.5.7 (The Draco Authors, Apache License 2.0).
+https://github.com/google/draco/tree/1.5.7
+The license is included in earth/draco-LICENSE.txt and in the exported page.
+
 eth-zurich.gz contains building geometry derived from © swisstopo, swissBUILDINGS3D.
 See docs/earth-player.md for tile identifiers, processing and attribution.
 

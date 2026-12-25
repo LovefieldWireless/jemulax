@@ -2,13 +2,14 @@ package visualization;
 
 import emulator.JE802ScenarioTime;
 import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 import kernel.JETime;
 import org.w3c.dom.Element;
 import station.JE802Station;
@@ -18,7 +19,30 @@ import util.Vector3d;
 final class JE802ConstellationExport {
     private JE802ConstellationExport() {}
 
-    static void write(Element animation, List<JE802Station> stations, Path results, String name) throws Exception {
+    private static JE802EarthWebKml.Geo position(JE802Station station, JETime time) {
+        return JE802EarthWebKml.geographic(new Vector3d(station.getXLocation(time),
+                station.getYLocation(time), station.getZLocation(time)));
+    }
+
+    static void writeSnapshot(Element animation, List<JE802Station> stations, String name, OutputStream stream)
+            throws IOException {
+        var definitions = animation.getOwnerDocument().getElementsByTagName("JE802Station");
+        var out = new BufferedWriter(new OutputStreamWriter(stream, StandardCharsets.UTF_8));
+        out.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?><kml xmlns=\"http://www.opengis.net/kml/2.2\"><Document>");
+        out.write("<name>" + xml(name) + "</name><description>Real catalogue geometry; radio disabled.</description>");
+        for (int i = 0; i < stations.size(); i++) {
+            JE802Station station = stations.get(i);
+            String label = ((Element) definitions.item(i)).getAttribute("earthName");
+            var geo = position(station, station.getStatEval().getEvaluationStarttime());
+            out.write("<Placemark><name>" + xml(label)
+                    + "</name><Point><altitudeMode>absolute</altitudeMode><coordinates>"
+                    + geo.coordinates() + "</coordinates></Point></Placemark>");
+        }
+        out.write("</Document></kml>");
+        out.flush();
+    }
+
+    static void writePlayer(Element animation, List<JE802Station> stations, Path results, String name) throws Exception {
         if (stations.isEmpty()) throw new IllegalArgumentException("Constellation needs stations");
         double start = stations.get(0).getStatEval().getEvaluationStarttime().getTimeMs();
         double end = stations.get(0).getStatEval().getEvaluationEnd().getTimeMs();
@@ -35,31 +59,20 @@ final class JE802ConstellationExport {
             data.append(Math.min(end, start + j * interval) / 1000);
         }
         data.append("],\"nodes\":[");
-        Path kml = results.resolve(name + ".kml");
-        try (BufferedWriter out = Files.newBufferedWriter(kml, StandardCharsets.UTF_8)) {
-            out.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?><kml xmlns=\"http://www.opengis.net/kml/2.2\"><Document>");
-            out.write("<name>" + xml(name) + "</name><description>Real catalogue geometry; radio disabled.</description>");
-            for (int i = 0; i < stations.size(); i++) {
-                JE802Station station = stations.get(i);
-                Element definition = (Element) definitions.item(i);
-                String label = definition.getAttribute("earthName");
-                boolean satellite = "satellite".equals(definition.getAttribute("earthModel"));
-                if (i > 0) data.append(',');
-                data.append("{\"name\":"); quote(data, label);
-                data.append(",\"satellite\":").append(satellite).append(",\"positions\":[");
-                for (int j = 0; j <= steps; j++) {
-                    JETime time = new JETime(Math.min(end, start + j * interval));
-                    var geo = JE802EarthWebKml.geographic(new Vector3d(station.getXLocation(time),
-                            station.getYLocation(time), station.getZLocation(time)));
-                    if (j > 0) data.append(',');
-                    data.append(String.format(Locale.US, "%.7f,%.7f,%.2f", geo.lon(), geo.lat(), geo.alt()));
-                    if (j == 0) out.write("<Placemark><name>" + xml(label)
-                            + "</name><Point><altitudeMode>absolute</altitudeMode><coordinates>"
-                            + geo.coordinates() + "</coordinates></Point></Placemark>");
-                }
-                data.append("]}");
+        for (int i = 0; i < stations.size(); i++) {
+            JE802Station station = stations.get(i);
+            Element definition = (Element) definitions.item(i);
+            String label = definition.getAttribute("earthName");
+            boolean satellite = "satellite".equals(definition.getAttribute("earthModel"));
+            if (i > 0) data.append(',');
+            data.append("{\"name\":"); quote(data, label);
+            data.append(",\"satellite\":").append(satellite).append(",\"positions\":[");
+            for (int j = 0; j <= steps; j++) {
+                var geo = position(station, new JETime(Math.min(end, start + j * interval)));
+                if (j > 0) data.append(',');
+                data.append(String.format(Locale.US, "%.7f,%.7f,%.2f", geo.lon(), geo.lat(), geo.alt()));
             }
-            out.write("</Document></kml>");
+            data.append("]}");
         }
         data.append(']');
         String manifest = animation.getAttribute("catalogueMetadata");
@@ -73,11 +86,6 @@ final class JE802ConstellationExport {
         data.append('}');
         Path directory = Files.createDirectories(results.resolve("animation"));
         Files.writeString(directory.resolve(name + "-orbits.json"), data, StandardCharsets.UTF_8);
-        try (var zip = new ZipOutputStream(Files.newOutputStream(results.resolve(name + ".kmz")))) {
-            zip.putNextEntry(new ZipEntry("doc.kml"));
-            Files.copy(kml, zip);
-            zip.closeEntry();
-        }
         JE802EarthPlayer.write(directory, name, animation, start, end, null, data);
     }
 

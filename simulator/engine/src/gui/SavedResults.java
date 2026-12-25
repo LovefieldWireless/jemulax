@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 public final class SavedResults {
     private static final Pattern RUN_TIME = Pattern.compile("\"runStartedAt\"\\s*:\\s*([0-9]+)");
     private static final String CATALOG = "jemulax-runs.js";
+    private static final Pattern SCENARIO = Pattern.compile("\"scenario\"\\s*:\\s*\"([^\"]*)\"");
 
     private SavedResults() {}
 
@@ -29,6 +30,26 @@ public final class SavedResults {
     public static Path savedPage(Path folder) {
         Path index = folder.resolve(JE802TimelineRecorder.RESULTS_PAGE);
         return Files.isRegularFile(index, LinkOption.NOFOLLOW_LINKS) ? index : folder.resolve("timeline.html");
+    }
+
+    /** Console runs record their adjusted XML copy. Other runs usually record the original file URI. */
+    public static boolean matchesScenario(Path timeline, Path source) throws IOException {
+        try (var in = Files.newInputStream(timeline)) {
+            var match = SCENARIO.matcher(new String(in.readNBytes(8192), StandardCharsets.UTF_8));
+            if (!match.find() || match.group(1).isBlank()) return true; // Older payloads have only the folder.
+            String recorded = match.group(1).replace("\\\\", "/").replace("\\/", "/");
+            if (recorded.startsWith("file:")) {
+                try {
+                    recorded = java.net.URI.create(recorded).getPath();
+                } catch (IllegalArgumentException ignored) {
+                    // A legacy file path may include unescaped spaces.
+                }
+            }
+            if (recorded == null) return false;
+            int scenarios = recorded.lastIndexOf("my-simulations/scenarios/");
+            if (scenarios >= 0) return source.endsWith(recorded.substring(scenarios));
+            return recorded.substring(recorded.lastIndexOf('/') + 1).equals(source.getFileName().toString());
+        }
     }
 
     /** Retain the simulation's wall-clock start time when a page is refreshed. */

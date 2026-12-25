@@ -21,20 +21,22 @@ button:disabled{opacity:.45;cursor:default}button[aria-pressed=true]{background:
 header,.row,button.layer,footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
 header a{font-size:17px;font-weight:650;letter-spacing:-.5px}header span{color:var(--aqua);font-weight:450}
 #legendToggle{min-height:22px;padding:0;width:24px;background:none;border:none;font-size:18px}
-#status,#credit{font-size:11px;line-height:1.5;color:#aec5d8}
-#status{margin:4px 0 12px}
+#legendControls{margin-top:8px}
+#clearTiles{width:100%;margin-top:4px;min-height:24px;padding:2px 6px;font-size:12px;color:var(--aqua)}
+#clearTiles:disabled{color:inherit}
+#credit a{pointer-events:auto;text-decoration:underline;text-underline-offset:2px}
+#mapStatus{font-variant-numeric:tabular-nums;color:#fff}
+#mapStatus span:not([hidden]) ~ span::before{content:" · "}
 .row button{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px}
 #cameraMode{flex:1;color:var(--aqua)}
 .cycle{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--aqua)}
 .cycle::before{content:"↻";font-size:16px;line-height:1}
 #beams{width:100%;margin:4px 0}
-.extras{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;justify-content:flex-end}
-#alps svg{width:16px;height:16px}
 #target,#ground{width:100%;margin:6px 0;min-width:0}
 .layers{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
 button.layer{background:none;width:100%;border:none;padding:3px 2px;color:inherit;font-size:12px}
 button.layer:hover{color:var(--aqua)}
-.layer:after{content:"";width:26px;height:14px;border-radius:10px;background:radial-gradient(circle at 7px,#b9ccdc 4px,transparent 5px),#35465b}
+.layer:after{content:"";flex:none;width:26px;height:14px;border-radius:10px;background:radial-gradient(circle at 7px,#b9ccdc 4px,transparent 5px),#35465b}
 .layer[aria-pressed=true]:after{background:radial-gradient(circle at 19px,#0d2639 4px,transparent 5px),var(--aqua)}
 #camera{position:absolute;z-index:1;right:16px;top:16px;display:grid;justify-items:center;gap:7px;pointer-events:none}
 #camera button{pointer-events:auto;border-radius:50%;background:var(--glass);padding:0;width:42px;height:42px;font-size:20px;box-shadow:0 2px 8px #0004}
@@ -46,31 +48,35 @@ footer{bottom:15px;left:50%;transform:translateX(-50%);width:min(780px,calc(100%
 #time{font:12px ui-monospace,monospace;white-space:nowrap}
 #preview{display:block;color:var(--aqua);font-size:11px}
 #seek{flex:1;min-width:48px;accent-color:var(--aqua);cursor:pointer}
-#credit{position:absolute;right:16px;bottom:75px;text-align:right;text-shadow:0 1px 3px black;max-width:65%}
+#credit{position:absolute;right:16px;bottom:75px;text-align:right;max-width:calc(100% - 260px);
+  font-size:11px;line-height:1.5;color:#e0edf7;text-shadow:0 1px 3px black,0 0 3px #000;pointer-events:none}
 #message{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);padding:15px;background:var(--glass);border-radius:10px}
 #error{color:#ffb5a8;overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-height:900px){
+  button.layer{min-height:24px;padding-block:2px}
+  .layers{margin-top:4px;padding-top:4px}
+}
 @media(max-width:650px),(max-height:500px){
   #tools{top:6px;left:6px;padding:8px;width:168px;max-height:calc(100% - 100px)}
   .row button{font-size:12px;padding:4px 5px;gap:4px}
   #camera{top:6px;right:6px;gap:4px}#camera #north{width:56px;height:56px}
   #camera button{width:36px;height:36px}footer{flex-wrap:wrap;padding:6px;bottom:6px}
-  #seek{order:5;flex-basis:100%}#time{font-size:10px}#credit{bottom:80px;font-size:9px}
+  #seek{order:5;flex-basis:100%}#time{font-size:10px}#credit{bottom:80px;font-size:9px;max-width:calc(100% - 196px)}
 }
 @media(max-width:450px){
-  #tools{max-height:calc(100% - 150px)}
-  #credit{bottom:118px;right:8px;max-width:calc(100% - 16px)}
+  #tools{max-height:calc(100% - 210px)}
+  #credit{bottom:96px;right:8px;max-width:calc(100% - 16px);line-height:1.3}
 }
 @media(max-height:320px){#camera{grid-auto-flow:column;align-items:center}}
 </style>
 </head>
 <body>
-<canvas id="view" aria-label="Earth and simulation devices"></canvas>
+<canvas id="view" aria-label="Earth and simulation devices. Drag to orbit, Shift plus drag to pan, scroll to zoom."></canvas>
 <canvas id="overlay" aria-hidden="true"></canvas>
 <div id="tools" class="glass">
   <header><a href="https://github.com/LovefieldWireless/jemulax" title="JemulaX on GitHub" target="_blank" rel="noopener">JemulaX <span>Earth</span></a>
     <button id="legendToggle" aria-expanded="true" aria-controls="legendControls" aria-label="Collapse controls">−</button></header>
   <div id="legendControls">
-    <div id="status"></div>
     <div class="row">
       <button class="cycle" id="cameraMode">View: Follow</button>
 
@@ -80,21 +86,19 @@ footer{bottom:15px;left:50%;transform:translateX(-50%);width:min(780px,calc(100%
     <div class="layers">
       <button class="cycle" id="beams">Beams: Always</button>
       <button class="layer" id="labels">Labels</button>
-      <button class="layer" id="path">Orbits</button>
+      <button class="layer" id="path" title="Show orbits, the Earth axis and the equator">Orbits</button>
       <button class="layer" id="atmosphere">Atmosphere</button>
-      <button class="layer" id="terrain" title="Show elevation. Double-click the globe to explore a location.">3D terrain</button>
-      <button class="layer" id="axis">Earth axis</button>
-      <button class="layer" id="imagery" title="Request Esri imagery while following or exploring">Online imagery</button>
-      <button class="layer" id="buildings" hidden>Buildings</button>
+      <button class="layer" id="daylight" title="Light the current view in daylight while keeping the simulation clock">Daylight</button>
+      <button class="layer" id="terrain" title="Show bundled elevation and load finer terrain online near the ground target.">3D terrain</button>
+      <button class="layer" id="buildings" title="Show bundled buildings, worldwide OpenFreeMap footprints, and nearby Swiss buildings, trees and infrastructure.">Buildings</button>
       <select id="ground" aria-label="Ground plane" hidden></select>
     </div>
-    <div class="row extras">
-      <button id="alps" aria-label="Explore the Swiss Alps" title="Explore the Eiger, Mönch and Jungfrau. Double-click the ground to move.">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path fill="#ff0000" d="M0 0h32v32H0z"/>
-          <path fill="#fff" d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z"/>
-        </svg>Alps
-      </button>
+    <div class="layers" role="group" aria-label="Online map options">
+      <button class="layer" id="imagery" title="Request Esri imagery while following or exploring">Online imagery</button>
+      <button class="layer" id="placeNames" title="Show Swiss place names independently of device labels">Place names</button>
+      <button class="layer" id="progressive" title="Show map features as tiles arrive">Progressive loading</button>
+      <button class="layer" id="tileCache" title="Reuse tiles across results in this browser. Turn off to bypass saved tiles.">Shared tile cache</button>
+      <button id="clearTiles" disabled title="Clear saved map tiles for all results on this site">Clear saved tiles</button>
     </div>
   </div>
 </div>
@@ -111,11 +115,24 @@ footer{bottom:15px;left:50%;transform:translateX(-50%);width:min(780px,calc(100%
   </button>
   <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
   <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
-  <button id="sun" title="View the Sun at Earth's limb" aria-label="View the Sun at Earth's limb">☀</button>
 </div>
-<div id="credit">NASA · Blue Marble / Black Marble<span id="swiss" hidden> · © swisstopo</span>
+<div id="credit">
+  <div id="mapStatus" role="status">
+    <span id="terrainStatus" hidden></span>
+    <span id="imageryStatus" hidden></span>
+    <span id="buildingStatus" hidden></span>
+    <span id="swissStatus" hidden></span>
+    <span id="tileCount">Checking storage…</span>
+  </div>
+  NASA · Blue Marble / Black Marble<span id="swiss" hidden> · © swisstopo</span>
   <span id="dem" hidden> · Mapzen · USGS · NOAA</span>
-  <span id="esri" hidden> · Esri, Maxar, Earthstar Geographics and the GIS User Community</span></div>
+  <a id="terrainCredits" hidden href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener noreferrer">Terrain sources</a>
+  <span id="esri" hidden> · Esri, Maxar, Earthstar Geographics and the GIS User Community</span>
+  <span id="swissCredits" hidden> &middot; <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener noreferrer">swissBUILDINGS3D &copy; swisstopo</a></span>
+  <span id="mapCredits" hidden> &middot; <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener noreferrer">Vegetation, swissTLM3D, swissNAMES3D &copy; swisstopo</a></span>
+  <span id="buildingCredits" hidden> &middot; <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>
+    &copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a>
+    Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></span></div>
 <footer class="glass">
   <button id="restart" title="Restart" aria-label="Restart">↺</button>
   <button id="play" aria-label="Pause">Ⅱ</button>
@@ -125,12 +142,26 @@ footer{bottom:15px;left:50%;transform:translateX(-50%);width:min(780px,calc(100%
   <button id="loop" aria-pressed="false">Loop</button>
 </footer>
 <div id="message" role="status"><span id="loading">Loading Earth…</span><div id="error" role="alert"></div></div>
+<script type="text/plain" id="swissWorker">
+/* Draco 1.5.7, Copyright The Draco Authors
+__DRACO_LICENSE__
+*/
+__DRACO_DECODER__
+__GEOMETRY__
+__SWISS_WORKER__
+</script>
 <script type="application/json" id="orbitData">__CONSTELLATION_DATA__</script>
 <script>
 'use strict';
 __GEOMETRY__
 __MODELS__
 __TERRAIN__
+__TILE_CACHE__
+__TILES__
+__BUILDING_DECODER__
+__SWISS_BUILDINGS__
+__SWISS_LAYERS__
+__ONLINE_BUILDINGS__
 __RENDERER__
 __PLAYER__
 </script>

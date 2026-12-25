@@ -14,6 +14,7 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -29,11 +30,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
@@ -62,10 +64,8 @@ import com.sun.net.httpserver.HttpServer;
  *   <li>The JDK's own {@link HttpServer}. This project has no web framework
  *       and should not acquire one for a settings form; GUIDE.md rule 4 wants
  *       it free, offline and simple.</li>
- *   <li>Edits are written to a <em>copy</em> of the scenario, never to the
- *       file you picked. A UI that silently rewrites the repository's
- *       scenarios would make every run destructive, and the originals are
- *       version-controlled teaching material.</li>
+ *   <li>Setup changes are saved in the selected XML file. A running
+ *       simulation uses a snapshot so later edits cannot change its inputs.</li>
  *   <li>The simulation runs as a subprocess. {@code JE802Starter.main} calls
  *       {@code System.exit} on a malformed scenario - in-process that would
  *       take the console down with it, turning a typo into a dead
@@ -84,17 +84,19 @@ public final class JE802WebConsole {
 	 *
 	 * <p>{@code showGui} decides whether a run records its packet timeline, so
 	 * it is here as a checkbox, set from the scenario like everything else and
-	 * changeable without touching the file. The run's page opens in this
+	 * saved with the other settings. The run's page opens in this
 	 * console either way; the subprocess never opens a browser of its own
 	 * ({@code -Djemula.console=true}).
 	 */
 	private static final String[][] SETTINGS = {
-			{ "JE802Control", "EmulationDuration_ms", "number", "Simulated duration (ms)" },
-			{ "JE802StatEval", "seed", "number", "Random seed" },
-			{ "JE802StatEval", "Path2Results", "text", "Results folder" },
-			{ "JE802StatEval", "EvaluationInterval_ms", "number", "Statistics interval (ms)" },
-			{ "JE802Control", "showGui", "bool", "Show packet timeline" },
-			{ "JE802Animation", "generateGoogleEarth", "bool", "Export Google Earth Web KML / KMZ" },
+			{ "JE802Control", "EmulationDuration_ms", "number", "Sim duration (ms):" },
+			{ "JE802StatEval", "seed", "number", "Seed:" },
+			{ "JE802StatEval", "EvaluationInterval_ms", "number", "Statistics interval (ms):" },
+			{ "JE802StatEval", "Path2Results", "text", "Results folder:" },
+			{ "JE802Control", "showGui", "bool", "Timeline" },
+			{ "JE802Animation", "generateGoogleEarth", "bool", "Google Earth" },
+			{ "JEWirelessChannels", "recordSpectrum", "bool", "3D Spectrum" },
+			{ "JE802Animation", "exportTrajectory", "bool", "3D Animation" },
 	};
 
 	/**
@@ -162,6 +164,7 @@ public final class JE802WebConsole {
 		server.createContext("/", console::handleRoot);
 		server.createContext("/api/scenarios", console::handleScenarios);
 		server.createContext("/api/scenario", console::handleScenario);
+		server.createContext("/api/results/clear", console::handleClearResults);
 		server.createContext("/api/run", console::handleRun);
 		server.createContext("/api/stop", console::handleStop);
 		server.createContext("/runs/", console::handleRunFiles);
@@ -202,7 +205,7 @@ public final class JE802WebConsole {
 	private static void printAccessUrls(int port, Path base, boolean onNetwork) {
 		System.out.println();
 		System.out.println("-------------------------------------------------------------");
-		System.out.println(" Jemula802 console ready.");
+		System.out.println(" JemulaX console ready.");
 		System.out.println();
 		System.out.println("   On this machine:   http://localhost:" + port + "/");
 		if (inContainer()) {
@@ -392,10 +395,7 @@ public final class JE802WebConsole {
 			inside &= !part.isEmpty() && !part.equals(".") && !part.equals("..");
 		}
 		if (!inside) {
-			return "This is a folder name, not a path - sub-folders like WiFi_Multistation/Base "
-					+ "are fine, but it always stays inside results/. Results always go "
-					+ "next to the simulator; use \u201cOpen file location\u201d or "
-					+ "\u201cSave to folder on this PC\u201d to get at them.";
+			return "Use a folder name under results/, such as WiFi_Multistation/Base.";
 		}
 		return null;
 	}
@@ -417,15 +417,12 @@ public final class JE802WebConsole {
 	 * <p>Only possible when the console runs directly on the machine the user
 	 * is sitting at. From inside a container there is no host desktop to open
 	 * - the request is refused with the reason rather than failing quietly,
-	 * and the browser offers the save-to-folder route instead.
+	 * and results are available through individual downloads.
 	 */
 	private void handleOpen(HttpExchange exchange) throws IOException {
 		if (inContainer()) {
 			sendJson(exchange, 409, "{\"error\":" + jsonString(
-					"This console is running inside a container, which has no desktop to open a "
-					+ "window on. Use \u201cSave to folder on this PC\u201d to copy the results "
-					+ "somewhere you can browse, or start the container with a folder of yours "
-					+ "mounted.") + "}");
+					"This console runs in a container. Download individual files or mount a host results folder.") + "}");
 			return;
 		}
 		String requested = query(exchange).getOrDefault("path", "");
@@ -486,10 +483,12 @@ public final class JE802WebConsole {
 	}
 
 	private void handleRoot(HttpExchange exchange) throws IOException {
-		if (!"/".equals(exchange.getRequestURI().getPath())) {
+		String path = exchange.getRequestURI().getPath();
+		if (!"/".equals(path) && !"/index.html".equals(path)) {
 			send(exchange, 404, "text/plain", "Not found".getBytes(StandardCharsets.UTF_8));
 			return;
 		}
+		exchange.getResponseHeaders().set("Cache-Control", "no-cache");
 		try (InputStream in = JE802WebConsole.class.getResourceAsStream("/viewer/console.html")) {
 			if (in == null) {
 				send(exchange, 500, "text/plain",
@@ -501,9 +500,7 @@ public final class JE802WebConsole {
 	}
 
 	/**
-	 * The viewer with nothing in it, so the console can show the timeline - its
-	 * toolbar, axis and scrollbar - before any run exists, instead of a
-	 * placeholder that has to be swapped out later.
+	 * The empty viewer can receive live snapshots once a run starts.
 	 *
 	 * <p>The empty payload is produced by an empty recorder rather than written
 	 * out by hand here: that way it cannot drift from the real format when
@@ -517,17 +514,22 @@ public final class JE802WebConsole {
 			return;
 		}
 		if (path.endsWith("/" + RESULTS_PAGE) || path.endsWith("/timeline.html")) {
-			try (InputStream in = JE802WebConsole.class.getResourceAsStream("/viewer/" + RESULTS_PAGE)) {
-				if (in == null) {
-					send(exchange, 500, "text/plain",
-							(RESULTS_PAGE + " missing from the classpath").getBytes(StandardCharsets.UTF_8));
-					return;
-				}
-				send(exchange, 200, "text/html; charset=utf-8", in.readAllBytes());
-			}
+			sendResultsViewer(exchange);
 			return;
 		}
 		send(exchange, 404, "text/plain", "Not found".getBytes(StandardCharsets.UTF_8));
+	}
+
+	private static void sendResultsViewer(HttpExchange exchange) throws IOException {
+		try (InputStream in = JE802WebConsole.class.getResourceAsStream("/viewer/" + RESULTS_PAGE)) {
+			if (in == null) {
+				send(exchange, 500, "text/plain",
+						(RESULTS_PAGE + " missing from the classpath").getBytes(StandardCharsets.UTF_8));
+				return;
+			}
+			exchange.getResponseHeaders().set("Cache-Control", "no-cache");
+			send(exchange, 200, "text/html; charset=utf-8", in.readAllBytes());
+		}
 	}
 
 	private static String emptyTimelineCache;
@@ -536,7 +538,9 @@ public final class JE802WebConsole {
 		if (emptyTimelineCache == null) {
 			Path temp = Files.createTempDirectory("jemula-empty-viewer");
 			try {
-				new gui.JE802TimelineRecorder("").writeTo(temp.toFile());
+				var recorder = new gui.JE802TimelineRecorder("");
+				recorder.setPackets(false);
+				recorder.writeTo(temp.toFile());
 				emptyTimelineCache = new String(
 						Files.readAllBytes(temp.resolve("timeline.js")), StandardCharsets.UTF_8);
 			} finally {
@@ -571,12 +575,51 @@ public final class JE802WebConsole {
 		for (int i = 0; i < found.size(); i++) {
 			json.append(i == 0 ? "" : ",").append(jsonString(found.get(i)));
 		}
+		json.append("],\"withResults\":[");
+		boolean comma = false;
+		for (String path : found) {
+			if (!hasScenarioResults(baseDir, baseDir.resolve(path))) continue;
+			if (comma) json.append(',');
+			json.append(jsonString(path));
+			comma = true;
+		}
 		json.append("]}");
 		sendJson(exchange, 200, json.toString());
 	}
 
+	// Some fleet scenarios have many megabytes of station data. Only scan
+	// through the settings at the top, then use the same check as the viewer.
+	static boolean hasScenarioResults(Path base, Path source) {
+		if (!Files.isRegularFile(source, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return false;
+		XMLInputFactory factory = XMLInputFactory.newFactory();
+		factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+		factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+		try (var input = Files.newInputStream(source)) {
+			var reader = factory.createXMLStreamReader(input);
+			try {
+				while (reader.hasNext()) {
+					if (reader.next() != XMLStreamConstants.START_ELEMENT || !"JE802StatEval".equals(reader.getLocalName())) continue;
+					String folder = reader.getAttributeValue(null, "Path2Results");
+					if (folder == null) return false;
+					folder = folder.replace('\\', '/');
+					if (folder.startsWith(RESULTS_ROOT + "/")) folder = folder.substring(RESULTS_ROOT.length() + 1);
+					return !savedViewerUrl(base, folder, source).isEmpty();
+				}
+			} finally {
+				reader.close();
+			}
+		} catch (IOException | XMLStreamException ignored) {
+			// Keep unreadable scenarios selectable so their own setup reports the error.
+		}
+		return false;
+	}
+
 	/** The current value of each exposed setting, read from the chosen file. */
 	private void handleScenario(HttpExchange exchange) throws IOException {
+		if ("POST".equals(exchange.getRequestMethod())) {
+			handleSetupChange(exchange, false);
+			return;
+		}
 		String path = query(exchange).get("path");
 		Path file = this.resolveInside(path);
 		if (file == null || !Files.isRegularFile(file)) {
@@ -585,14 +628,21 @@ public final class JE802WebConsole {
 		}
 		try {
 			Document doc = parse(file);
-			StringBuilder json = new StringBuilder("{\"settings\":[");
+			Element channels = firstElement(doc, "JEWirelessChannels");
+			boolean radio = channels != null && !"false".equals(channels.getAttribute("radioEnabled"));
+			boolean power = channels != null && "power".equals(channels.getAttribute("receptionModel"));
+			StringBuilder json = new StringBuilder("{\"radioEnabled\":" + radio
+					+ ",\"powerReception\":" + power + ",\"settings\":[");
+			String folder = null;
 			for (int i = 0; i < SETTINGS.length; i++) {
 				String[] setting = SETTINGS[i];
 				Element element = firstElement(doc, setting[0]);
 				String value = element == null ? "" : element.getAttribute(setting[1]);
 				// The file says results/<name>; the form takes just the name.
-				if ("Path2Results".equals(setting[1]) && value.startsWith(RESULTS_ROOT + "/")) {
-					value = value.substring(RESULTS_ROOT.length() + 1);
+				if ("Path2Results".equals(setting[1])) {
+					value = value.replace('\\', '/');
+					if (value.startsWith(RESULTS_ROOT + "/")) value = value.substring(RESULTS_ROOT.length() + 1);
+					folder = value;
 				}
 				json.append(i == 0 ? "" : ",")
 						.append("{\"element\":").append(jsonString(setting[0]))
@@ -603,15 +653,101 @@ public final class JE802WebConsole {
 						.append(",\"present\":").append(element != null)
 						.append('}');
 			}
-			json.append("]}");
+			json.append("],\"viewer\":").append(jsonString(savedViewerUrl(baseDir, folder, file))).append('}');
 			sendJson(exchange, 200, json.toString());
 		} catch (Exception e) {
 			sendJson(exchange, 500, "{\"error\":" + jsonString(String.valueOf(e.getMessage())) + "}");
 		}
 	}
 
+	private void handleClearResults(HttpExchange exchange) throws IOException {
+		handleSetupChange(exchange, true);
+	}
+
+	// Serialize read-modify-write operations and run registration across console tabs.
+	private synchronized void handleSetupChange(HttpExchange exchange, boolean clear) throws IOException {
+		if (!"POST".equals(exchange.getRequestMethod())
+				|| !"setup".equals(exchange.getRequestHeaders().getFirst("X-JemulaX"))) {
+			sendJson(exchange, 403, "{\"error\":\"Use the simulation setup to make changes.\"}");
+			return;
+		}
+		try {
+			Map<String, String> form = parseForm(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+			Path source = selectedScenario(baseDir, form.get("path"));
+			if (clear) {
+				if (runs.values().stream().anyMatch(r -> "running".equals(r.state))) {
+					throw new IllegalArgumentException("Wait for the simulation to finish before clearing results.");
+				}
+				clearResults(baseDir, source, form.get("Path2Results"));
+			} else {
+				saveSettings(source, form);
+			}
+			String viewer = clear ? "" : savedViewerUrl(baseDir, form.get("Path2Results"), source);
+			sendJson(exchange, 200, "{\"viewer\":" + jsonString(viewer) + "}");
+		} catch (Exception e) {
+			sendJson(exchange, 400, "{\"error\":" + jsonString(String.valueOf(e.getMessage())) + "}");
+		}
+	}
+
+	static Path selectedScenario(Path base, String relative) throws IOException {
+		Path root = base.resolve(SCENARIOS_DIR).toRealPath();
+		if (relative != null && relative.endsWith(".xml") && !Path.of(relative).isAbsolute()) {
+			Path source = base.resolve(relative).normalize();
+			if (source.startsWith(base.resolve(SCENARIOS_DIR))
+					&& Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)
+					&& source.toRealPath().startsWith(root)) return source;
+		}
+		throw new IllegalArgumentException("Choose an XML file in my-simulations/scenarios.");
+	}
+
+	static void clearResults(Path base, Path source, String folder) throws Exception {
+		Element stats = firstElement(parse(source), "JE802StatEval");
+		String configured = stats == null ? "" : stats.getAttribute("Path2Results").replace('\\', '/');
+		if (folderNameProblem(folder) != null || !configured.equals(resultsPathFor(folder))
+				|| savedViewerUrl(base, folder, source).isEmpty()) {
+			throw new IllegalArgumentException("The saved results do not match this scenario and folder. Reload the setup.");
+		}
+		Path dir = base.resolve(configured).normalize();
+		Path realDir = dir.toRealPath();
+		if (!realDir.equals(base.toRealPath().resolve(configured))) {
+			throw new IllegalArgumentException("Cannot clear a linked results folder.");
+		}
+		// Check the entire tree before removing anything. A folder may also
+		// contain subfolders configured as separate simulation runs.
+		List<Path> entries;
+		try (Stream<Path> walk = Files.walk(dir)) {
+			entries = walk.sorted(java.util.Comparator.reverseOrder()).toList();
+		}
+		for (Path entry : entries) {
+			if (Files.isSymbolicLink(entry) || !entry.toRealPath().startsWith(realDir)
+					|| (entry.endsWith("timeline.js") && !entry.getParent().equals(dir))) {
+				throw new IllegalArgumentException("The results folder contains a link or another run.");
+			}
+		}
+		for (Path entry : entries) Files.delete(entry);
+	}
+
+	/** Resolve just the selected scenario's output, including nested and legacy result folders. */
+	static String savedViewerUrl(Path base, String folder, Path source) {
+		if (folderNameProblem(folder) != null) return "";
+		try {
+			Path root = base.resolve(RESULTS_ROOT);
+			Path dir = base.resolve(resultsPathFor(folder)).normalize();
+			Path data = dir.resolve("timeline.js");
+			Path page = SavedResults.savedPage(dir);
+			if (!Files.isRegularFile(data) || !Files.isRegularFile(page)) return "";
+			Path realRoot = root.toRealPath();
+			if (!data.toRealPath().startsWith(realRoot) || !page.toRealPath().startsWith(realRoot)
+					|| !SavedResults.matchesScenario(data, source)) return "";
+			return "/saved/" + URLEncoder.encode(root.relativize(page).toString().replace('\\', '/'),
+					StandardCharsets.UTF_8).replace("+", "%20").replace("%2F", "/");
+		} catch (IOException | java.nio.file.InvalidPathException unavailable) {
+			return "";
+		}
+	}
+
 	/** POST starts a run; GET ?id= reports on one. */
-	private void handleRun(HttpExchange exchange) throws IOException {
+	private synchronized void handleRun(HttpExchange exchange) throws IOException {
 		if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
 			Run run = this.runs.get(query(exchange).get("id"));
 			if (run == null) {
@@ -722,6 +858,13 @@ public final class JE802WebConsole {
 			send(exchange, 404, "text/plain", "Not found".getBytes(StandardCharsets.UTF_8));
 			return;
 		}
+		// Keep the run's relative data and asset URLs while using the current
+		// console viewer. The exported page on disk stays self-contained.
+		if (file.equals(SavedResults.savedPage(file.getParent()))
+				&& Files.isRegularFile(file.resolveSibling("timeline.js"))) {
+			sendResultsViewer(exchange);
+			return;
+		}
 		send(exchange, 200, contentType(file), Files.readAllBytes(file));
 	}
 
@@ -739,15 +882,6 @@ public final class JE802WebConsole {
 			return;
 		}
 		Path dir = this.baseDir.resolve(run.resultsDir).normalize();
-		if ("all.zip".equals(rest)) {
-			// One download for the whole run. Inside a container the results
-			// are otherwise only reachable one file at a time, or by mounting
-			// a volume before you knew you wanted one - and the browser's own
-			// save dialog then lets the user put the zip wherever they like,
-			// which is the folder picker they actually wanted.
-			this.sendZip(exchange, dir);
-			return;
-		}
 		Path file = dir.resolve(rest).normalize();
 		// Containment check, not decoration: without it "../../etc/passwd"
 		// through this handler would serve any file the process can read.
@@ -758,29 +892,10 @@ public final class JE802WebConsole {
 		send(exchange, 200, contentType(file), Files.readAllBytes(file));
 	}
 
-	/** Streams a results folder as a zip, without staging it on disk first. */
-	private void sendZip(HttpExchange exchange, Path dir) throws IOException {
-		exchange.getResponseHeaders().set("Content-Type", "application/zip");
-		exchange.getResponseHeaders().set("Content-Disposition",
-				"attachment; filename=\"" + dir.getFileName() + ".zip\"");
-		// Length unknown up front; 0 means chunked, which is what lets this
-		// stream rather than buffering tens of megabytes in memory.
-		exchange.sendResponseHeaders(200, 0);
-		try (ZipOutputStream zip = new ZipOutputStream(exchange.getResponseBody());
-				Stream<Path> walk = Files.walk(dir)) {
-			for (Path file : walk.filter(Files::isRegularFile).collect(Collectors.toList())) {
-				zip.putNextEntry(new ZipEntry(dir.relativize(file).toString().replace('\\', '/')));
-				Files.copy(file, zip);
-				zip.closeEntry();
-			}
-		}
-	}
-
 	// ---------------------------------------------------------------- work
 
 	/**
-	 * Writes the chosen scenario with the console's edits applied, leaving the
-	 * original untouched.
+	 * Takes a snapshot of the chosen scenario for one simulation.
 	 *
 	 * <p>The copy goes two levels deep under {@code console-runs/} because a
 	 * scenario's DOCTYPE points at {@code ../Jemula802XmlScenarioFileConstraints.dtd}
@@ -789,21 +904,7 @@ public final class JE802WebConsole {
 	 */
 	private Path writeAdjustedCopy(Path source, Map<String, String> form, String runId) throws Exception {
 		Document doc = parse(source);
-		for (String[] setting : SETTINGS) {
-			String submitted = form.get(setting[1]);
-			if (submitted == null) {
-				continue;
-			}
-			// The results folder is a name in the form and a path in the file,
-			// so it is the one setting that is not written through verbatim.
-			if ("Path2Results".equals(setting[1])) {
-				submitted = resultsPathFor(submitted);
-			}
-			Element element = firstElement(doc, setting[0]);
-			if (element != null) {
-				element.setAttribute(setting[1], submitted);
-			}
-		}
+		applySettings(doc, form);
 
 		Path runDir = this.baseDir.resolve("console-runs").resolve("run-" + runId);
 		Files.createDirectories(runDir);
@@ -823,6 +924,115 @@ public final class JE802WebConsole {
 			transformer.transform(new DOMSource(doc), new StreamResult(out));
 		}
 		return target;
+	}
+
+	/** Patch the affected attributes in place in the text, keeping the author's XML layout. */
+	static void saveSettings(Path source, Map<String, String> form) throws Exception {
+		String original = Files.readString(source, StandardCharsets.UTF_8);
+		Document expected = parse(source);
+		Document before = (Document) expected.cloneNode(true);
+		applySettings(expected, form);
+		Map<String, Map<String, String>> changes = new LinkedHashMap<>();
+		for (String[] setting : SETTINGS) {
+			if (!form.containsKey(setting[1])) continue;
+			String tag = setting[0];
+			Element element = firstElement(expected, tag);
+			if (element == null) throw new IllegalArgumentException("Missing " + tag + " in this scenario.");
+			Element old = firstElement(before, tag);
+			var attributes = element.getAttributes();
+			for (int i = 0; i < attributes.getLength(); i++) {
+				String name = attributes.item(i).getNodeName();
+				if (!old.hasAttribute(name) || !old.getAttribute(name).equals(element.getAttribute(name))) {
+					changes.computeIfAbsent(tag, key -> new LinkedHashMap<>()).put(name, element.getAttribute(name));
+				}
+			}
+		}
+		if (changes.isEmpty()) return;
+		String updated = replaceAttributes(original, changes);
+		Path temp = Files.createTempFile(source.getParent(), ".jemulax-", ".tmp");
+		try {
+			Files.copy(source, temp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+			Files.writeString(temp, updated, StandardCharsets.UTF_8);
+			// Reject edits if the parsed XML differs in any way from the intended changes.
+			if (!expected.isEqualNode(parse(temp))) throw new IOException("Could not preserve the scenario XML.");
+			if (!original.equals(Files.readString(source))) throw new IOException("The scenario changed. Reload it before editing.");
+			Files.move(temp, source, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+		} finally {
+			Files.deleteIfExists(temp);
+		}
+	}
+
+	// Skip comments, CDATA and processing instructions. A quoted attribute may contain '>'.
+	private static final java.util.regex.Pattern START_TAG = java.util.regex.Pattern.compile(
+			"(?s)<!--.*?-->|<!\\[CDATA\\[.*?\\]\\]>|<\\?.*?\\?>|<([\\w.:-]+)(?:[^<>\"']++|\"[^\"]*\"|'[^']*')*>");
+	private static final java.util.regex.Pattern ATTRIBUTE = java.util.regex.Pattern.compile(
+			"(?s)([\\w.:-]+)\\s*=\\s*([\"'])(.*?)\\2");
+
+	private static String replaceAttributes(String xml, Map<String, Map<String, String>> changes) throws IOException {
+		var tags = START_TAG.matcher(xml);
+		StringBuilder output = new StringBuilder(xml.length());
+		int start = 0;
+		while (!changes.isEmpty() && tags.find()) {
+			var values = changes.remove(tags.group(1));
+			if (values == null) continue;
+			var attributes = ATTRIBUTE.matcher(xml).region(tags.start(), tags.end());
+			while (attributes.find()) {
+				String value = values.remove(attributes.group(1));
+				if (value == null) continue;
+				output.append(xml, start, attributes.start(3)).append(xmlAttribute(value));
+				start = attributes.end(3);
+			}
+			int end = tags.end() - (xml.charAt(tags.end() - 2) == '/' ? 2 : 1);
+			output.append(xml, start, end);
+			values.forEach((name, value) -> output.append(' ').append(name).append("=\"").append(xmlAttribute(value)).append('"'));
+			start = end;
+		}
+		if (!changes.isEmpty()) throw new IOException("Could not locate the scenario settings.");
+		return output.append(xml, start, xml.length()).toString();
+	}
+
+	private static String xmlAttribute(String value) {
+		return value.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;").replace("'", "&apos;");
+	}
+
+	/** Apply only submitted options. The setup editor and run snapshot use the same conversions. */
+	static void applySettings(Document doc, Map<String, String> form) {
+		for (String[] setting : SETTINGS) {
+			String name = setting[1];
+			String submitted = form.get(name);
+			Element element = firstElement(doc, setting[0]);
+			if (submitted == null || element == null) continue;
+			if ("Path2Results".equals(name)) {
+				String problem = folderNameProblem(submitted);
+				if (problem != null) throw new IllegalArgumentException(problem);
+				submitted = resultsPathFor(submitted);
+			} else if ("bool".equals(setting[2])) {
+				if (!"true".equals(submitted) && !"false".equals(submitted)) {
+					throw new IllegalArgumentException("Expected true or false for " + name);
+				}
+			} else if ("seed".equals(name)) {
+				try {
+					Long.parseLong(submitted);
+				} catch (NumberFormatException invalid) {
+					throw new IllegalArgumentException("Seed must be a whole number within the signed 64-bit range.");
+				}
+			} else {
+				try {
+					double value = Double.parseDouble(submitted);
+					if (!Double.isFinite(value) || value <= 0) throw new NumberFormatException();
+				} catch (NumberFormatException invalid) {
+					throw new IllegalArgumentException(setting[3] + " enter a positive number.");
+				}
+			}
+			if ("recordSpectrum".equals(name) && Boolean.parseBoolean(submitted)) {
+				if ("false".equals(element.getAttribute("radioEnabled"))) {
+					throw new IllegalArgumentException("Spectrum requires an enabled radio.");
+				}
+				// Spectrum recording requires the power reception model.
+				element.setAttribute("receptionModel", "power");
+			}
+			element.setAttribute(name, submitted);
+		}
 	}
 
 	/** Returned by {@link #compileAlgorithms} when the algorithms do not compile. */
@@ -1019,6 +1229,9 @@ public final class JE802WebConsole {
 		if (name.endsWith(".csv")) {
 			return "text/plain; charset=utf-8";
 		}
+		if (name.endsWith(".kmz")) {
+			return "application/vnd.google-earth.kmz";
+		}
 		if (name.endsWith(".kml") || name.endsWith(".xml")) {
 			return "application/xml; charset=utf-8";
 		}
@@ -1047,6 +1260,7 @@ public final class JE802WebConsole {
 	}
 
 	private static void sendJson(HttpExchange exchange, int status, String json) throws IOException {
+		exchange.getResponseHeaders().set("Cache-Control", "no-store");
 		send(exchange, status, "application/json; charset=utf-8", json.getBytes(StandardCharsets.UTF_8));
 	}
 

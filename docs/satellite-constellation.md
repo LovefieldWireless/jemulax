@@ -8,7 +8,7 @@ from the JemulaX console, or from the repository root:
 ```
 
 Open `results/JemulaX_Constellation_64/index.html` for the full menu.
-Select **View > Animation** to explore the constellation. Click the red and
+Select **View > 3D Animation** to explore the constellation. Click the red and
 white compass at the upper right to align the view with geographic north.
 The Bern single-satellite pass remains a separate example.
 
@@ -115,7 +115,7 @@ The page opens in **Follow Sat01**, with these defaults:
 | Playback speed | 5×; maximum 5,000× |
 | Orbits | Off |
 | Beams | Always |
-| Labels | On |
+| Labels | Off |
 | Loop | Off; playback pauses at the end |
 | Legend | Expanded |
 
@@ -123,22 +123,18 @@ The JemulaX title links to the project on GitHub. Use −/+ to collapse the cont
 the legend preserves the selected target and display settings. The viewer uses
 lovefield.ch's embedded favicon. Rendering uses native device resolution with no
 quality picker.
-The red/white compass at the upper right rotates with the camera: its red
-pointer indicates geographic north. Clicking it points the camera north without
-leaving Follow mode. Once
-pressed, following uses local east/north/up axes so orbital motion does not
-rotate north away. Dragging the camera still adjusts the viewing angle.
+The red compass needle at the upper right points to geographic north.
+Follow starts north-up and keeps that heading as the satellite moves.
+Drag to rotate the view and click the compass to restore north-up.
 
 ### Follow, Inspect and Overview
 
-The button beside **Alps** shows the current camera mode. Click it to cycle
+The camera button shows the current mode. Click it to cycle
 from **Follow** to **Inspect** for a close-up, then to **Overview** and back
 to **Follow**. The player remembers the last device when returning from All.
 
 The picker contains Sat01–Sat64 and all 13 ground stations. In **Follow**, choosing
-a target centres the camera on it. Satellite Follow uses a travel-relative frame
-to avoid side changes near orbital latitude limits. Ground-station Follow keeps
-the camera fixed relative to that station on Earth.
+a target centres the camera on it and restores north-up.
 
 Switching to **Overview** selects **All**, the first picker entry, and enables
 Orbits. Overview keeps its camera frame fixed relative to space while Earth
@@ -156,7 +152,8 @@ from current station geometry. Turn Loop off to see the recorded pass again.
 
 ### Orbits, Beams and Labels
 
-**Orbits** hides or shows the orbital lines. In Overview with All selected, every
+**Orbits** controls the orbital lines, polar axis and equator together.
+In Overview with All selected, every
 orbit is subdued cyan. Selecting a satellite in either view highlights its
 orbit in bright cyan and dims the other orbits. The selected satellite
 has a yellow selection ring. Selecting a ground station leaves all orbital lines
@@ -183,16 +180,21 @@ satellite selection ring.
 
 ### Display scale and Earth imagery
 
-Ground-station models use fixed, exaggerated display diameters: 9,600 m in Follow
-and 4,800 m in Overview. Satellite movement and camera distance do not change
-their model scale; apparent size still varies naturally with perspective. Their
-physical and Google Earth dish diameters remain 20 m.
+Ground stations use their 20 m dish diameter in Follow, Inspect and terrain
+exploration. At the initial 180 km Follow range a dish can be smaller than
+one pixel. Turn on **Labels** to locate it and zoom in. Inspect opens at
+22 km to show the surrounding terrain. Only Overview enlarges dishes to
+4,800 m. The Google Earth export keeps the 20 m diameter.
 
 JemulaX Earth exaggerates satellite size separately from the physical 1 km overall span
 with a fixed 96 km display span that shrinks naturally when zooming out.
 
 The WGS84 surface uses embedded NASA Blue Marble and Black Marble imagery.
-The **Online imagery** switch enables optional Esri detail in Follow mode.
+For **Ground Station Hawaii**, switch to Inspect. **Daylight**, **3D terrain**
+and **Online imagery** start enabled. **Buildings** also starts on and
+shows mapped buildings around Honolulu. Double-click the mountains to explore them. The
+[loading and cache switches](earth-player.md#online-detail-and-lighting)
+control how the player fetches and reuses tiles.
 See [JemulaX Earth](earth-player.md) for the orientation, lighting and model pipeline.
 
 Orbit curves are stored once and moved using primitive transforms. Satellite cones
@@ -212,7 +214,7 @@ python3 -m unittest discover -s tools/tests
 The generator writes the XML scenario under `my-simulations/scenarios/examples/`
 and the 64 geographic traces, 64 antenna traces and `constellation.json` under
 `my-simulations/scenarios/traces/JemulaX_Constellation_64/`. Rerun the simulation
-after generation to refresh its KML and HTML exports.
+after generation to refresh its KMZ and HTML exports.
 
 Optional sampled global geometric visibility analysis is available with:
 
@@ -241,7 +243,7 @@ channel 11. The transmit power is an illustrative timing-test setting.
 Both scenarios retain the full 5,725.712 s orbit and the original antenna
 traces. Spectrum recording stops at 220 ms.
 
-Open each run's `index.html` for Timeline, Spectrum 3D and Animation. Select
+Open each run's `index.html` for Timeline, 3D Spectrum and 3D Animation. Select
 Madrid to inspect received downlink DATA, or Sat01 for uplink DATA. Run
 `python tools/compare_madrid.py` from the repository root after both simulations
 to check every exchange and write `results/JemulaX_Sat01_Madrid_compare.html`.
@@ -260,5 +262,5 @@ listener. The `_ToF` version enables `timeOfFlight="true"` globally.
 See [the radio timing guide](../USER_GUIDE.md#radio-time-of-flight).
 
 JemulaX Earth models now keep a fixed world-space display span, so they shrink with
-zoom distance. Generated players and JemulaX Earth track KML live under the result
-folder's `animation/` subfolder. The results page embeds the player under **View > Animation**.
+zoom distance. Generated players embed their tracks and live in the result
+folder's `animation/` subfolder. The results page embeds the player under **View > 3D Animation**.

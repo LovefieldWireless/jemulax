@@ -15,22 +15,57 @@ deadlines and adjusts NAV reservations. Delay is sampled at emission and rounded
 to microseconds. Fixed-channel examples are supported. Motion during flight,
 Earth obstruction and Doppler remain outside this implementation.
 
-Viewer templates live in simulator/engine/webui/viewer. The self-contained WebGL 2
-player in simulator/engine/webui/earth serves both KML and fleet exports.
-Edit these templates for future runs. Existing result pages are copies.
-See docs/earth-player.md and docs/starlink-constellation.md.
-Keep unsupported Beams visible but disabled and selected orbits enabled initially.
+## Console and results
+
+The localhost setup lives in `simulator/engine/webui/viewer/console.html`.
+`JE802WebConsole` saves settings to the selected scenario XML. Each run uses
+a snapshot. Use a separate scenario and results folder for experiments.
+Turning on 3D Spectrum also selects power reception. Turning recording off
+leaves the reception model unchanged.
+
+Keep a single scenario picker. List scenarios with matching saved results
+first in bold, then other scenarios in gray. Check the configured results
+folder and scenario identity. Keep the selection when a run or Clear Results
+changes the order. Clear Results requires confirmation and applies only to
+that scenario's matching folder. Open belongs beside Results folder.
+
+Restore the scenario and view on reload. Otherwise show the first available
+view, or `(results not available)` if none exist. Keep unavailable standard
+views visible but disabled. Grid belongs on the Timeline toolbar and toggles
+grid lines and time labels. Station names overlay the rows by default and
+fold separately from event labels.
+
+The console serves the current `viewer/index.html` for saved runs. Opening a
+result from disk uses its exported page. Both load the run's own animation
+from `animation/`. Keep relative links working in both contexts. Rebuild and
+generate a fresh test export when checking changes to the Earth player.
+
+## JemulaX Earth
+
+The self-contained WebGL 2 player in `simulator/engine/webui/earth` serves
+device and fleet exports. See [Earth playback](docs/earth-player.md) and
+[fleet generation](docs/starlink-constellation.md). Follow starts north-up.
+Keep ground dishes at their exported diameter in Follow, Inspect and Explore.
+Only Overview enlarges them. Labels and Place names start off. Orbits also
+controls the polar axis and equator. The point fleet starts with the selected
+orbit visible and Beams disabled. Detailed device scenes start with Orbits off.
+
+Keep NASA maps and Esri imagery in the same globe shader. 3D terrain controls
+embedded elevation and online refinement. Buildings controls bundled and
+online buildings, Swiss trees and infrastructure. Both start on. Keep bundled
+assets usable offline. Share downloaded tiles across runs in the browser's
+origin-scoped IndexedDB cache. Grid spacing, loading progress and tile counts
+belong with the map credits. Clear saved tiles is independent of Clear Results.
+
 Geometry-only radioEnabled=false bypasses the dense radio cache and rejects traffic.
-Options > Grid appears only in Timeline and toggles grid lines and time labels.
-With no positive throughput samples, default to Animation when available.
-Keep the NASA maps and optional Esri detail in the same globe shader.
-The red/white compass follows geographic heading and resets north while preserving Follow.
 Starlink generation uses versioned catalogue provenance, not file modification dates.
-Run tools/tests/constellation-navigation.cjs for the full-fleet HTTP browser check.
-Animation files belong in the result folder's animation subfolder. Keep their
-relative links valid both through the console and when opened from disk.
+
+## Validation
 
 Run Gradle tests and installDist after Java or packaged-resource changes.
+For Earth changes, run `node tools/tests/earth-geometry.cjs` and the relevant
+`tools/tests/constellation-navigation.cjs` checks. The [validation commands](docs/earth-player.md#maps-and-validation)
+cover the campus, orbital playback, shared tile cache and full-fleet HTTP viewer.
 Use tools/tests/timeline-navigation.cjs for browser navigation checks after
 generating the RTS/CTS baseline result. Set CHROME_BIN when needed.
 Bound manual simulation runs and suppress automatic browser launches in batches.
@@ -41,6 +76,8 @@ Keep the default 5 ms packet window, active-station filter, persisted theme,
 and panel hide/pin controls consistent with USER_GUIDE.md.
 Do not commit generated results or browser profiles. Do not push without user
 authorization.
+
+## Simulation and export behavior
 
 Use JE802Control startDateTime for the simulation calendar origin. Trace times
 remain relative. Retain trajectoryEpoch only as a legacy fallback.
@@ -68,10 +105,12 @@ Export raw mW powers without timeline decimal rounding. The frequency surface us
 steps and mark the separate 100,000-signal recording limit. Viewer resources are
 bundled locally, including Plotly's MIT license. See USER_GUIDE.md for checks.
 
-Geographic exports expose kmzFile independently of optional animationFile.
-Keep Download kmz in Options. No separate map view is generated. With heatmaps
-on, export optional black plus enabled white/power ground layers; translucent
-power polygons sit above white. Preserve self-contained native geometry in KMZ.
+Google Earth and 3D Animation are independent Generate options. Expose
+`kmzFile` independently of `animationFile`. Write the Google Earth snapshot
+as a self-contained KMZ with native geometry and no standalone KML files.
+Keep file downloads out of the View menu. With heatmaps on, export optional
+black plus enabled white and power ground layers. Translucent power polygons
+sit above white.
 
 Device earthModel values include mobile (original user.dae person), cellTower,
 groundStation (dish), satellite and accessPoint. Keep KML and JemulaX Earth geometry
@@ -79,8 +118,9 @@ consistent, hide device pin/point icons, and preserve radio settings independent
 Ground backdrops are opaque terrain-draped rectangles under translucent power.
 
 Cell towers reuse Antenna.dae geometry/material colors. Optional showBuildings
-embeds converted local swisstopo geometry at display ground level. It
-does not change simulation coordinates or add building attenuation.
+embeds converted local swisstopo geometry at display ground level. The player
+can still load nearby buildings without a bundled mesh. These layers do not
+change simulation coordinates or add building attenuation.
 
 TXOP uses per-AC MIB802.11e dot11EDCATXOPLimit in integer microseconds,
 without a global flag. Omitted defaults follow Jemula's priority order:

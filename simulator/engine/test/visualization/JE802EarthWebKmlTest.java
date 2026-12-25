@@ -151,8 +151,8 @@ class JE802EarthWebKmlTest {
         assertNull(JE802EarthWebKml.earthIntersection(origin,new Vector3d(1,0,0)));
     }
 
-    @Test void kmzContainsExactlyTheStandaloneKmlAndIsReproducibleAcrossTimeZones() throws Exception {
-        Element options = animation("");
+    @Test void kmzContainsOneNativeSceneAndIsReproducibleAcrossTimeZones() throws Exception {
+        Element options = animation("generateGoogleEarth='true'");
         var exporter = new JE802EarthVisualization(options, output.toString(),
                 output.resolve("Bern scene.xml").toUri().toString(), List.of(satellite()), mock(JEWirelessMedium.class));
         java.util.TimeZone original = java.util.TimeZone.getDefault();
@@ -165,11 +165,34 @@ class JE802EarthWebKmlTest {
             assertArrayEquals(first, java.nio.file.Files.readAllBytes(output.resolve("Bern scene.kmz")));
             try (var zip = new java.util.zip.ZipFile(output.resolve("Bern scene.kmz").toFile())) {
                 assertEquals(1, zip.size());
-                assertArrayEquals(java.nio.file.Files.readAllBytes(output.resolve("Bern scene.kml")),
-                        zip.getInputStream(zip.getEntry("doc.kml")).readAllBytes());
+                assertEquals("Bern scene.kmz", exporter.kmzFile());
+                assertNull(exporter.animationFile());
+                assertFalse(java.nio.file.Files.exists(output.resolve("Bern scene.kml")));
+                var parser = DocumentBuilderFactory.newInstance();
+                parser.setNamespaceAware(true);
+                var scene = parser.newDocumentBuilder().parse(zip.getInputStream(zip.getEntry("doc.kml")));
+                assertTrue(scene.getElementsByTagNameNS(JE802EarthWebKml.NS, "Polygon").getLength() > 0);
             }
         } finally { java.util.TimeZone.setDefault(original); }
     }
+    @Test void fleetKmzDoesNotRequirePlayerSamplingOrWriteLooseKml() throws Exception {
+        var options = animation("generateGoogleEarth='true' satelliteDisplay='points' trajectoryInterval_ms='0'");
+        var exporter = new JE802EarthVisualization(options, output.toString(), "Fleet.xml",
+                List.of(satellite()), mock(JEWirelessMedium.class));
+        exporter.createDOM();
+        assertEquals("Fleet.kmz", exporter.kmzFile());
+        assertNull(exporter.animationFile());
+        assertFalse(java.nio.file.Files.exists(output.resolve("Fleet.kml")));
+        assertFalse(java.nio.file.Files.exists(output.resolve("animation")));
+        try (var zip = new java.util.zip.ZipFile(output.resolve("Fleet.kmz").toFile())) {
+            assertEquals(1, zip.size());
+            var parser = DocumentBuilderFactory.newInstance().newDocumentBuilder();
+            var scene = parser.parse(zip.getInputStream(zip.getEntry("doc.kml")));
+            assertEquals(1, scene.getElementsByTagName("Point").getLength());
+            assertEquals("Bern satellite", scene.getElementsByTagName("name").item(1).getTextContent());
+        }
+    }
+
     @Test void ordinaryWifiDevicesUseTerrainRelativePolygonsWithoutSpecialScenarioSettings() throws Exception {
         for (boolean mobile : List.of(false, true)) {
             Element options = animation("");

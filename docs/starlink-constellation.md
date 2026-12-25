@@ -21,8 +21,9 @@ corrections are omitted. The viewer interpolates Cartesian samples. These are
 public predictions, not operator ephemerides. Results include a catalogue manifest.
 
 The offline [JemulaX Earth](earth-player.md) point viewer retains Follow, Overview, Loop, Labels, Orbits and Restart.
-The selected orbit and label start enabled; all-orbit and all-label modes are
-optional and more demanding. Orbit lines forecast one revolution from the starting
+The selected orbit, Earth axis and equator start visible. Labels start off.
+Follow keeps geographic north at the top. Showing every orbit or every label
+is optional and more demanding. Orbit lines forecast one revolution from the starting
 epoch in TEME. The viewer rotates them into Earth-fixed coordinates at playback time. Invalid forecast portions remain undrawn and are
 reported in the manifest. Beams stays visible but disabled because the catalogue
 provides no actual beam pointing, scheduling or coverage data.

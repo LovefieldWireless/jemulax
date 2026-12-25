@@ -94,7 +94,6 @@ public class JE802Control extends JEmula {
 
 	private List<JE802PhyMode> theListOfPhyModes;
 
-	private boolean visualize;
 
 	public JE802Control(Document aDocument) {
 		this.theXmlScenario = aDocument;
@@ -150,7 +149,7 @@ public class JE802Control extends JEmula {
 	}
 
 	public void visualize() {
-		if (this.visualize) {
+		if (theUniqueEarthVisualizer != null) {
 			theUniqueEarthVisualizer.createDOM();
 		}
 		this.theXmlScenario = null;
@@ -363,12 +362,9 @@ public class JE802Control extends JEmula {
 		String expression = "//JE802Animation";
 		String resultPath = theUniqueStatisticalEvaluation.getPath2Results();
 		Element animationNode = (Element) xpath.evaluate(expression, theTopLevelNode, XPathConstants.NODE);
-		this.visualize = Boolean.valueOf(animationNode.getAttribute("generateGoogleEarth"));
-		// always instantiate, even if this.visualize=false. Some parameters are needed
-		// for simulation in any case.
-		JE802EarthVisualization earthVisualizer = new JE802EarthVisualization(animationNode, resultPath,
+		// Stations also need the geographic origin when both exports are off.
+		return new JE802EarthVisualization(animationNode, resultPath,
 				this.theXmlScenario.getDocumentURI(), this.theListOfAllStations, this.theUniqueWirelessMedium);
-		return earthVisualizer;
 	}
 
 	protected JE802StatEval createControlElement(Element aRootElement, XPath xpath) throws XPathExpressionException {

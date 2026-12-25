@@ -24,9 +24,7 @@ validation procedures and technical notes from the former project README.
 ## Working folders
 
 See [Real Starlink](docs/starlink-constellation.md) for full-fleet geometry,
-generation commands and limitations. Animation opens by default on reload when
-available and no positive throughput samples exist. Timeline's Options > Grid
-toggles grid lines and top time labels and appears only in Timeline.
+generation commands and limitations.
 
 This directory holds the Jemula 802.11 discrete-event simulator, as one
 Gradle project. Everything you edit is in one folder, `my-simulations/`; the
@@ -60,8 +58,8 @@ jemula-docker    # with Docker Desktop instead of a JDK   (./jemula-docker.sh)
 
 Both open the same console. Natively it works in this folder: scenarios from
 `my-simulations/scenarios/`, results into `results/`. In Docker it works in the image's own
-copy, and the results panel's "Save to folder on this PC" and "Download all"
-bring the files out. When you press Run, the console compiles `my-simulations/algorithms/`
+copy. Download individual files from the results panel or mount a host folder at
+`/workspace/results`. When you press Run, the console compiles `my-simulations/algorithms/`
 first, so an algorithm you just edited is the one that runs; a compile error
 shows in the run's log. Only this machine can reach the console; to share it
 on your network, set `JEMULA_CONSOLE_HOST=0.0.0.0` (natively), or publish
@@ -70,7 +68,7 @@ after the simulator changed.
 
 Each run writes, into `results/<name>/` (the scenario's `Path2Results`),
 `.csv` (data), `.m` (the same data as a MATLAB/Octave matrix), for scenarios
-with `generateGoogleEarth="true"` a self-contained `.kml` and `.kmz` for Google
+with `generateGoogleEarth="true"` a self-contained `.kmz` for Google
 Earth Web, and `index.html`, the full JemulaX results page.
 
 **From the command line** - for scripts, batches and the notebooks - runs
@@ -83,20 +81,51 @@ java -cp "simulator/engine/build/install/engine/lib/*" emulator.JE802Starter my-
 ./gradlew test          # every test in both modules
 ```
 
+The setup picker lists scenarios with matching saved results first, in bold
+black in light mode and bold white in dark mode. Other scenarios appear in
+gray and can still be selected and run. **Current Scenario** shows your
+selection beside the logo. The console loads results from the configured
+folder only when they belong to the selected scenario.
+
+The first available item in **View** opens automatically. Reloading the tab
+restores your scenario and view if they are still available. **Throughput**
+and **Delay** remain visible but grayed out when a run has no corresponding plot.
+If no views are available, the center of the viewer reads **(results not available)**.
+
 When packet recording is disabled (`showGui="false"`), **View > Timeline**
-stays visible but is grayed out. If the run has an animation and no positive
-throughput samples, the viewer opens **Animation** by default.
-Enable **Show packet timeline** in the console or set `showGui="true"` and
+stays visible but is grayed out. Enable **Timeline** in the console or set `showGui="true"` and
 rerun to make Timeline available.
 
 Open `index.html` in a run's results folder and use **View** to select
-Throughput, Delay, Animation, Spectrum 3D, algorithm plots or the packet timeline.
+Timeline, Throughput, Delay, 3D Spectrum, 3D Animation or algorithm plots.
 Keep `timeline.js` and any animation or spectrum files beside the page in their
 original locations. Older runs may have only `timeline.html`. A run
 with `showGui="true"` or `ShowPlot="true"` opens that page in your browser when
 it is done; there is no Java window, and the command ends on its own. For
-batches, set `JEMULA_OPEN_BROWSER=0` so nothing opens. In the console, the
-"Show packet timeline" box starts from the scenario's `showGui`.
+batches, set `JEMULA_OPEN_BROWSER=0` so nothing opens.
+
+**Setup edits change the selected scenario XML.** Press Enter or leave a
+field to save the simulation duration, seed, statistics interval or results
+folder. The **Generate** checkboxes save immediately. Each run uses a snapshot
+of the saved settings. Changing a display switch inside a view leaves the
+scenario settings unchanged.
+
+**Clear Results** asks for confirmation before deleting the selected scenario's
+matching results folder and its contents. It preserves the scenario XML and
+the browser's [shared map tiles](docs/earth-player.md#reuse-tiles-across-simulations).
+The picker updates the scenario's position after a run or a clear.
+
+| Option | Scenario setting | Result |
+|---|---|---|
+| Timeline | `showGui` | Packet exchanges on the timeline |
+| Google Earth | `generateGoogleEarth` | A downloadable KMZ snapshot for Google Earth Web |
+| 3D Spectrum | `recordSpectrum` | Signal powers for the 3D Spectrum view |
+| 3D Animation | `exportTrajectory` | JemulaX Earth playback |
+
+3D Spectrum requires an enabled radio and power reception. When you select it on a
+legacy scenario, the console saves `receptionModel="power"` in the scenario XML.
+This can change packet results. Turning off 3D Spectrum stops recording and
+keeps the current reception model. Google Earth and 3D Animation can each be selected independently.
 
 See the [`Dockerfile`](Dockerfile) for the container environment. Google Earth
 exports target Google Earth Web; no desktop client is required.
@@ -108,13 +137,16 @@ exports target Google Earth Web; no desktop client is required.
    On macOS/Linux, use `./jemula.sh` or `./jemula-docker.sh`.
 2. Open <http://localhost:8080/> if the browser does not open automatically.
    Select `Jemula802GettingStarted` from the example scenarios.
-3. Review the settings, enable "Show packet timeline" if you want to inspect
-   individual exchanges, and press **Run**. Follow progress in the run log.
+3. Review the settings, enable **Timeline** if you want to inspect
+   individual exchanges, and press **Run**. The log below the controls
+   scrolls vertically and horizontally so you can read long lines.
+   The upper-left arrow folds or restores the setup with your settings
+   intact, including during a run.
 4. Inspect throughput, delay, and the packet timeline on the run's page.
    Algorithm plots appear when the algorithm supplies them and `ShowPlot="true"`.
-5. Find the native run's files in its configured results folder. The getting
-   started example uses `results/Jemula802_GettingStarted/`. For Docker runs,
-   use **Save to folder on this PC** or **Download all** to keep the output.
+5. Use **Open** beside **Results folder** to find the native run's files.
+   Getting Started uses `results/Jemula802_GettingStarted/`. For Docker runs,
+   download individual files from **Results** or use a mounted folder.
 
 To make your own experiment, copy an XML scenario under
 `my-simulations/scenarios/`, give it a distinct `Path2Results`, and edit its
@@ -156,9 +188,9 @@ Use fixed channels. Channel switching during a flight is unsupported.
 
 With `generateGoogleEarth="true"`, every scenario exports native KML geometry:
 polygon devices, solar panels for satellites, translucent antenna beams, footprint
-outlines, sampled ground heatmaps, throughput links, and traffic bars. The `.kml`
-is self-contained; the `.kmz` contains the same scene as `doc.kml`. Import either
-file into Google Earth Web. There are no COLLADA/GLB imports or texture downloads.
+outlines, sampled ground heatmaps, throughput links, and traffic bars. Import the
+self-contained `.kmz` into Google Earth Web. The archive contains only `doc.kml`.
+New runs write no standalone KML files. There are no COLLADA/GLB imports or texture downloads.
 Google Earth Web is the supported snapshot viewer; JemulaX Earth provides optional trajectory playback.
 
 Export uses a **static snapshot**: `snapshotTime_ms` on `JE802Animation` selects
@@ -176,7 +208,7 @@ Try the [Bern downlink example](my-simulations/scenarios/examples/JemulaX_Bern_D
 ```
 
 On Windows use `gradlew.bat` (or `cmd /c gradlew.bat` from PowerShell). Open
-`results/JemulaX_Bern_Downlink_3D/JemulaX_Bern_Downlink_3D.kml` in Earth Web.
+`results/JemulaX_Bern_Downlink_3D/JemulaX_Bern_Downlink_3D.kmz` in Earth Web.
 The scene places a static satellite 550 km above Bern with a 10-degree full beam
 opening and an approximately 96 km footprint. Traffic is disabled: this example
 recreates the reference geometry, and does not validate satellite propagation,
@@ -227,18 +259,23 @@ Run it from the console, or:
 ```
 
 Open `results/JemulaX_Bern_Satellite_Pass/index.html` and select
-**View > Animation**. For the standalone player, double-click
+**View > 3D Animation**. For the standalone player, double-click
 `results/JemulaX_Bern_Satellite_Pass/animation/JemulaX_Bern_Satellite_Pass-earth.html`.
 JemulaX Earth runs locally in a WebGL 2 browser. Playback, the Earth maps, models
-and tracks work offline. Optional **Online imagery** requests Esri tiles when
-following or exploring and sends the displayed tile coordinates to the imagery service.
+and tracks work offline. **Online imagery** and **3D terrain** start
+on and request visible tiles from Esri and Mapzen on AWS, respectively.
+**Buildings** starts on. It shows bundled buildings and requests OpenFreeMap
+footprints worldwide. In Switzerland it also loads nearby swisstopo buildings,
+trees and infrastructure.
+**Place names** and device **Labels** start off and work independently.
 
-Choose a station or satellite. The camera button beside **Alps** cycles through
+Choose a station or satellite. The camera button cycles through
 **Follow** to ride along, **Inspect** for a close-up and **Overview** to watch
 Earth rotate beneath the orbits. The button shows the active mode.
-Drag to rotate, scroll or pinch to zoom, and click the compass to orient north.
-The Sun button frames the solar disc beside Earth. **Earth axis** draws the polar
-axis and equator. The footer controls playback speed, direction, loop and time.
+Drag to rotate, **Shift + drag** to pan, scroll or pinch to zoom, and click
+the compass to orient north. **Follow** starts north-up and keeps that
+heading as the target moves. **Orbits** shows the polar axis and equator
+along with the paths. The footer controls playback speed, direction, loop and time.
 JemulaX interpolates Cartesian positions between exported samples by default. The orbit example uses `trajectoryPlayback="smooth"` for continuous movement. Use `trajectoryPlayback="step"` for stepped playback,
 holding each exported position until the next trace sample. Change it to
 `smooth` for interpolated playback; simulation trace interpolation is unchanged.
@@ -262,8 +299,8 @@ interpolated separately, and positions clamp at the endpoints. Missing or invali
 geographic files stop the run. Without `traceFormat`, or with `traceFormat="legacy"`,
 existing three-column ground traces keep their previous behavior.
 
-Trace files are simulation inputs; generated trajectory KML files in `results/`
-are visualization outputs. Inline geographic waypoints remain supported as an
+Trace files provide simulation inputs. The animation player embeds the resulting
+tracks. Inline geographic waypoints remain supported as an
 alternative for small self-contained examples:
 
 ```xml
@@ -284,27 +321,23 @@ great-circle arc and interpolates altitude separately, keeping a constant-height
 pass at that height. PHY location updates use `interpolationInterval_ms`.
 Existing three-column ground traces retain their previous behavior.
 
-On `JE802Animation`, enable `generateGoogleEarth="true"` and
-`exportTrajectory="true"`. Optional `trajectoryInterval_ms` controls sampling
+On `JE802Animation`, enable `exportTrajectory="true"` for playback. Optional `trajectoryInterval_ms` controls sampling
 (default 1000 ms), and `trajectoryEpoch` supplies an ISO 8601 UTC origin (default
 `2000-01-01T00:00:00Z`). Epoch changes the exported clock labels, not the simulated
 motion. Every source waypoint within the evaluation window is retained even if
 it falls between regular samples. Export includes the evaluation endpoints and
 allows at most 10,001 positions per station.
 
-Each run produces:
+The results folder contains the following files when the corresponding exports are enabled.
 
 | File suffix | Purpose |
 |---|---|
 | `index.html` | Full results page with the JemulaX logo and View menu |
 | `timeline.js` | Run data loaded by the results page |
-| `.kml` / `.kmz` | Native polygon snapshot for Google Earth Web at `snapshotTime_ms` |
-| `-trajectory.kml` | Google Earth Web: native trajectory paths, a 3D device snapshot, and position markers with UTC timestamps in descriptions |
-| `animation/*-track.kml` | UTC `gx:Track` positions and device metadata |
+| `.kmz` | Native polygon snapshot for Google Earth Web at `snapshotTime_ms` |
 | `animation/*-earth.html` | Self-contained JemulaX Earth player with embedded tracks or point catalogue |
 
-For Google Earth Web import `-trajectory.kml`. Its hidden sample folder contains
-time-stamped position markers. The animation intersects beams with WGS84.
+For Google Earth Web import the `.kmz` snapshot. The animation intersects beams with WGS84.
 The simulator snapshot uses its existing spherical Earth. Both illustrate geometry.
 
 ## Verifying nothing broke
@@ -753,7 +786,7 @@ from the JSON `duration_ms`; update mobility/export intervals if sampling change
 The satellite pass opens in Follow mode, 1,800 km from the satellite with a
 downward camera pitch of about 52°. Overview initially uses ecliptic north as
 its vertical reference. Earth rotates about its tilted polar axis as the simulation
-advances. The apparent angle depends on the camera direction. The Sun direction,
+advances. The apparent angle depends on the camera direction. When you turn off **Daylight**, the Sun direction,
 daylight and night lights use the scenario clock. Stars are illustrative.
 [Rendering and model generation](docs/earth-player.md) covers the coordinate
 frames, imagery and conversion of local building data.
@@ -763,14 +796,14 @@ fixed in space: the viewer undoes Earth rotation separately at every recorded
 sample time, then displays that curve in the same inertial frame as Overview.
 The satellite advances along that curve while Earth rotates underneath it.
 Stepped playback holds each satellite sample in space until the next sample.
-The default `earthFixed` mode preserves ground-mobility traces. Exported KML
-coordinates remain Earth-fixed; Google Earth Web still shows the historical
-Earth-relative trajectory because it has no inertial animation mode.
+The default `earthFixed` mode preserves ground-mobility traces. The KMZ snapshot
+uses Earth-fixed coordinates at the selected simulation time.
 
 JemulaX Earth displays a 20 km body and 96 km satellite span. In orbital scenes
-the dish diameter is 9.6 km in Follow and 4.8 km in Overview. Both shrink naturally
-with perspective. The physical dimensions and positions in the KML/KMZ are
-unchanged. Earth occludes labels on the far side of the globe.
+Follow, Inspect and terrain exploration use the exported dish diameter (up to 20 m).
+Overview enlarges dishes to 4.8 km for visibility.
+Physical dimensions and positions in the KML/KMZ are unchanged. Earth occludes
+labels on the far side of the globe.
 
 ### Time-varying antenna direction and gain
 
@@ -820,7 +853,7 @@ in the generated example and can be edited independently in each row. The
 antenna trace uses `target` commands so steering remains accurate as the
 satellite moves, without storing thousands of redundant direction samples.
 
-JemulaX Earth embeds the antenna commands in its generated KML/HTML and uses them for
+JemulaX Earth embeds the antenna commands in its generated player and uses them for
 the moving beam. Stepped playback advances pointing commands with the displayed
 position; command-change timestamps are retained as additional position samples.
 Beam opacity reflects gain relative to the configured baseline. In Gaussian
@@ -869,14 +902,27 @@ extra exported samples. Orbital altitude, period and phase are unchanged.
 ### Native rendering and detailed Earth imagery
 
 The player uses native device resolution. **Restart** restores the first satellite,
-its default Follow view and 5× playback. **3D terrain** is on by default. Choose
-**Alps** for an oblique view of the Jungfrau region. Drag to rotate, scroll
-to zoom and double-click the ground to explore another location. **Follow**
-returns to the selected device. Optional **Online imagery** adds Esri detail.
+its default Follow view and 5× playback. **3D terrain** is on by default.
+Drag to rotate, scroll to zoom and double-click the ground to explore another
+location. **Shift + drag** moves the camera away from the stations. Zoom out
+to pan between cities and zoom in for local detail. **View: Follow** returns
+to the selected device. **Online imagery** adds Esri detail.
 
 The [offline terrain](docs/earth-player.md#terrain) has coarser resolution outside
-Switzerland. Local buildings and heatmaps share a level area at the site's
-elevation. Terrain is visual only and does not affect radio propagation.
+Switzerland. **3D terrain** automatically downloads more
+detail near a ground device or double-clicked point. **Daylight** starts on and lights a night
+scene without advancing playback. Try both with **Online imagery** in Inspect
+at **Ground Station Hawaii**. **Progressive loading** shows an elevation preview
+and fills in imagery, buildings and Swiss map features as they arrive. **Buildings** starts
+on and adds nearby 3D buildings beyond the bundled campus models.
+**Shared tile cache** reuses downloaded
+tiles across results in the same browser and console address, including after
+a reload. Choose **Clear saved tiles** to delete the shared tiles. See [cache storage and
+offline use](docs/earth-player.md#reuse-tiles-across-simulations).
+Progressive loading and the shared cache both start on.
+See [online detail and lighting](docs/earth-player.md#online-detail-and-lighting)
+for coverage and controls. Local buildings and heatmaps share a level area at
+the site's elevation. Terrain is visual only and does not affect propagation.
 
 The satellite pass now uses 1,000 evenly spaced orbital positions, including the
 start and end, about 5.73 seconds apart. The example still contains one satellite;
@@ -893,7 +939,7 @@ Run `my-simulations/scenarios/examples/JemulaX_Constellation_64.xml` for 64 sate
 one in each distinct orbital plane at 550 km: Sat01–Sat48 use 53° inclination
 and Sat49–Sat64 use 72°. Each group spans the full 360° in orbital-plane orientation. Each trace has
 1,000 positions and smooth playback. This example opens in Follow for Sat01.
-The **Orbits** switch shows/hides the orbit group. **Beams** cycles
+**Orbits** shows or hides the paths, polar axis and equator together. **Beams** cycles
 **Off → Always → Activities → Off** for all satellite footprints and ground cones
 in every camera view. Activities shows each device only in animation samples
 containing a transmission, including control frames. The sample interval is
@@ -906,8 +952,8 @@ selecting a satellite highlights it without moving the camera. Restart selects
 Sat01 and restores its default Follow view.
 
 The Follow target picker also includes Ground Station Bern, which holds the camera
-centred on the fixed ground station. The **Labels** toggle controls all visible
-names together; labels and beams start on, while orbits start off.
+centred on the fixed ground station. The **Labels** toggle controls device
+names. Beams start on, while labels and orbits start off.
 
 The Bern and constellation antenna traces now track the ground station up to
 60° off nadir, with line of sight required, for an earlier and longer tracking pass.
@@ -916,11 +962,11 @@ In **Overview**, turn on **Beams** to see all satellite beams and footprints
 in gold and ground-station cones in blue. Choosing a device keeps every beam
 visible on the near side of Earth. Drag the globe to see the far side.
 
-Ground-station display scale is fixed within each view (9.6 km diameter in Follow,
-4.8 km in Overview). Satellite motion no longer changes the model scale;
-perspective changes its apparent size naturally. Physical/KML size remains 20 m.
+Ground stations use their 20 m diameter in Follow, Inspect and terrain exploration.
+Zoom in on a station to see its dish. Only Overview uses enlarged models.
 
-Current viewer defaults: Follow Sat01, Orbits off, Labels on, Beams Always, Loop off, playback 5×.
+The viewer starts in Follow on Sat01 at 5× playback speed with Beams set to Always.
+Orbits, Labels and Loop start off.
 
 The same Beams mode applies in **Follow**, **Inspect**, **Overview** and terrain
 exploration, independently of the selected device. Activities uses recorded
@@ -943,28 +989,35 @@ Active stations only is the default filter. It includes stations that transmit
 frames or set NAV. Click a station name to hide it, or use Stations to restore it.
 Names come from `earthName`, with a numbered fallback.
 
-Frames cycles through filled, outline and hidden. Labels toggles frame,
-backoff and NAV text. A backoff label such as `10/15` means 10 slots remaining
-with CW 15. NAV labels show their duration in milliseconds.
-Dark outlines use white borders and text.
+**Frames** cycles through channel colors, PHY mode colors, outlines and
+hidden frames. **Labels** toggles frame, backoff and TXOP text. A backoff
+label such as `10/15` means 10 slots remaining with CW 15. **NAV** shows
+unlabeled triangles and starts off. **Grid** on the Timeline toolbar
+toggles grid lines and time labels together.
 
-Station names slide left after three seconds of inactivity. The top controls
-slide upward. Click each triangle to hide or restore its panel. Double-click
-to pin or unpin it. P also toggles the station panel pin. Movement respects
-the browser's reduced-motion preference.
+Station names appear over the left edge of each row. Use the arrow below
+the time axis to fold them away or restore them without changing the time
+window. Hiding the names keeps the rows visible. The console uses the current
+results viewer for saved runs. Opening an exported page from disk uses its
+original viewer. In both cases, **3D Animation** uses the player stored with
+that run. To get updated animation controls, rerun with **3D Animation** enabled.
 
-Theme initially follows the browser's system preference and falls back to light.
+Click the top triangle to hide or restore the top controls. Double-click it
+to pin or unpin them. Unpinned controls hide after three seconds of inactivity.
+Movement respects the browser's reduced-motion preference.
+
+The top-right selector switches between **Light** and **Dark**. The initial
+theme follows the browser's system preference and falls back to light.
 A manual choice is stored in browser local storage. If storage is unavailable,
 the manual choice lasts for the current page only.
 
-The JemulaX logo and scenario name appear at the right of the tabs. Clicking the
-scenario name opens the run's results folder through the native console.
-A saved timeline opened from disk links to its containing folder.
+The header shows the scenario name. Use **Open** beside **Results folder** in
+setup to open that folder on the machine running the native console.
 
-When trajectory export succeeds, Animation appears after Delay and opens the
-JemulaX Earth player in an iframe. The player and JemulaX Earth track KML are saved under
-`results/<run>/animation/`. Snapshot KML/KMZ, portable trajectory KML and packet
-timeline remain in the run's main folder.
+When trajectory export succeeds, **3D Animation** opens the
+JemulaX Earth player in an iframe. The player embeds its tracks under
+`results/<run>/animation/`. The KMZ snapshot and packet timeline remain in
+the run's main folder.
 
 The four Sat01–Bern diagnostic scenarios preserve the 64 satellites and add
 one 1000-byte UDP packet near the overhead pass at 159 seconds. The original-power
@@ -1036,7 +1089,7 @@ milliseconds. The display supports minutes and hours for larger windows.
 ## Receiver spectrum view
 
 Add `recordSpectrum="true"` to `JEWirelessChannels` with
-`receptionModel="power"`, then rerun. Choose **View > Spectrum 3D** in the
+`receptionModel="power"`, then rerun. Choose **View > 3D Spectrum** in the
 results. Recording is optional and off by default; it does not change reception
 or random error decisions. It also works with `showGui="false"`.
 
@@ -1103,11 +1156,8 @@ power readouts; the 2D channel graphs remain below,
 available by scrolling. Expanding the triangle restores the normal plot height
 and the selectors.
 
-Animation remains in the View menu when a run has no generated animation;
-the item is grayed out and disabled until an animation is available.
-
-Spectrum 3D also stays in the View menu and is grayed out when spectrum
-recording was not enabled for the run.
+**3D Animation** and **3D Spectrum** remain visible in **View** and are grayed out
+when the corresponding output is unavailable.
 
 JemulaX Earth also supports stationary-only scenarios: the playback interval comes from
 the scenario calendar start and simulation duration when no mobile tracks supply
@@ -1115,10 +1165,9 @@ a clock.
 
 ## Geographic exports and ground layers
 
-Enable `generateGoogleEarth="true"` on `JE802Animation` to generate KML and KMZ.
-Use **Options > Download kmz** to save the self-contained geographic snapshot.
-Set `exportTrajectory="true"` for **View > Animation**, with JemulaX Earth playback and
-trajectory KML exports. There is no separate Scenario map view.
+Enable `generateGoogleEarth="true"` on `JE802Animation` to generate a KMZ.
+The results folder contains the self-contained geographic snapshot.
+Set `exportTrajectory="true"` for JemulaX Earth playback under **View > 3D Animation**. There is no separate Scenario map view.
 
 With `showHeatmaps="true"`, the KMZ includes **Black ground plane** (off),
 **White ground plane** (on), and **Radio Power** (on). Power is about 59% opaque,
@@ -1134,21 +1183,6 @@ waypoints describe illustrative routes, not surveyed campus paths. Transmit
 powers are 15 dBm for the tower and 10 dBm for pedestrians, with RTS/CTS, spectrum
 recording and ground heatmaps. The three-channel spectrum scenario also enables
 ground layers and uses local 100 m links.
-
-The saved-scenario picker shows each run's local date and time, newest first.
-It refreshes every 10 seconds while visible and when you return to the page.
-The console scans sibling folders. When you open `index.html` from disk, the
-page reads `jemulax-runs.js` in the parent folder. JemulaX updates this list
-as runs finish. To track folders copied or removed by hand, use
-**Options > Set results folder** in a browser with
-[folder access](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker).
-Choose the parent folder containing the current run. The page requests read-only
-access until you close it or switch runs. **Reset results folder** returns
-to the saved list. New runs store their wall-clock start time separately from
-the simulation calendar. Older runs use the timeline data file's modification time.
-**Options > Download kmz** downloads the geographic export; **Open Folder** follows
-it in Options. Timeline navigation **Help** is a labeled button on the Timeline
-view only. The View menu calls packet inspection **Timeline**.
 
 ## Device models in scenario XML
 
@@ -1177,12 +1211,20 @@ existing large-scale camera defaults.
 
 ### Optional Swiss 3D buildings
 
-Set `showBuildings="true"` on `JE802Animation` and enable **Buildings** in the player.
-The ETH Zurich example includes local swisstopo buildings and an aerial photo.
+Set `showBuildings="true"` on `JE802Animation` to include local building geometry.
+Getting Started and the ETH Zurich mobile example include local swisstopo buildings
+and an aerial photo. In Getting Started, choose **View > 3D Animation**.
+Station 1 uses the 20 m cell tower model. Its radio-power overlay
+uses a 48 by 48 grid over the same coverage area as the default 24 by 24 grid.
 In **Follow** mode, change **Radio power** to **Aerial photo** and toggle
 **Buildings** to compare the footprints with the surrounding roads. The photo
 works offline. **Online imagery** adds detail outside the campus.
-Other locations need a
+**Buildings** shows the bundled campus models even offline. The same switch
+loads nearby swisstopo models, trees and infrastructure across Switzerland. Move the target by
+double-clicking the ground to see detailed roofs and walls in another area.
+The player keeps simpler mapped footprints farther away or when detailed models
+are unavailable. The credits show grid spacing, feature counts and saved tiles.
+To bundle buildings for another location, use a
 [converted mesh](docs/earth-player.md#buildings) supplied with `buildingMesh`.
 Building geometry is visual only. It does not change the radio simulation or KMZ.
 
