@@ -53,6 +53,15 @@ import layer2_80211Mac.JE802HopInfo;
  */
 public class JE802TCPPacket {
 
+	static final int TCP_HEADER_BYTES = 20;
+
+	// Copies of one packet share its delivery status. It is reclaimed with
+	// the last copy, independent of statistics windows or sequence wrap.
+	private static final class Delivery {
+		boolean counted;
+	}
+
+	private final Delivery delivery;
 	private final long seqNo;
 
 	private final int length;
@@ -71,6 +80,7 @@ public class JE802TCPPacket {
 
 	public JE802TCPPacket(long seqNo, int length, int port, JETime creationTime, boolean isTCP, boolean isAck,
 			int sourceHandlerId, ArrayList<JE802HopInfo> aBackRoute) {
+		this.delivery = new Delivery();
 		this.seqNo = seqNo;
 		this.length = length;
 		this.port = port;
@@ -82,6 +92,7 @@ public class JE802TCPPacket {
 	}
 
 	public JE802TCPPacket(JE802TCPPacket packet) {
+		this.delivery = packet.delivery;
 		this.seqNo = packet.seqNo;
 		this.length = packet.length;
 		this.port = packet.port;
@@ -109,6 +120,24 @@ public class JE802TCPPacket {
 		return seqNo;
 	}
 
+	/** Called on the single event thread before any application statistics. */
+	public boolean recordFirstDelivery() {
+		if (delivery.counted) {
+			return false;
+		}
+		delivery.counted = true;
+		return true;
+	}
+
+	/** Payload offered by the application. Non-TCP delivery copies also set the ACK flag. */
+	public int getPayloadLength() {
+		if (!isTCP) {
+			return length;
+		}
+		return ack ? 0 : length - TCP_HEADER_BYTES;
+	}
+
+	/** Transport bytes used by IP and the radio airtime model. */
 	public int getLength() {
 		return length;
 	}
