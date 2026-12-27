@@ -62,6 +62,7 @@ import layer1_802Phy.JE802PhyMode;
 import layer3_network.JE802RoutingConstants;
 
 import station.JE802Station;
+import statistics.JEStatsOutput;
 import util.Browser;
 import visualization.JE802EarthVisualization;
 
@@ -117,9 +118,11 @@ public class JE802Control extends JEmula {
 		// One before the first event, so the page has a valid (empty) timeline to
 		// load the moment it opens rather than a missing file and an error.
 		this.snapshotTimeline();
+		JEStatsOutput.keepFilesOpen();
 		try {
 			this.theUniqueEventScheduler.start();
 		} finally {
+			JEStatsOutput.closeFiles();
 			this.theUniqueEventScheduler.setProgressHook(null);
 		}
 	}
