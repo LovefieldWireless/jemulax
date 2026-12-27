@@ -119,7 +119,7 @@ def main():
            '# Transition times checked every '+str(args.sample_seconds)+' seconds. Gaussian beamwidth follows gain; legacy width is fixed.']
     lines+=['{:.9f} {} {:.10f} {:.10f} {:.3f} {:.3f}'.format(*row) for row in result]
     args.output.parent.mkdir(parents=True,exist_ok=True)
-    args.output.write_text('\n'.join(lines)+'\n',encoding='utf-8')
+    args.output.write_bytes(('\n'.join(lines)+'\n').encode('utf-8'))
     for row in result: print(row)
 
 if __name__=='__main__': main()
