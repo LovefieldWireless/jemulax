@@ -388,9 +388,13 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	 * of this comment in fact read backwards: it claimed a frame exactly at
 	 * the threshold is not protected. It is. {@code !(size < threshold)} is
 	 * {@code size >= threshold}, so the threshold is inclusive.
+	 *
+	 * <p>Group-addressed frames are never protected, whatever their size:
+	 * nobody can answer an RTS sent to the broadcast address.
 	 */
 	private boolean needsRtsProtection(final JE802_11Mpdu aMpdu) {
-		return !aMpdu.isBeacon() && needsRtsProtection(aMpdu.getFrameBodySize(), theMac.getDot11RTSThreshold());
+		return !aMpdu.isBeacon() && aMpdu.getDA() != theMac.getDot11BroadcastAddress()
+				&& needsRtsProtection(aMpdu.getFrameBodySize(), theMac.getDot11RTSThreshold());
 	}
 
 	/** @see #needsRtsProtection(JE802_11Mpdu) */
