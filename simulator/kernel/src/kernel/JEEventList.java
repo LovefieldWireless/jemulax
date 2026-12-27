@@ -35,113 +35,244 @@
 package kernel;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * The scheduler's event queue: a stable priority queue ordered by scheduled
  * time, with same-timestamp events served FIFO.
  *
- * <p>Backed by a {@link TreeMap} keyed on time (O(log n) insert/remove-min)
- * whose values are {@link LinkedList} "buckets" of same-timestamp events in
- * arrival order. This shape matters: 802.11 scenarios routinely schedule many
+ * <p>FIFO at equal times matters: 802.11 scenarios routinely schedule many
  * events for the same slot boundary, and {@link JEEventScheduler} depends on
- * them being delivered in the order they were queued. Do not replace this
- * with a {@link java.util.PriorityQueue} without first adding an explicit
- * sequence-number tiebreaker to {@link JEEvent#compareTo} - plain
- * {@code PriorityQueue} is not stable and would silently reorder
- * same-timestamp events.
+ * them being delivered in the order they were queued. A plain
+ * {@link java.util.PriorityQueue} does not promise that.
+ *
+ * <p>Events of the same time share a {@link Bucket}, a plain FIFO array. The
+ * buckets are in a binary heap, earliest time first, and in a hash table by
+ * time, so that an event finds its bucket directly. Most events are due "now",
+ * when one handler tells the next one to do something, or at a slot boundary
+ * that many stations wait for. They only cost one step at the end of a bucket
+ * and one at its head, however many other events are waiting.
  */
 public class JEEventList {
 
-    private TreeMap<Long, LinkedList<JEEvent>> treeMap;
+	/** All events of one time, in the order in which they were queued: positions head to tail - 1. */
+	private static final class Bucket {
+		private long time;
+		private JEEvent[] events = new JEEvent[8];
+		private int head;
+		private int tail;
+		/** Next bucket in the same place of the hash table. */
+		private Bucket next;
 
-	public JEEventList() {
-	    treeMap = new TreeMap<>();
-	}
-	
-	public boolean isEmpty() {
-		return treeMap.isEmpty();
-	}
-	
-	public void add(JEEvent event) {
-		if(event != null) {
-            long time = event.getScheduledTime().getTime();
-            // single tree traversal (computeIfAbsent) instead of the
-            // previous containsKey()-then-get()/put() pair - same O(log n)
-            // complexity, half the lookups, identical FIFO-per-timestamp
-            // ordering since we still just append to the bucket's list.
-            treeMap.computeIfAbsent(time, t -> new LinkedList<>()).add(event);
-        }
-	}
-	
-	/**
-	 * Pops the earliest-scheduled event.
-	 *
-	 * <p>This runs once per event for the entire simulation, making it the
-	 * most frequently executed operation in the kernel. It used to hand the
-	 * timestamp to a helper that re-looked-up the bucket
-	 * ({@code treeMap.get(time).isEmpty()}) even though {@code firstEntry()}
-	 * had just returned that exact bucket - an extra O(log n) traversal per
-	 * dequeue for information already in hand. Reusing the entry drops it.
-	 * Ordering semantics are untouched: same TreeMap, same per-timestamp
-	 * FIFO bucket, same removal rule.
-	 */
-    /** Inspect the earliest event without changing FIFO ordering. Null means empty. */
-    public JEEvent peekFirst() {
-        return treeMap.isEmpty() ? null : treeMap.firstEntry().getValue().getFirst();
-    }
+		private boolean isEmpty() {
+			return this.head == this.tail;
+		}
 
-	public JEEvent removeFirst() {
-	    JEEvent event = null;
-	    if(!treeMap.isEmpty()){
-            Map.Entry<Long,LinkedList<JEEvent>> first = treeMap.firstEntry();
-            LinkedList<JEEvent> events = first.getValue();
-            if(!events.isEmpty()) {
-                event = events.removeFirst();
-            }
-            if(events.isEmpty()) {
-                treeMap.remove(first.getKey());
-            }
-        }
-        return event;
+		private void add(JEEvent event) {
+			if (this.tail == this.events.length) {
+				int size = this.tail - this.head;
+				// Reuse the places of served events, or double the array if most are still in use.
+				JEEvent[] target = size > this.tail / 2 ? new JEEvent[this.tail * 2] : this.events;
+				System.arraycopy(this.events, this.head, target, 0, size);
+				if (target == this.events) {
+					Arrays.fill(this.events, size, this.tail, null);
+				}
+				this.events = target;
+				this.head = 0;
+				this.tail = size;
+			}
+			this.events[this.tail++] = event;
+		}
 
-	}
+		private JEEvent removeFirst() {
+			JEEvent event = this.events[this.head];
+			this.events[this.head++] = null;
+			return event;
+		}
 
-	public boolean remove(JEEvent event) {
-	    boolean wasRemoved = false;
-		if (event!=null) {
-			long time = event.getScheduledTime().getTime();
-			LinkedList<JEEvent> events = treeMap.get(time);
-			if (events != null) {
-				wasRemoved = events.remove(event);
-				// Same saving as removeFirst(): the bucket is already in
-				// hand, so test it directly instead of looking it up again.
-				if (events.isEmpty()) {
-					treeMap.remove(time);
+		private boolean remove(JEEvent event) {
+			for (int i = this.head; i < this.tail; i++) {
+				if (this.events[i] == event) {
+					this.tail--;
+					System.arraycopy(this.events, i + 1, this.events, i, this.tail - i);
+					this.events[this.tail] = null;
+					return true;
 				}
 			}
+			return false;
 		}
-		return wasRemoved;
-	}
-	
-	
-	public int getSize() {
-		return this.getList().size();
-	}
-	
-	public List<JEEvent> getList() {
-		List<JEEvent> result = new ArrayList<>();
-		Collection<LinkedList<JEEvent>> allValues = treeMap.values();
-        for(List<JEEvent> list: allValues){
-            result.addAll(list);
-        }
-        return result;
 	}
 
-	
-	
+	/**
+	 * Binary heap of the buckets by time, no two of the same time. A bucket
+	 * stays in it when its last event is taken, because the handler of that
+	 * event often queues the next one for the same time. It is dropped when it
+	 * is found empty at the top.
+	 */
+	private Bucket[] heap = new Bucket[64];
+	private int heapSize;
+
+	/** The same buckets by time; the length is a power of two. */
+	private Bucket[] table = new Bucket[128];
+
+	/** Dropped buckets, linked by {@link Bucket#next}, to be used again. */
+	private Bucket spare;
+
+	private int size;
+
+	public boolean isEmpty() {
+		return this.size == 0;
+	}
+
+	public int getSize() {
+		return this.size;
+	}
+
+	public void add(JEEvent event) {
+		if (event == null) {
+			return;
+		}
+		long time = event.getScheduledTime().getTime();
+		Bucket bucket = find(time);
+		if (bucket == null) {
+			bucket = insertBucket(time);
+		}
+		bucket.add(event);
+		this.size++;
+	}
+
+	/** Inspect the earliest event without changing FIFO ordering. Null means empty. */
+	public JEEvent peekFirst() {
+		if (this.size == 0) {
+			return null;
+		}
+		Bucket first = firstWithEvents();
+		return first.events[first.head];
+	}
+
+	/** Pops the earliest-scheduled event. Null means empty. */
+	public JEEvent removeFirst() {
+		if (this.size == 0) {
+			return null;
+		}
+		this.size--;
+		return firstWithEvents().removeFirst();
+	}
+
+	/**
+	 * Removes an event, the one queued first if it was queued more than once.
+	 *
+	 * @return whether the event was in the queue
+	 */
+	public boolean remove(JEEvent event) {
+		if (event == null) {
+			return false;
+		}
+		Bucket bucket = find(event.getScheduledTime().getTime());
+		if (bucket == null || !bucket.remove(event)) {
+			return false;
+		}
+		this.size--;
+		return true;
+	}
+
+	/** All queued events, in the order in which they would be served. */
+	public List<JEEvent> getList() {
+		Bucket[] inOrder = Arrays.copyOf(this.heap, this.heapSize);
+		Arrays.sort(inOrder, Comparator.comparingLong(bucket -> bucket.time));
+		List<JEEvent> result = new ArrayList<>(this.size);
+		for (Bucket bucket : inOrder) {
+			result.addAll(Arrays.asList(bucket.events).subList(bucket.head, bucket.tail));
+		}
+		return result;
+	}
+
+	/** Only to be called if there is an event. */
+	private Bucket firstWithEvents() {
+		while (this.heap[0].isEmpty()) {
+			dropFirstBucket();
+		}
+		return this.heap[0];
+	}
+
+	private static int place(long time, Bucket[] table) {
+		long mixed = time * 0x9E3779B97F4A7C15L; // spreads neighbouring times over the upper bits
+		return (int) (mixed >>> 40) & (table.length - 1);
+	}
+
+	private Bucket find(long time) {
+		Bucket bucket = this.table[place(time, this.table)];
+		while (bucket != null && bucket.time != time) {
+			bucket = bucket.next;
+		}
+		return bucket;
+	}
+
+	private Bucket insertBucket(long time) {
+		Bucket bucket = this.spare;
+		if (bucket == null) {
+			bucket = new Bucket();
+		} else {
+			this.spare = bucket.next;
+		}
+		bucket.time = time;
+		if (this.heapSize == this.heap.length) {
+			this.heap = Arrays.copyOf(this.heap, this.heapSize * 2);
+			this.table = new Bucket[this.table.length * 2];
+			for (int i = 0; i < this.heapSize; i++) {
+				putInTable(this.heap[i]);
+			}
+		}
+		putInTable(bucket);
+		int i = this.heapSize++;
+		while (i > 0 && this.heap[(i - 1) / 2].time > time) {
+			this.heap[i] = this.heap[(i - 1) / 2];
+			i = (i - 1) / 2;
+		}
+		this.heap[i] = bucket;
+		return bucket;
+	}
+
+	private void putInTable(Bucket bucket) {
+		int place = place(bucket.time, this.table);
+		bucket.next = this.table[place];
+		this.table[place] = bucket;
+	}
+
+	private void dropFirstBucket() {
+		Bucket dropped = this.heap[0];
+		// The last one in the heap takes its place and sinks.
+		Bucket last = this.heap[--this.heapSize];
+		this.heap[this.heapSize] = null;
+		int i = 0;
+		for (int child = 1; child < this.heapSize; child = 2 * i + 1) {
+			if (child + 1 < this.heapSize && this.heap[child + 1].time < this.heap[child].time) {
+				child++;
+			}
+			if (last.time <= this.heap[child].time) {
+				break;
+			}
+			this.heap[i] = this.heap[child];
+			i = child;
+		}
+		if (this.heapSize > 0) {
+			this.heap[i] = last;
+		}
+		int place = place(dropped.time, this.table);
+		if (this.table[place] == dropped) {
+			this.table[place] = dropped.next;
+		} else {
+			Bucket before = this.table[place];
+			while (before.next != dropped) {
+				before = before.next;
+			}
+			before.next = dropped.next;
+		}
+		dropped.head = 0;
+		dropped.tail = 0;
+		dropped.next = this.spare;
+		this.spare = dropped;
+	}
 }

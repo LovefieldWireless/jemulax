@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Random;
+import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -400,5 +402,95 @@ class JEEventListTest {
         assertEquals("t10_a", events.removeFirst().getName(), "same timestamp stays FIFO");
         assertEquals("t10_b", events.removeFirst().getName());
         assertTrue(events.isEmpty());
+    }
+
+    /** The queue as it was before the heap: a map from time to a FIFO list. Kept here as the reference. */
+    private static final class ReferenceQueue {
+        private final TreeMap<Long, LinkedList<JEEvent>> buckets = new TreeMap<>();
+
+        void add(JEEvent event) {
+            buckets.computeIfAbsent(event.getScheduledTime().getTime(), t -> new LinkedList<>()).add(event);
+        }
+
+        JEEvent peekFirst() {
+            return buckets.isEmpty() ? null : buckets.firstEntry().getValue().getFirst();
+        }
+
+        JEEvent removeFirst() {
+            if (buckets.isEmpty()) {
+                return null;
+            }
+            var first = buckets.firstEntry();
+            JEEvent event = first.getValue().removeFirst();
+            if (first.getValue().isEmpty()) {
+                buckets.remove(first.getKey());
+            }
+            return event;
+        }
+
+        boolean remove(JEEvent event) {
+            long time = event.getScheduledTime().getTime();
+            LinkedList<JEEvent> bucket = buckets.get(time);
+            boolean removed = bucket != null && bucket.remove(event);
+            if (bucket != null && bucket.isEmpty()) {
+                buckets.remove(time);
+            }
+            return removed;
+        }
+
+        List<JEEvent> getList() {
+            List<JEEvent> all = new ArrayList<>();
+            buckets.values().forEach(all::addAll);
+            return all;
+        }
+    }
+
+    @Test
+    void random_adds_removes_and_cancels_behave_like_the_reference_queue() {
+        for (int seed = 0; seed < 200; seed++) {
+            Random random = new Random(seed);
+            ReferenceQueue reference = new ReferenceQueue();
+            JEEventList queue = new JEEventList();
+            List<JEEvent> known = new ArrayList<>();
+            // Few different times give many ties; growth phases push past the initial capacity.
+            int spread = 1 + random.nextInt(seed % 3 == 0 ? 3 : 200);
+            boolean pastAllowed = seed % 5 == 0;
+            long now = 0;
+            for (int step = 0; step < 3000; step++) {
+                boolean growing = (step / 700) % 2 == 0;
+                int action = random.nextInt(100);
+                if (action < (growing ? 65 : 35)) {
+                    long earliest = pastAllowed ? Math.max(0, now - 3) : now;
+                    long time = random.nextInt(3) == 0 ? now : earliest + random.nextInt(spread);
+                    JEEvent event = !known.isEmpty() && random.nextInt(50) == 0
+                            ? known.get(random.nextInt(known.size())) // the same event queued twice
+                            : new JEEvent("e" + step, 0, new JETime(time));
+                    known.add(event);
+                    reference.add(event);
+                    queue.add(event);
+                } else if (action < 85) {
+                    assertSame(reference.peekFirst(), queue.peekFirst(), "peek, seed " + seed + " step " + step);
+                    JEEvent expected = reference.removeFirst();
+                    assertSame(expected, queue.removeFirst(), "seed " + seed + " step " + step);
+                    if (expected != null) {
+                        now = expected.getScheduledTime().getTime();
+                    }
+                } else if (!known.isEmpty()) {
+                    // May be queued, already served or already cancelled.
+                    JEEvent victim = known.get(known.size() - 1 - random.nextInt(Math.min(known.size(), 400)));
+                    assertEquals(reference.remove(victim), queue.remove(victim), "cancel, seed " + seed + " step " + step);
+                }
+                if (step % 250 == 0) {
+                    assertEquals(reference.getList(), queue.getList(), "content, seed " + seed + " step " + step);
+                    assertEquals(reference.getList().size(), queue.getSize());
+                    assertEquals(reference.getList().isEmpty(), queue.isEmpty());
+                }
+            }
+            JEEvent expected;
+            while ((expected = reference.removeFirst()) != null) {
+                assertSame(expected, queue.removeFirst(), "drain, seed " + seed);
+            }
+            assertTrue(queue.isEmpty());
+        }
     }
 }
