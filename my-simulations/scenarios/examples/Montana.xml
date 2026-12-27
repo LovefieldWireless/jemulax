@@ -127,7 +127,7 @@
 			<MIB802.11abgn SIFS="0.016" aSlotTime="0.009"
 				dot11CurrentChannelNumber="6" dot11CurrentTransmitPowerLevel_dBm="17" />
 			<JEAntenna xDirection="-1" yDirection="0" zDirection="0"
-				angle_degrees="20" gain_dBi="10" />
+				angle_degrees="20" gain_dBi="16" />
 		</JE80211PHY>
 
 
@@ -182,7 +182,7 @@
 			<MIB802.11abgn SIFS="0.016" aSlotTime="0.009"
 				dot11CurrentChannelNumber="6" dot11CurrentTransmitPowerLevel_dBm="17" />
 			<JEAntenna xDirection="1" yDirection="0" zDirection="0"
-				angle_degrees="20" gain_dBi="10" />
+				angle_degrees="20" gain_dBi="16" />
 
 		</JE80211PHY>
 
@@ -239,7 +239,7 @@
 			<MIB802.11abgn SIFS="0.016" aSlotTime="0.009"
 				dot11CurrentChannelNumber="6" dot11CurrentTransmitPowerLevel_dBm="17" />
 			<JEAntenna xDirection="0" yDirection="-1" zDirection="0"
-				angle_degrees="20" gain_dBi="10" />
+				angle_degrees="20" gain_dBi="16" />
 
 		</JE80211PHY>
 
@@ -296,7 +296,7 @@
 			<MIB802.11abgn SIFS="0.016" aSlotTime="0.009"
 				dot11CurrentChannelNumber="6" dot11CurrentTransmitPowerLevel_dBm="17" />
 			<JEAntenna xDirection="0" yDirection="1" zDirection="0"
-				angle_degrees="20" gain_dBi="10" />
+				angle_degrees="20" gain_dBi="16" />
 		</JE80211PHY>
 
 
