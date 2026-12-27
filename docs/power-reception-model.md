@@ -48,7 +48,10 @@ where rounding is to the nearest scheduler microsecond and c = 299,792,458 m/s.
 With flight time disabled, d_ir = 0. Each received signal occupies the half-open
 interval [transmission_start + d_ir, transmission_end + d_ir).
 
-The path loss and antenna gains are sampled at emission. The current simplified
+The path loss and antenna gains are sampled at emission, from the same positions
+as the flight time. Stations on a geographic trace or inline waypoints are moved to
+their interpolated position first. The legacy PHY without flight time keeps the
+position of the last mobility update. The current simplified
 adjacent-channel leakage factor scales power before it contributes to receiver
 interference. Only same-channel signals can become reception candidates.
 
