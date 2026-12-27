@@ -122,6 +122,11 @@ public class JE802TCPBufferRecord {
 		return this.transmissions > 1;
 	}
 
+	/** Whether this packet has been sent at all; it stays true until it is acknowledged. */
+	public boolean wasTransmitted() {
+		return this.transmissions > 0;
+	}
+
 	/** Records one more transmission of this packet. */
 	public void noteTransmission() {
 		this.transmissions++;

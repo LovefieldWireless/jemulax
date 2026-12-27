@@ -94,8 +94,25 @@ public class JE802TCPSender extends JEEventHandler {
 
 	private long seqNo = 0;
 
-	// as in rfc 2581, number of outstanding packets in network
-	private int flightSize = 0;
+	/** RFC 5681: the packets sent, but not yet acknowledged. */
+	private int flightSize() {
+		int count = 0;
+		for (JE802TCPBufferRecord record : buffer) {
+			if (record != null && record.wasTransmitted()) {
+				count++;
+			}
+		}
+		return count;
+	}
+
+	/** First packet of the last retransmission timeout: a second one in a row must not lower the threshold again. */
+	private long lastTimedOut = -1;
+
+	/** RFC 6582: the highest packet sent when the last loss was found. Its duplicate ACKs do not report another loss. */
+	private long recover = -1;
+
+	/** Between a fast retransmit and the next new ACK. */
+	private boolean inRecovery = false;
 
 	// counter for
 	private int avoidanceCount = 0;
@@ -117,9 +134,6 @@ public class JE802TCPSender extends JEEventHandler {
 
 	// indicator for a full buffer
 	private boolean full = false;
-
-	// in avoidance mode or slow start?
-	private boolean inAvoidance = false;
 
 	private final JE802TCPBufferRecord[] buffer;
 
@@ -335,7 +349,6 @@ public class JE802TCPSender extends JEEventHandler {
 
 			// only transmit if seqNo is in the send window
 			if (isInSendWindow(seqNo, cwMin, cwSize, buffer.length)) {
-				flightSize++;
 				transmit(record);
 				record.setSent(true);
 			}
@@ -417,7 +430,7 @@ public class JE802TCPSender extends JEEventHandler {
 			List<Object> parameterList = new ArrayList<>();
 			parameterList.add(DA);
 
-			if (inAvoidance) {
+			if (lastTimedOut != lastAcked + 1) { // kept if the same packet times out again
 				// RFC 2581 section 3.1: ssthresh = max(FlightSize/2, 2*SMSS).
 				// The floor is a CONSTANT two segments, which is what makes
 				// this a back-off: the threshold halves toward a floor rather
@@ -435,8 +448,11 @@ public class JE802TCPSender extends JEEventHandler {
 				// collapse is the one thing TCP congestion control exists to
 				// demonstrate, which made this the highest-value correctness
 				// fix in the simulator.
-				slowStartThreshold = Math.max(flightSize / 2, 2);
+				slowStartThreshold = Math.max(flightSize() / 2, 2);
+				lastTimedOut = lastAcked + 1;
 			}
+			recover = highestSent();
+			inRecovery = false;
 			// RFC 2988 section 5.5: back off the timer - RTO <- RTO * 2,
 			// bounded by a maximum (section 2.5 permits one of at least 60s).
 			//
@@ -464,7 +480,6 @@ public class JE802TCPSender extends JEEventHandler {
 					buffer[i].stopTimer();
 				}
 			}
-			flightSize = 1;
 			cwSize = bulkAcks;
 			lost += cwSize;
 			this.message("timeout packet" + sequenceNo, 10);
@@ -485,6 +500,7 @@ public class JE802TCPSender extends JEEventHandler {
 				JE802TCPBufferRecord record = buffer[i % buffer.length];
 				if (record != null && record.getPacket().getSeqNo() > lastAcked) {
 					transmit(record);
+					record.setSent(true);
 					this.message(("retransmit packet" + record.getPacket().getSeqNo()), 10);
 				}
 			}
@@ -505,8 +521,9 @@ public class JE802TCPSender extends JEEventHandler {
 			}
 
 		} else {
-			smoothedRTT = (1 - alpha) * smoothedRTT + alpha * rtt;
+			// RFC 6298 section 2.3: in this order, the variance uses the old mean.
 			rttVar = (1 - beta) * rttVar + beta * (Math.abs(smoothedRTT - rtt));
+			smoothedRTT = (1 - alpha) * smoothedRTT + alpha * rtt;
 			double newRto = smoothedRTT + 4 * rttVar;
 			if (newRto < minimumTimeout) {
 				rto = new JETime(minimumTimeout);
@@ -533,22 +550,27 @@ public class JE802TCPSender extends JEEventHandler {
 		this.send(new JEEvent("TCP_Deliv_req", this.router.getHandlerId(), now, deliveryParameters));
 	}
 
+	/** RFC 5681 section 3.2: send the missing packet again and halve the window. */
 	private void fastRetransmit() {
-		cwSize = cwSize / 2;
-		if (cwSize < bulkAcks) {
-			cwSize = bulkAcks;
-		}
-		for (int i = (int) (lastAcked + 1) % buffer.length; i < cwMin + cwSize; i++) {
-			JE802TCPBufferRecord currentRecord = buffer[i % buffer.length];
-			if (currentRecord != null) {
-				transmit(currentRecord);
-				flightSize++;
-				lost++;
+		slowStartThreshold = Math.max(flightSize() / 2, 2);
+		recover = highestSent();
+		JE802TCPBufferRecord missing = buffer[(int) ((lastAcked + 1) % buffer.length)];
+		transmit(missing);
+		lost++;
+		this.message(("Fast retransmit of Packet " + missing.getPacket().getSeqNo() + " Port " + port), 10);
+		// The three duplicate ACKs stand for three packets that have left the network.
+		cwSize = Math.min(slowStartThreshold + fastRetransmitAcks, buffer.length);
+		inRecovery = true;
+	}
 
-				this.message(("Fast retransmit of Packet " + currentRecord.getPacket().getSeqNo() + " Port " + currentRecord
-						.getPacket().getPort()), 10);
+	private long highestSent() {
+		long highest = lastAcked;
+		for (JE802TCPBufferRecord record : buffer) {
+			if (record != null && record.wasTransmitted()) {
+				highest = Math.max(highest, record.getPacket().getSeqNo());
 			}
 		}
+		return highest;
 	}
 
 	@Override
@@ -598,17 +620,18 @@ public class JE802TCPSender extends JEEventHandler {
 	private void receiveDuplicateAck(final JE802TCPPacket ack, final long sequenceNo) {
 		// was lost
 		this.message("Duplicate ACK for " + sequenceNo + "Count: " + lastAckedCount + " Port " + ack.getPort(), 10);
-		lastAckedCount++;
-		flightSize--;
-		if (buffer[(int) ((sequenceNo + 1) % buffer.length)] != null) {
-			buffer[(int) ((sequenceNo + 1) % buffer.length)].setSent(false);
+		JE802TCPBufferRecord next = buffer[(int) ((lastAcked + 1) % buffer.length)];
+		if (next == null || !next.wasTransmitted()) {
+			return; // nothing is missing
 		}
-
-		// fast retransmit
-		if (lastAckedCount >= fastRetransmitAcks && lastAckedCount % fastRetransmitAcks == 0) {
+		lastAckedCount++;
+		if (inRecovery) {
+			// One more packet has left the network: a new one may follow.
+			cwSize = Math.min(cwSize + 1, buffer.length);
+			transmitWithinWindow();
+		} else if (lastAckedCount == fastRetransmitAcks && lastAcked >= recover) {
 			fastRetransmit();
 		}
-		lost++;
 
 		// packet delivered successfully, notify traffic gen
 	}
@@ -618,21 +641,9 @@ public class JE802TCPSender extends JEEventHandler {
 	 * congestion window, and update the RTT estimate.
 	 *
 	 * <p>A single ACK can retire several packets - TCP acknowledges
-	 * cumulatively - which is what {@code cumulCount} counts.
+	 * cumulatively.
 	 */
 	private void receiveCumulativeAck(final JE802TCPPacket ack, final long sequenceNo) {
-		int cumulCount = (int) (sequenceNo - lastAcked - 1); // cumulative
-		// acks
-		flightSize -= cumulCount;
-		// fast recovery, when cumulative Acks arrive, cwSize is increased
-		// by number of cumulative Acks
-		if (lastAckedCount > 0) {
-			cwSize = cwSize + cumulCount;
-		}
-		if (cumulCount > 1 && lastAckedCount > 0) {
-			lost -= cumulCount;
-		}
-
 		// contention window shall never be larger than buffer
 		if (cwSize >= buffer.length) {
 			cwSize = buffer.length - 1;
@@ -642,7 +653,12 @@ public class JE802TCPSender extends JEEventHandler {
 		lastAcked = sequenceNo;
 		lastAckedCount = 0;
 		cwMin = (int) (sequenceNo + 1) % buffer.length;
-		growCongestionWindow();
+		if (inRecovery) {
+			cwSize = slowStartThreshold; // the loss is repaired: continue with half the window
+			inRecovery = false;
+		} else {
+			growCongestionWindow();
+		}
 		if (cwSize > buffer.length) {
 			cwSize = buffer.length;
 			this.warning("buffer too small");
@@ -708,11 +724,9 @@ public class JE802TCPSender extends JEEventHandler {
 			// still in Slow Start
 			avoidanceCount = 0;
 			cwSize++;
-			inAvoidance = false;
 		} else {
 			// in congestion avoidance mode
 			avoidanceCount += bulkAcks;
-			inAvoidance = true;
 			if (avoidanceCount >= cwSize) {
 				avoidanceCount = 0;
 				cwSize++;
@@ -726,7 +740,6 @@ public class JE802TCPSender extends JEEventHandler {
 		for (int i = cwMin; i < cwMin + cwSize; i++) {
 			JE802TCPBufferRecord currentRecord = buffer[i % buffer.length];
 			if (currentRecord != null && !currentRecord.isSent()) {
-				flightSize++;
 				transmit(currentRecord);
 				currentRecord.setSent(true);
 			}
