@@ -61,7 +61,7 @@ class BeaconProtocolTest(unittest.TestCase):
             scenario = folder / "scenario.xml"
             schema = (ROOT / "my-simulations/scenarios/Jemula802XmlScenarioFileConstraints.dtd").as_uri()
             scenario.write_text(f'<?xml version="1.0"?>\n<!DOCTYPE JE802 SYSTEM "{schema}">\n' + ET.tostring(root, encoding="unicode"))
-            java = str(Path(os.environ["JAVA_HOME"]) / "bin/java.exe") if os.name == "nt" else shutil.which("java")
+            java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if os.environ.get("JAVA_HOME") else shutil.which("java")
             run = subprocess.run([java, "-Djava.awt.headless=true", "-cp",
                 str(ROOT / "simulator/engine/build/install/engine/lib/*"), "emulator.JE802Starter", str(scenario)],
                 cwd=ROOT, timeout=30, capture_output=True, text=True)

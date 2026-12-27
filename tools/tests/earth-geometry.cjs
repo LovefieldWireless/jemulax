@@ -3,6 +3,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
+// Node exits 0 when a promise never settles. Require the asynchronous checks to finish.
+let finished=false;
+process.on('exit',code=>{if(!finished && !code) {console.error('FAIL: the terrain and mesh checks did not finish');process.exitCode=1;}});
 const dir=path.resolve(__dirname,'../../simulator/engine/webui');
 const sandbox=vm.createContext({Blob, Response, DecompressionStream, TextDecoder, atob});
 for(const file of ['geometry','models','terrain','tiles','buildings','swiss-buildings','swiss-layers'])
@@ -184,6 +187,7 @@ for(const kind of ['satellite','mobile','cellTower','accessPoint','groundStation
   assert.equal(buildings.points.length,307294*9);
   const origin=ecef(8.5482,47.3764);
   origin.forEach((v,i)=>close(buildings.origin[i],v));
+  finished=true;
   console.log('PASS: Earth orientation, coordinates, terrain, stepping, beams, device and building meshes');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
