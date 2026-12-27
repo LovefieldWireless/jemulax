@@ -94,6 +94,8 @@ acquisition of a new frame at exactly the same timestamp.
 CCA sums arriving energy separately from frame selection and retains the existing
 `channelBusyThreshold_dBm` threshold. Receiving a weak frame is not required for
 that frame's energy to contribute to interference or carrier sensing.
+A station that is transmitting is busy for all its own access categories, so one
+radio never sends two frames at once. The same holds with time of flight alone.
 
 ## Acquisition and capture
 
