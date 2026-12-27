@@ -1,4 +1,8 @@
-"""Optional real-orbit checks; install tools/requirements-starlink.txt first."""
+"""Real-orbit checks. They need the packages in tools/requirements-starlink.txt.
+
+Without them, discovery reports the tests as skipped and prints what is missing.
+Running this file directly then fails, because nothing was checked.
+"""
 from datetime import datetime, timezone
 import importlib.util
 import json
@@ -11,13 +15,17 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
-AVAILABLE = importlib.util.find_spec('sgp4') is not None and importlib.util.find_spec('numpy') is not None
-if AVAILABLE:
+MISSING = [name for name in ('sgp4', 'numpy') if importlib.util.find_spec(name) is None]
+MESSAGE = ('STARLINK CHECKS DID NOT RUN: missing Python package(s) ' + ', '.join(MISSING)
+           + '. Install with: python -m pip install -r tools/requirements-starlink.txt')
+if MISSING:
+    print(MESSAGE, file=sys.stderr)
+else:
     import numpy as np
     import generate_starlink as model
 
 
-@unittest.skipUnless(AVAILABLE, 'Install tools/requirements-starlink.txt for real-orbit tests')
+@unittest.skipIf(MISSING, MESSAGE)
 class StarlinkTest(unittest.TestCase):
     def test_wgs84_conversion_at_equator_longitude_and_pole(self):
         positions = np.array([[6928137, 0, 0], [0, 6928137, 0], [0, 0, 6906752.314245]])
@@ -55,3 +63,9 @@ class StarlinkTest(unittest.TestCase):
             addresses = [s.find('.//MIB802.11-1999').get('dot11MACAddress') for s in scenario.findall('JE802Station')]
             self.assertEqual(len(addresses), len(set(addresses)))
             self.assertFalse(scenario.findall('.//JE802TrafficGen'))
+
+
+if __name__ == '__main__':
+    if MISSING:
+        sys.exit(1)  # The message above names the packages; an all-skipped run is not a pass.
+    unittest.main()

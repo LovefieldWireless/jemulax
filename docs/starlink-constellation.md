@@ -33,6 +33,9 @@ rejects transmissions. The 4,096-address guard protects the dense radio cache;
 it does not limit geometry-only scenes. Radio-enabled behavior stays unchanged.
 `JE802Animation satelliteDisplay="points"` selects the compact exporter.
 
-Validation: Gradle tests and `:engine:installDist`, optional Python unittest
-discovery for `tools/tests/test_starlink.py`, and
+Validation: Gradle tests and `:engine:installDist`,
+`python tools/tests/test_starlink.py`, and
 `node tools/tests/constellation-navigation.cjs` against generated results.
+The Python checks need the packages in `tools/requirements-starlink.txt`. Without
+them the direct command fails and names the missing package. Unittest discovery
+prints the same message and counts the four tests as skipped, not as passed.
