@@ -707,6 +707,12 @@ public class JE802_11Phy extends JE802Phy {
 	}
 
 	public boolean isCcaBusy() {
+		// The time-of-flight and power models leave a station's own frame out of its
+		// received energy. Its radio is still busy, for every access category.
+		if ((this.theUniqueRadioChannel.usesTimeOfFlight() || this.theUniqueRadioChannel.usesPowerReception())
+				&& this.currentTxEnd.isLaterThan(this.theUniqueEventScheduler.now())) {
+			return true;
+		}
 		// measure noise plus interference, and multiply with noise floor. Check if this is bigger than the busy power level
 		return this.theUniqueRadioChannel.getNoisePlusInterference_mW(this) * Math.pow(10, (this.theNoiseFloor_dB/10))
 				> this.getBusyThreshold_mW();
