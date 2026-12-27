@@ -52,7 +52,7 @@ class JE802EarthWebKmlTest {
         when(station.getPhy().getCurrentChannel().getNoiseLevel_mW()).thenReturn(1e-12);
         JEWirelessMedium medium=mock(JEWirelessMedium.class);
         when(medium.getCoverageRange_m()).thenReturn(50.0);
-        when(medium.calcPathloss(any(),any(Vector3d.class),any())).thenReturn(1e-6);
+        when(medium.pathlossFrom(any(),any())).thenReturn(place -> 1e-6);
         Document scene=new JE802EarthWebKml(config,List.of(station),medium,output,"Layers").build();
         var xpath=javax.xml.xpath.XPathFactory.newInstance().newXPath();
         assertEquals("0",xpath.evaluate("//*[local-name()='Folder'][*[local-name()='name']='Black ground plane']/*[local-name()='visibility']",scene));
@@ -81,11 +81,11 @@ class JE802EarthWebKmlTest {
         when(fixed.getPhy().getCurrentTransmitPower_mW()).thenReturn(1.0);
         when(fixed.getPhy().getCurrentChannel().getNoiseLevel_mW()).thenReturn(1e-12);
         JEWirelessMedium medium=mock(JEWirelessMedium.class);when(medium.getCoverageRange_m()).thenReturn(100.0);
-        when(medium.calcPathloss(any(),any(Vector3d.class),any())).thenReturn(1e-6);
+        when(medium.pathlossFrom(any(),any())).thenReturn(place -> 1e-6);
         Document scene=new JE802EarthWebKml(config,List.of(fixed,moving),medium,output,"Fixed sources").build();
         var xpath=javax.xml.xpath.XPathFactory.newInstance().newXPath();
         assertEquals("16",xpath.evaluate("count(//*[local-name()='Folder'][*[local-name()='name']='Radio Power']//*[local-name()='Polygon'])",scene));
-        verify(medium,never()).calcPathloss(eq(moving.getPhy()),any(Vector3d.class),any());
+        verify(medium,never()).pathlossFrom(eq(moving.getPhy()),any());
         for(String invalid:List.of("0","129","2.5")) {
             config.setAttribute("heatmapMaxGrid",invalid);
             assertThrows(IllegalArgumentException.class,()->new JE802EarthWebKml(config,List.of(fixed),medium,output,"Invalid grid").build());
