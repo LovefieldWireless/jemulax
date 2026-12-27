@@ -404,7 +404,9 @@ public class JE802_11Phy extends JE802Phy {
 			}
 			this.send(new JEEvent("PHY_RxEnd_ind", this.theMac.getHandlerId(), theUniqueEventScheduler.now(),parameterList));
 		}
-		if (now.getTimeMs() == currentRxEnd.getTimeMs()) {
+		// Colliding frames of equal length end together, one event after the other.
+		// The collision is over only when the last of them has been handled.
+		if (now.getTimeMs() == currentRxEnd.getTimeMs() && concurrentRx <= 0) {
 			maxConcurrentRx = 0;
 		}
 
