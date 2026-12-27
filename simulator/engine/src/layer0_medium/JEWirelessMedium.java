@@ -420,8 +420,7 @@ public class JEWirelessMedium extends JEEventHandler {
     }
     // Adjacent channels contribute energy but cannot deliver frames.
     if (signal.channel != signal.packet.getChannelNumber() || rx.getCurrentChannelId() != signal.channel) return;
-    double noise = theChannels.get(signal.channel).getNoiseLevel_mW();
-    if (start) noise *= dBToFactor(rx.getNoiseFloor_dB());
+    double noise = theChannels.get(signal.channel).getNoiseLevel_mW() * dBToFactor(rx.getNoiseFloor_dB());
     JE802Ppdu copy = signal.packet.clone();
     double sinr = signal.power / (noise + signal.peakInterference);
     double probability = copy.getMpdu().getPhyMode().getPacketErrorProb(copy.getMpdu().getFrameBodySize(), sinr);
@@ -578,7 +577,8 @@ public class JEWirelessMedium extends JEEventHandler {
 
     // deliver packet and indicate whether interference was too high
     for (Integer rxStation : transmission.getRxStations()) {
-      double interferenceAtRx = transmission.getMaxInterference(rxStation) + channel.getNoiseLevel_mW(); // TODO: add here rx noise floor
+      double interferenceAtRx = transmission.getMaxInterference(rxStation)
+          + channel.getNoiseLevel_mW() * dBToFactor(physByMac.get(rxStation).getNoiseFloor_dB());
       double attenuationTxRx = getPathloss(aTxPhy.getMac().getMacAddress(), rxStation);
       double powerAtRx = aTxPhy.getCurrentTransmitPower_mW() * attenuationTxRx;
       double SNIR = powerAtRx / interferenceAtRx;      // SINR = Signal to (Noise + Interference) Ratio
