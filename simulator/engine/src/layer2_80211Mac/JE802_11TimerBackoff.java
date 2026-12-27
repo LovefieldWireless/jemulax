@@ -150,7 +150,9 @@ public final class JE802_11TimerBackoff extends JETimer {
 		if (!this.is_paused()) {
 			this.error("backoff timer must be paused to be resumed.");
 		}
-		this.theRemainingInterval = this.theRemainingInterval.minus(this.aSlotTime);
+		// A slot cut short by the busy medium was not counted down: whole slots only.
+		long slot = this.aSlotTime.getTime();
+		this.theRemainingInterval = new JETime((this.theRemainingInterval.getTime() + slot - 1) / slot * slot - slot);
 		if (this.theRemainingInterval.isEarlierThan(new JETime(0.0))) {
 			this.theRemainingInterval.setTime(0.0);
 		}

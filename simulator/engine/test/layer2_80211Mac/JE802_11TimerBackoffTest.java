@@ -113,6 +113,28 @@ class JE802_11TimerBackoffTest {
   }
 
   @Test
+  @DisplayName("a slot interrupted by a busy medium does not count")
+  void an_interrupted_slot_is_not_counted_down() {
+    // IEEE 802.11: if the medium becomes busy at any time during a slot, the
+    // backoff does not decrement for that slot. After 2.5 slots, two are done.
+    backoff.start(1023, false);
+    double drawn = backoff.getRemainingInterval().getTimeMs();
+    assertTrue(drawn > 3, "the seeded draw must outlast the interruption");
+    scheduler.queue_event(new kernel.JEEvent("busy", new kernel.JEEventHandler(scheduler, new Random(1)) {
+      @Override public void event_handler(kernel.JEEvent event) {
+        backoff.pause();
+        backoff.resume(false);
+        backoff.pause();
+      }
+    }, new JETime(2.5)));
+
+    scheduler.start();
+
+    assertEquals(drawn - 2 - 1, backoff.getRemainingInterval().getTimeMs(), 1e-9,
+        "two whole slots passed, and the resume observes one more");
+  }
+
+  @Test
   @DisplayName("resuming onto a still-busy medium re-pauses without spending the slot twice")
   void resuming_while_busy_pauses_again() {
     backoff.start(15, false);
