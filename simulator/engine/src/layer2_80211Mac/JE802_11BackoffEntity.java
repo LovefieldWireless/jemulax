@@ -1035,10 +1035,8 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		theMpduRx.setAC(anAc); // access category
 		theMpduRx.setNAV(aNav); // NAV value
 		if (!(aMacId == theMac.getMacAddress() && anAc == theAC) || aMacId == theMac.getDot11BroadcastAddress()) {
-			// A nearby CTS may arrive with an earlier expiry than a distant RTS.
-			// Preserve the longer reservation when the paths differ.
-			if (!theMac.getPhy().usesTimeOfFlight()
-					|| theUniqueEventScheduler.now().plus(aNav).isLaterThan(theNavTimer.getExpiryTime())) {
+			// IEEE 802.11: a received duration updates the NAV only if it ends later.
+			if (theUniqueEventScheduler.now().plus(aNav).isLaterThan(theNavTimer.getExpiryTime())) {
 				theNavTimer.start(aNav, theMac.getMacAddress(), theAC, theMac.getPhy().getCurrentChannelId());
 			}
 		}

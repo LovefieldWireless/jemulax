@@ -210,6 +210,19 @@ class JE802_11BackoffEntityStateTest {
   }
 
   @Test
+  @DisplayName("a shorter reservation does not cut a longer one short")
+  void a_shorter_nav_keeps_the_longer_reservation() throws Exception {
+    java.lang.reflect.Field field = JE802_11BackoffEntity.class.getDeclaredField("theNavTimer");
+    field.setAccessible(true);
+    JE802_11TimerNav nav = (JE802_11TimerNav) field.get(entity);
+    for (double duration : new double[] {1.0, 0.2, 1.5}) {
+      entity.event_handler(new kernel.JEEvent("MPDUReceive_ind", entity.getHandlerId(), scheduler.now(),
+          java.util.List.of(9, 2, new JETime(duration))));
+      assertEquals(Math.max(1.0, duration), nav.getExpiryTime().getTimeMs(), 1e-9, "after a NAV of " + duration + " ms");
+    }
+  }
+
+  @Test
   void the_queue_starts_empty() {
     assertEquals(0, entity.getCurrentQueueSize());
   }
