@@ -1319,9 +1319,11 @@ public class JEWirelessMedium extends JEEventHandler {
     return this.theAttenuationCoeff;
   }
 
+  /** Power on the air at this receiver plus its own noise. The noise figure raises only the noise. */
   public double getNoisePlusInterference_mW(JE802Phy aPhy) {
     if (timeOfFlight || powerReception) {
-      return theChannels.get(aPhy.getCurrentChannelId()).getNoiseLevel_mW() + receivedPower(aPhy, null);
+      return theChannels.get(aPhy.getCurrentChannelId()).getNoiseLevel_mW() * dBToFactor(aPhy.getNoiseFloor_dB())
+          + receivedPower(aPhy, null);
     }
     double neighborChannelInterference = 0.0;
     JE802ChannelEntry channel = theChannels.get(aPhy.getCurrentChannelId());
@@ -1364,7 +1366,8 @@ public class JEWirelessMedium extends JEEventHandler {
         double rxPower = rec.getTxPhy().getCurrentTransmitPower_mW() * attenuation;
         ownChannelInterference += rxPower;
       }
-      return neighborChannelInterference + ownChannelInterference + channel.getNoiseLevel_mW();
+      return neighborChannelInterference + ownChannelInterference
+          + channel.getNoiseLevel_mW() * dBToFactor(aPhy.getNoiseFloor_dB());
     }
   }
 
