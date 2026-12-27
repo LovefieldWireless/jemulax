@@ -156,10 +156,9 @@ RNG. Delivery requires the selected identity, successful header synchronization
 and a packet-error draw that did not jam the frame. The unconditional legacy
 concurrent-reception rejection is bypassed in power mode.
 
-The legacy path continues passing its existing arguments to the existing error
-model. Power mode's explicit dB conversion and MAC-header length are scoped to
-the new model. They are an additional reason for reporting the chosen reception
-model when comparing results.
+The legacy path converts its SINR to decibels before the same lookup. Counting
+the MAC-header length is scoped to the new model, which is an additional reason
+for reporting the chosen reception model when comparing results.
 
 ## Configuration
 

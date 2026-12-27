@@ -424,7 +424,7 @@ public class JEWirelessMedium extends JEEventHandler {
     if (start) noise *= dBToFactor(rx.getNoiseFloor_dB());
     JE802Ppdu copy = signal.packet.clone();
     double sinr = signal.power / (noise + signal.peakInterference);
-    double probability = copy.getMpdu().getPhyMode().getPacketErrorProb(copy.getMpdu().getFrameBodySize(), sinr);
+    double probability = copy.getMpdu().getPhyMode().getPacketErrorProb(copy.getMpdu().getFrameBodySize(), 10 * Math.log10(sinr));
     if (probability > 0 && theUniqueRandomGenerator.nextDouble() < probability) copy.jam();
     JETime now = theUniqueEventScheduler.now();
     if (start) send(new JEEvent("MEDIUM_RxStart_ind", rx, now, List.of(copy)));
@@ -472,7 +472,7 @@ public class JEWirelessMedium extends JEEventHandler {
         List<Object> parameterList = new ArrayList<>();
 
         // jam the packet with a certain probability
-        double prob = rxPpdu.getMpdu().getPhyMode().getPacketErrorProb(aPpdu.getMpdu().getFrameBodySize(),SINR);
+        double prob = rxPpdu.getMpdu().getPhyMode().getPacketErrorProb(aPpdu.getMpdu().getFrameBodySize(), 10 * Math.log10(SINR));
         if (prob > 0) {
           double rand = theUniqueRandomGenerator.nextDouble();
           if (rand < prob) {
@@ -583,7 +583,7 @@ public class JEWirelessMedium extends JEEventHandler {
       double powerAtRx = aTxPhy.getCurrentTransmitPower_mW() * attenuationTxRx;
       double SNIR = powerAtRx / interferenceAtRx;      // SINR = Signal to (Noise + Interference) Ratio
       JE802Ppdu aRxPpdu = aPpdu.clone(); // prevent aliasing, otherwise jam signal would be set to one value for all theStations
-      double prob = aRxPpdu.getMpdu().getPhyMode().getPacketErrorProb(aPpdu.getMpdu().getFrameBodySize(),SNIR); // jam the packet with a certain probability
+      double prob = aRxPpdu.getMpdu().getPhyMode().getPacketErrorProb(aPpdu.getMpdu().getFrameBodySize(), 10 * Math.log10(SNIR)); // jam the packet with a certain probability
       if (prob > 0) {
         double rand = theUniqueRandomGenerator.nextDouble();
         if (rand < prob) {
