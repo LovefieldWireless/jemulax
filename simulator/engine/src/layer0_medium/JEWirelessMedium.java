@@ -207,6 +207,8 @@ public class JEWirelessMedium extends JEEventHandler {
     String eventName = anEvent.getName();
     if (eventName.equals("MEDIUM_TxStart_req")) {
       if (!radioEnabled) this.error("radioEnabled=false: disable all traffic generators for a geometry-only run");
+      // Link powers must describe the same moment as flightTimeTo. A satellite moves about 42 km between trace samples.
+      if (timeOfFlight || powerReception) for (JE802Phy phy : allPhys) phy.getMobility().followTrackTo(theUniqueEventScheduler.now());
       this.attenuationUpdate(anEvent);
       if (timeOfFlight || powerReception) scheduleSignals(anEvent);
       else this.transmitStart(anEvent);

@@ -291,6 +291,13 @@ public class JE802Mobility extends JEmula {
 		return new Vector3d(this.xLocation, this.yLocation, this.zLocation);
 	}
 
+    /** Move to the position at this time on a geographic trace or inline Waypoints. Other stations stay where they are. */
+    public void followTrackTo(JETime time) {
+        if (waypointTrajectory == null) return;
+        Vector3d position = waypointTrajectory.at(time.getTimeMs());
+        xLocation = position.getX(); yLocation = position.getY(); zLocation = position.getZ();
+    }
+
 	public boolean isMobile() {
 		return mobile;
 	}
