@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
 
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
@@ -21,6 +22,7 @@ import kernel.JEEventScheduler;
 import kernel.JETime;
 import kernel.JEmula;
 import layer1_802Phy.JE802Phy;
+import layer1_802Phy.JEAntenna;
 import layer1_802Phy.JE802Ppdu;
 
 import util.Vector3d;
@@ -663,29 +665,27 @@ public class JEWirelessMedium extends JEEventHandler {
   }
 
   public double calcPathloss(final JE802Phy aSourcePhy, final Vector3d dst, JEWirelessChannel aChannel) {
-    // compute the path loss from phy to an arbitrary location, used for visualization
+    return pathlossFrom(aSourcePhy, aChannel).applyAsDouble(dst);
+  }
+
+  /**
+   * The path loss from a station, as it is now, to arbitrary locations; used
+   * for visualization. A heat map asks for millions of locations, so what
+   * depends on the station only is worked out once.
+   */
+  public ToDoubleFunction<Vector3d> pathlossFrom(final JE802Phy aSourcePhy, final JEWirelessChannel aChannel) {
     Vector3d src = aSourcePhy.getMobility().getLocation();
-
-    Vector3d pathDirection = dst.sub(src).normalize();
-
-    double distance = src.getDistanceTo(dst);
-
-    double anAttenuation_dB;
-    if (distance > 1.0) {
-      anAttenuation_dB = freeSpacePathLoss_dB(distance, aChannel.getDot11CenterFreq_MHz(),
-          this.getAttenuationCoeff());
-    } else {
-      // Same formula pinned to exactly one metre. Note this overload gets
-      // the arithmetic right; JE802ChannelEntry's thePathlossAt1m_dB now
-      // - see the flagged precedence bug there.
-      anAttenuation_dB = freeSpacePathLoss_dB(1.0, aChannel.getDot11CenterFreq_MHz(),
-          this.getAttenuationCoeff());
-    }
-    // compute directional gains - "effect of mobility, heading, is removed
-    // double srcDirectionalGain_dBi = aSourcePhy.getAntenna().at(theUniqueEventScheduler.now().getTimeMs(),src).getGainIndBForDirection(pathDirection, src.getLat(),src.getLon(), aSourcePhy.getMobility().getTraceHeading());
-    double srcDirectionalGain_dBi = aSourcePhy.getAntenna().at(theUniqueEventScheduler.now().getTimeMs(),src).getGainIndBForDirection(pathDirection, src.getLat(),src.getLon(), 0);
-    return dBToFactor(anAttenuation_dB + srcDirectionalGain_dBi);
-
+    // "effect of mobility, heading, is removed", hence the heading of 0
+    JEAntenna antenna = aSourcePhy.getAntenna().at(theUniqueEventScheduler.now().getTimeMs(), src);
+    Vector3d beam = antenna.getDirectionForLatLon(src.getLat(), src.getLon(), 0).normalize();
+    double frequency_MHz = aChannel.getDot11CenterFreq_MHz();
+    return dst -> {
+      Vector3d path = dst.sub(src);
+      // Closer than one metre, the path loss is that of exactly one metre.
+      double distance = Math.max(1.0, path.getLength());
+      double anAttenuation_dB = freeSpacePathLoss_dB(distance, frequency_MHz, this.getAttenuationCoeff());
+      return dBToFactor(anAttenuation_dB + antenna.getGainIndB(beam, path.normalize()));
+    };
   }
 
   private double calcInterference(final JE802Phy atPhy, final JE802Phy txPhy, final JE802ChannelEntry chan) {

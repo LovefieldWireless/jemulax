@@ -2,11 +2,14 @@ package statistics;
 
 import kernel.JEmula;
 
-import java.io.FileWriter;
 import java.io.IOException;
-import java.io.PrintWriter;
+import java.io.OutputStream;
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 /**
@@ -34,6 +37,52 @@ public class JEStatsOutput extends JEmula {
 	private String extension;
 
 	private String header;
+
+	/**
+	 * Files that stay open between two rows, the one written longest ago
+	 * first. Null while every row opens and closes its file, which is the
+	 * default.
+	 */
+	private static LinkedHashMap<Path, OutputStream> open;
+
+	/** Far below what an operating system allows a process to have open. */
+	private static final int MAX_OPEN = 200;
+
+	/**
+	 * Keeps the files open until {@link #closeFiles()}.
+	 *
+	 * <p>Opening and closing a file for each row costs a good part of a
+	 * millisecond on Windows, and a long run with many statistics writes a
+	 * hundred thousand rows: longer than the simulation itself. Nothing is
+	 * held back, though. Each row goes to its file before {@code write}
+	 * returns, so that a notebook can read along and a run that is stopped or
+	 * killed leaves the same rows behind as before.
+	 */
+	public static synchronized void keepFilesOpen() {
+		if (open == null) {
+			open = new LinkedHashMap<>(16, 0.75f, true);
+		}
+	}
+
+	/** Closes all files; from now on every row opens and closes its file again. */
+	public static synchronized void closeFiles() {
+		if (open != null) {
+			List<Path> files = new ArrayList<>(open.keySet());
+			files.forEach(JEStatsOutput::close);
+			open = null;
+		}
+	}
+
+	private static void close(Path file) {
+		OutputStream out = (open == null) ? null : open.remove(file);
+		if (out != null) {
+			try {
+				out.close();
+			} catch (IOException e) {
+				// The rows are written already, there is nothing left to lose.
+			}
+		}
+	}
 
 	public JEStatsOutput(Path file, String header) {
 
@@ -68,6 +117,9 @@ public class JEStatsOutput extends JEmula {
 				this.message("Creating new folder \"" + this.file.getParent() + "\"", 100);
 				Files.createDirectories(this.file.getParent());
 			}
+			synchronized (JEStatsOutput.class) {
+				close(this.file); // in case an earlier object has written to it
+			}
 			Files.deleteIfExists(this.file);
 			Files.createFile(this.file);
 		} catch (Exception e){
@@ -84,12 +136,32 @@ public class JEStatsOutput extends JEmula {
 	 * reproducible regardless of where the simulation ran.
 	 */
 	public void write(String output) {
-		try (PrintWriter out = new PrintWriter(new FileWriter(this.file.toFile(), true))) {
-			out.print(output);
-			out.print('\n');
-		} catch (IOException e) {
-			this.error(String.format("Could not open file %s",this.file.getFileName()));
+		byte[] row = (output + "\n").getBytes(Charset.defaultCharset());
+		synchronized (JEStatsOutput.class) {
+			try {
+				if (open == null) {
+					try (OutputStream out = append()) {
+						out.write(row);
+					}
+				} else {
+					OutputStream out = open.get(this.file);
+					if (out == null) {
+						if (open.size() >= MAX_OPEN) {
+							close(open.keySet().iterator().next());
+						}
+						out = append();
+						open.put(this.file, out);
+					}
+					out.write(row);
+				}
+			} catch (IOException e) {
+				this.error(String.format("Could not open file %s",this.file.getFileName()));
+			}
 		}
+	}
+
+	private OutputStream append() throws IOException {
+		return Files.newOutputStream(this.file, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 	}
 
 	public void write(List<String> output) {

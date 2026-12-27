@@ -36,16 +36,17 @@ package visualization;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
-import java.awt.image.WritableRaster;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToDoubleFunction;
 
 import javax.imageio.ImageIO;
 
 import kernel.JETime;
 import layer0_medium.JEWirelessMedium;
+import layer1_802Phy.JE802Phy;
 
 
 import org.w3c.dom.Document;
@@ -146,60 +147,73 @@ public class JE802KmlGeneratorHeatMap extends JE802KmlGenerator {
     int latPieces = (int) Math.round(latDifference / latSquareAngle);
     int longPieces = (int) Math.round(longDifference / longSquareAngle);
 
-    Color[][] powerPixels = new Color[longPieces][latPieces];
-    Color[][] channelPixels = new Color[longPieces][latPieces];
-    Color[][] addressPixels = new Color[longPieces][latPieces];
+    // One ARGB value per pixel, row by row from north to south.
+    int[] powerPixels = new int[longPieces * latPieces];
+    int[] channelPixels = new int[longPieces * latPieces];
+    int[] addressPixels = new int[longPieces * latPieces];
     int maxAddress = maxMacAddress();
 
-    for (int i = latPieces - 1; i >= 0; i--) {
-      Double northEdge = latMax - i * latSquareAngle;
-      Double southEdge = latMax - (i + 1) * latSquareAngle;
-      for (int j = 0; j < longPieces; j++) {
-        Double eastEdge = longMax - j * longSquareAngle;
-        Double westEdge = longMax - (j + 1) * longSquareAngle;
-        double centerLat = (northEdge + southEdge) / 2.0;
-        double centerLong = (westEdge + eastEdge) / 2.0;
+    // What does not depend on the pixel is worked out before the loop: a map can have millions of them.
+    int stationCount = this.theStations.size();
+    double[] txPower_mW = new double[stationCount];
+    double[] noiseLevel_mW = new double[stationCount];
+    int[] channelColor = new int[stationCount];
+    int[] addressColor = new int[stationCount];
+    List<ToDoubleFunction<Vector3d>> pathlossFrom = new ArrayList<>();
+    for (int sta_id = 0; sta_id < stationCount; sta_id++) {
+      JE802Station aStation = this.theStations.get(sta_id);
+      JE802Phy aPhy = aStation.getPhy();
+      txPower_mW[sta_id] = aPhy.getCurrentTransmitPower_mW();
+      noiseLevel_mW[sta_id] = aPhy.getCurrentChannel().getNoiseLevel_mW();
+      channelColor[sta_id] = this.getChannelColor(aPhy.getCurrentChannelId()).getRGB();
+      addressColor[sta_id] = this.calculateAddressColor(aStation.getMac().getMacAddress(), maxAddress).getRGB();
+      pathlossFrom.add(this.theUniqueWirelessMedium.pathlossFrom(aPhy, aPhy.getCurrentChannel()));
+    }
+    double[] cosLong = new double[longPieces];
+    double[] sinLong = new double[longPieces];
+    for (int j = 0; j < longPieces; j++) {
+      double eastEdge = longMax - j * longSquareAngle;
+      double westEdge = longMax - (j + 1) * longSquareAngle;
+      double centerLong = (westEdge + eastEdge) / 2.0;
+      cosLong[j] = Math.cos(Math.toRadians(centerLong));
+      sinLong[j] = Math.sin(Math.toRadians(centerLong));
+    }
+    // transparent if received signal power is equal or BELOW noise
+    int transparent = new Color(255, true).getRGB();
 
-        Vector3d here = new Vector3d(1.0, 1.0, 1.0);
-        here.setZ(this.earthRadius);
-        here.setLatLong(centerLat, centerLong);
+    for (int i = 0; i < latPieces; i++) {
+      double northEdge = latMax - i * latSquareAngle;
+      double southEdge = latMax - (i + 1) * latSquareAngle;
+      double centerLat = (northEdge + southEdge) / 2.0;
+      double toAxis = Vector3d.earthRadius * Math.cos(Math.toRadians(centerLat));
+      double z = Vector3d.earthRadius * Math.sin(Math.toRadians(centerLat));
+      for (int j = 0; j < longPieces; j++) {
+        Vector3d here = new Vector3d(toAxis * cosLong[j], toAxis * sinLong[j], z);
 
         double aMaxRxPower_mW = Double.NEGATIVE_INFINITY;
-        JE802Station aDominantStation = null;
+        int aDominantStation = -1;
         double powerSum_mW = 0.0;
 
-        for (int sta_id = 0; sta_id < this.theStations.size(); sta_id++) { // this is faster than list iterator
-          JE802Station aStation = this.theStations.get(sta_id);
-
-          double rxPowerFromStation_mW =  aStation.getPhy().getCurrentTransmitPower_mW() * this.theUniqueWirelessMedium.calcPathloss(aStation.getPhy(), here, aStation.getPhy().getCurrentChannel());
+        for (int sta_id = 0; sta_id < stationCount; sta_id++) {
+          double rxPowerFromStation_mW = txPower_mW[sta_id] * pathlossFrom.get(sta_id).applyAsDouble(here);
           powerSum_mW += rxPowerFromStation_mW;
           if (rxPowerFromStation_mW > aMaxRxPower_mW) {
             aMaxRxPower_mW = rxPowerFromStation_mW;
-            aDominantStation = this.theStations.get(sta_id);
+            aDominantStation = sta_id;
           }
         }
-        Color powerColor;
-        Color channelColor;
-        Color addressColor;
-        if (powerSum_mW > aDominantStation.getPhy().getCurrentChannel().getNoiseLevel_mW()) {
-          // some heatmap color only if received signal power is ABOVE noise
-          powerColor = this.calculatePowerColor(powerSum_mW, this.minTxdBm, this.maxTxdBm, this.alpha);
-          channelColor = this.getChannelColor(aDominantStation.getPhy().getCurrentChannelId());
-          addressColor = this.calculateAddressColor(aDominantStation.getMac().getMacAddress(), maxAddress);
-        } else {
-          // else, transparent if received signal power is equal or BELOW noise
-          powerColor = new Color(255, true);
-          channelColor = new Color(255, true);
-          addressColor = new Color(255, true);
-        }
-        powerPixels[longPieces - j - 1][i] = powerColor;
-        channelPixels[longPieces - j - 1][i] = channelColor;
-        addressPixels[longPieces - j - 1][i] = addressColor;
+        // some heatmap color only if received signal power is ABOVE noise
+        boolean isCovered = powerSum_mW > noiseLevel_mW[aDominantStation];
+        int pixel = i * longPieces + longPieces - j - 1;
+        powerPixels[pixel] = isCovered
+            ? this.calculatePowerColor(powerSum_mW, this.minTxdBm, this.maxTxdBm, this.alpha).getRGB() : transparent;
+        channelPixels[pixel] = isCovered ? channelColor[aDominantStation] : transparent;
+        addressPixels[pixel] = isCovered ? addressColor[aDominantStation] : transparent;
       }
     }
-    this.writeImage(powerPixels, this.powerFileName);
-    this.writeImage(channelPixels, this.channelFileName);
-    this.writeImage(addressPixels, this.addressFileName);
+    this.writeImage(powerPixels, longPieces, latPieces, this.powerFileName);
+    this.writeImage(channelPixels, longPieces, latPieces, this.channelFileName);
+    this.writeImage(addressPixels, longPieces, latPieces, this.addressFileName);
   }
 
   /**
@@ -249,18 +263,18 @@ public class JE802KmlGeneratorHeatMap extends JE802KmlGenerator {
     }
 
     double current_dBm = 10 * Math.log10(current_mW);
-    Double ratio = Double.valueOf(0.0);
-    Double b = Double.valueOf(0.0);
-    Double r = Double.valueOf(0.0);
-    Double g = Double.valueOf(0.0);
+    double ratio = 0.0;
+    double b = 0.0;
+    double r = 0.0;
+    double g = 0.0;
 
     alphaValue = 150; // slightly transparent
     
     if (current_dBm > mindBm & current_dBm < maxdBm) {
       ratio = 2 * (current_dBm-mindBm) / (maxdBm - mindBm);      
-      b = Double.valueOf(Math.round(Math.min(255, Math.max(0.0, 255*(1 - ratio)))));
-      r = Double.valueOf(Math.round(Math.min(255, Math.max(0.0, 255*(ratio - 1)))));
-      g = Double.valueOf(Math.round(Math.min(255, Math.max(0.0, 255 - b - r))));
+      b = Math.round(Math.min(255, Math.max(0.0, 255*(1 - ratio))));
+      r = Math.round(Math.min(255, Math.max(0.0, 255*(ratio - 1))));
+      g = Math.round(Math.min(255, Math.max(0.0, 255 - b - r)));
     } else if (current_dBm <= mindBm) {
       // keep it all dark blue
       b=200.0;
@@ -270,7 +284,7 @@ public class JE802KmlGeneratorHeatMap extends JE802KmlGenerator {
       r = 255.0;
       g = 0.0;
     }
-    Color color = new Color(r.intValue(), g.intValue(), b.intValue(), alphaValue);
+    Color color = new Color((int) r, (int) g, (int) b, alphaValue);
     return color;
   }
 
@@ -372,29 +386,20 @@ public class JE802KmlGeneratorHeatMap extends JE802KmlGenerator {
 
   /**
    * 
-   * @param data
-   *            Matrix of color values of the image
+   * @param argb
+   *            color values of the image, row by row
    * @param fileName
    *            filename of the image to be written
    */
-  private void writeImage(final Color data[][], final String fileName) {
+  private void writeImage(final int[] argb, final int width, final int height, final String fileName) {
     File filesFolder = new File(this.resultPath+"/"+this.pathInKmz);
     if (!filesFolder.exists()) {
       filesFolder.mkdir();
     }
-    int width = data.length;
 
     if (width > 0) {
-      int height = data[0].length;
       BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-      WritableRaster wr = image.getRaster();
-      for (int i = 0; i < width; i++) {
-        for (int j = 0; j < height; j++) {
-          Color col = data[i][j];
-          int pixel[] = { col.getRed(), col.getGreen(), col.getBlue(), col.getAlpha() };
-          wr.setPixel(i, j, pixel);
-        }
-      }
+      image.setRGB(0, 0, width, height, argb, 0, width);
 
       try {
         ImageIO.write(image, "PNG", new File(this.resultPath + "/" +this.pathInKmz + fileName));

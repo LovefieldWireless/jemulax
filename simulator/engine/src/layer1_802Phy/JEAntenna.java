@@ -130,7 +130,12 @@ public class JEAntenna {
    * @return the gain in dB into the given direction
    */
   public double getGainIndBForDirection(Vector3d pathDirection, double lat, double lon, double heading) {
-    double cosine = getDirectionForLatLon(lat, lon, heading).normalize().dot(pathDirection.normalize());
+    return getGainIndB(getDirectionForLatLon(lat, lon, heading).normalize(), pathDirection);
+  }
+
+  /** The gain for callers that already know the unit vector of the beam, see {@link #getDirectionForLatLon}. */
+  public double getGainIndB(Vector3d beam, Vector3d pathDirection) {
+    double cosine = beam.dot(pathDirection.normalize());
     // Normalization can round an aligned dot product above 1; clamp before acos.
     double angle = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cosine))));
     if(gaussian) return gaussianGainAtAngle(angle);

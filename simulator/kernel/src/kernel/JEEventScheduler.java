@@ -306,7 +306,13 @@ public final class JEEventScheduler extends JEmula {
 		}
 	}
 
+	/** Simulated time for which logProgress() has already found nothing to report. */
+	private long noProgressAt = -1;
+
 	private boolean logProgress(double aNextMessage) {
+		if (this.now.getTime() == this.noProgressAt) {
+			return false; // many events share one instant
+		}
 		double aProgress = (this.now().getTimeMs() / this.theEmulationEnd.getTimeMs()) * 100.0;
 		if (aProgress >= aNextMessage) {
 			Date date = new Date();
@@ -318,6 +324,7 @@ public final class JEEventScheduler extends JEmula {
 							100);
 			return true;
 		}
+		this.noProgressAt = this.now.getTime();
 		return false;
 	}
 

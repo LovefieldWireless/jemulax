@@ -1,17 +1,13 @@
 package emulator;
 
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileWriter;
-import java.io.IOException;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.TreeMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 
 import kernel.JEEventScheduler;
 import kernel.JEmula;
+import statistics.JEStatsOutput;
 
 /**
  * Writes a per-connection time series of sent versus acknowledged packets,
@@ -37,8 +33,10 @@ public class JE802TCPRetransmissionEval extends JEmula {
 	// for naming the files accordingly
 	private Map<Integer, Map<Integer, String>> trafficTypes;
 
-	// Filenames this run has already (re)started - see evaluate() below.
-	private final Set<String> initializedFiles = new HashSet<>();
+	// One per file name, created when the file gets its first row. That also
+	// starts the file afresh, so that running a scenario again does not add its
+	// rows to those of the previous run.
+	private final Map<String, JEStatsOutput> files = new HashMap<>();
 
 	public JE802TCPRetransmissionEval(String path2Results, JEEventScheduler aScheduler) {
 		this.path2Results = path2Results;
@@ -105,27 +103,11 @@ public class JE802TCPRetransmissionEval extends JEmula {
 				double rate = (record.getAcked() > 0)
 						? (double) record.getSent() / record.getAcked() - 1.0
 						: 0.0;
-				try {
-					// Append within a run (each evaluate() call adds one
-					// time-series row) but start fresh the first time this
-					// file is touched *this run* - otherwise re-running the
-					// same scenario without deleting the old results folder
-					// silently doubles up every row from the previous run.
-					boolean appendToExisting = !initializedFiles.add(filename);
-					try (BufferedWriter writer = new BufferedWriter(new FileWriter(new File(filename), appendToExisting))) {
-						String line = theUniqueEventScheduler.now().getTimeMs() + " " + record.getSent() + " " + record.getAcked()
-								+ " " + rate + "\n";
-						writer.write(line);
-						writer.flush();
-					}
-				} catch (IOException e) {
-					// Written once per evaluation interval for the whole run,
-					// so a failure here silently punches a hole in the middle
-					// of a results file rather than truncating it visibly at
-					// the end - the worst shape for a file a student is going
-					// to plot.
-					this.error("Could not write the TCP retransmission trace to " + filename, e);
-				}
+				// A failure is fatal in there: a hole in the middle of a results
+				// file is the worst shape for a file a student is going to plot.
+				files.computeIfAbsent(filename, name -> new JEStatsOutput(Path.of(name), ""))
+						.write(theUniqueEventScheduler.now().getTimeMs() + " " + record.getSent() + " " + record.getAcked()
+								+ " " + rate);
 				record.reset();
 			}
 		}

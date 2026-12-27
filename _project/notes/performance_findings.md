@@ -39,6 +39,11 @@ Everything below sits in or under that loop.
    tiebreaker to `JEEvent.compareTo()`, and even then verify against the
    golden master — 802.11 scenarios routinely have many same-slot events, so
    losing FIFO tie-break would silently change output.
+   *Update December 2026: replaced after all, by a structure with the same
+   order.* The tree took over 40 % of the time of a busy cell. The list now has
+   a FIFO array per time, found through a hash table and served through a heap
+   of times. `JEEventListTest` runs 200 random sequences of additions, removals
+   and cancellations against the old `TreeMap` of lists.
 4. **Array-indexed handler dispatch instead of `HashMap<Integer,
    JEEventHandler>`.** Handler IDs are dense, sequential, zero-based ints
    assigned once at construction (`JEEventHandler.java:45,67`) — replace the
