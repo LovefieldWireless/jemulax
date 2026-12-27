@@ -46,6 +46,18 @@ function mapFrame(center) {
   return {axes,point,prime,sin,cos,x,y};
 }
 
+// Convert a map drag in screen pixels into a displacement on the local
+// tangent plane. The vertical scale accounts for foreshortening at the
+// centre, with a limit to avoid large jumps near the horizon.
+function panGround(point,dx,dy,metresPerPixel,azimuth,elevation) {
+  const across=-dx*metresPerPixel,along=dy*metresPerPixel/Math.max(.2,Math.sin(elevation));
+  const c=Math.cos(azimuth),s=Math.sin(azimuth);
+  const [east,north]=enu(point);
+  const offset=add(add(point,east,across*c+along*s),north,along*c-across*s);
+  // Project back to the ellipsoid after each step, including at the date line.
+  return mapFrame(offset).point;
+}
+
 // Nearest positive intersection with WGS84. Scale Z to turn it into a sphere.
 function earthHit(p,ray) {
   const z=A*A/(B*B)-1;
@@ -216,7 +228,7 @@ function arcVector(a,b,t) {
   return add(mul(a,Math.cos(angle*t)),unit(side),Math.sin(angle*t));
 }
 
-function flightCamera(from,to,progress,inspect=false) {
+function flightCamera(from,to,progress,inspect=false,northUp=false) {
   if(progress<=0) return from;
   if(progress>=1) return to;
   const t=progress*progress*(3-2*progress);
@@ -247,7 +259,7 @@ function flightCamera(from,to,progress,inspect=false) {
   const surface=1/Math.sqrt((direction[0]**2+direction[1]**2)/(A*A)+direction[2]**2/(B*B));
   if(lengthOf(eye)<surface+2) eye=mul(direction,surface+2);
   const forward=unit(sub(center,eye));
-  const up=inspect ? unit(center) : arcVector(from.basis[1],to.basis[1],t);
+  const up=inspect ? unit(center) : northUp ? enu(center)[1] : arcVector(from.basis[1],to.basis[1],t);
   let right=cross(forward,up);
   if(lengthOf(right)<1e-6) {
     const axis=arcVector(from.basis[0],to.basis[0],t);

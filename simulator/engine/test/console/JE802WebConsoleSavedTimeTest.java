@@ -9,6 +9,24 @@ import org.junit.jupiter.api.io.TempDir;
 
 class JE802WebConsoleSavedTimeTest {
     @TempDir Path folder;
+
+    @Test void selected_scenario_uses_its_configured_folder_and_recorded_xml() throws Exception {
+        Path source = folder.resolve("my-simulations/scenarios/examples/Sample.xml");
+        String output = "group/Run #2";
+        Path dir = Files.createDirectories(folder.resolve("results").resolve(output));
+        Files.writeString(dir.resolve("timeline.html"), "legacy");
+        assertEquals("", JE802WebConsole.savedViewerUrl(folder, output, source));
+        Path data = Files.writeString(dir.resolve("timeline.js"),
+                "window.JEMULA_TIMELINE={\"scenario\":\"file:/tmp/my-simulations/scenarios/examples/Sample.xml\"};");
+        assertEquals("/saved/group/Run%20%232/timeline.html", JE802WebConsole.savedViewerUrl(folder, output, source));
+        assertEquals("", JE802WebConsole.savedViewerUrl(folder, output, folder.resolve("my-simulations/scenarios/other/Sample.xml")));
+        Files.writeString(dir.resolve("index.html"), "viewer");
+        Files.writeString(data, "window.JEMULA_TIMELINE={\"scenario\":\"file:/tmp/console-runs/run-1/Sample.xml\"};");
+        assertEquals("/saved/group/Run%20%232/index.html", JE802WebConsole.savedViewerUrl(folder, output, source));
+        assertEquals("", JE802WebConsole.savedViewerUrl(folder, output, source.resolveSibling("Other.xml")));
+        assertEquals("", JE802WebConsole.savedViewerUrl(folder, "../results/" + output, source));
+    }
+
     @Test void saved_runs_prefer_index_and_still_support_older_folders() throws Exception {
         Path legacy = Files.writeString(folder.resolve("timeline.html"), "old viewer");
         assertEquals(legacy, SavedResults.savedPage(folder));

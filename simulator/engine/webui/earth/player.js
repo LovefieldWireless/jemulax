@@ -19,7 +19,14 @@ async function main() {
   const photo='__CAMPUS_PHOTO__';
   if(photo) $('imagery').title='Request Esri imagery outside the local campus photo while following or exploring';
   const terrain=await elevationModel('__HEIGHT_GRID__');
-  const {gl,mesh,begin,draw}=await renderer(canvas,redraw,photo,terrain);
+  const cache=sharedTileCache(count=>{
+    $('tileCount').textContent=count===null?'Memory only':count.toLocaleString()+(count===1?' tile saved':' tiles saved');
+    $('clearTiles').disabled=count===0;
+  });
+  $('clearTiles').onclick=()=>cache.clear();
+  cache.refresh();
+  const updateElevation=onlineElevation(cache,terrain,()=>{updateLocation();redraw();});
+  const {gl,mesh,begin,draw}=await renderer(canvas,redraw,photo,terrain,cache);
   const scene=fleet ? readFleet(JSON.parse($('orbitData').textContent)) : readKml('__KML_BASE64__',epoch);
   const {tracks,ground}=scene;
   if(!tracks.length || !(end>start)) throw Error('No devices or playback interval in this export.');
@@ -29,14 +36,18 @@ async function main() {
     track.satellite ? completeOrbit(track,start,end) : !track.orbit);
   const defaultSpeed=fleet ? 10 : orbital ? 5 : 1;
   const state={t:start,lap:0,playing:true,speed:defaultSpeed,loop:false,follow:!fleet,selected:0,
-    labels:fleet?'selected':'all',path:fleet?'selected':'off',beams:fleet?'off':'always',atmosphere:true,
-    axis:false,imagery:false,terrain:true,focus:null,buildings:false,ground:'off',north:false};
+    labels:'off',path:fleet?'selected':'off',beams:fleet?'off':'always',atmosphere:true,
+    placeNames:false,imagery:true,terrain:true,buildings:true,
+    focus:null,ground:'off',north:false,daylight:true,progressive:true,tileCache:true};
   const sceneTime=()=>state.t+state.lap*(end-start);
   const sceneUtc=()=>epoch+sceneTime()*1000;
   const raised=p=>state.terrain ? terrain.lift(p) : p;
   const models=new Map(), person=__PERSON_MESH_JSON__, tower=__TOWER_MESH_JSON__;
   const dots=new Float32Array(tracks.length*3), cloud=mesh(dots,false,true);
   const cones=mesh([],true,true), beamEdges=mesh([],false,true);
+  const omni=track=>!track.satellite && Number(track.data?.beamHalfAngle_deg)>=180;
+  const marker=scene.omniRadius>0 && tracks.some(omni) ? omnidirectionalMarker() : null;
+  const omniBand=marker && mesh(marker.band), omniArcs=marker && mesh(marker.arcs);
   const axis=mesh([0,0,-B*1.24,0,0,B*1.24]);
   const equator=mesh(Array.from({length:361},(_,i)=>rotateZ([A+3500,0,0],i*DEG)).flat());
   const picker=$('target');
@@ -54,31 +65,30 @@ async function main() {
     }
   }
   picker.replaceChildren(options);
-  const count=satellites.length;
-  $('status').textContent=(count ? count.toLocaleString()+(count===1?' satellite':' satellites')+' · ' : '')+
-    (tracks.length-count)+' ground'+(fleet?' · SGP4':'');
-  if(scene.catalogue) $('status').title=scene.catalogue.snapshot||'';
+  if(scene.catalogue?.snapshot) picker.title=scene.catalogue.snapshot;
   $('beams').disabled=fleet;
   if(continuous) $('loop').title='Continue in orbit preview after the recording. Turn off to return to the recorded orbit.';
   if(fleet) $('beams').title='The catalogue contains no beam pointing data';
   let buildings;
   if(__BUILDINGS_ENABLED__) {
     const button=$('buildings'), encoded='__BUILDING_MESH__';
-    button.hidden=false;
-    button.disabled=true;
-    button.title='Loading local geometry';
     try {
       if(!encoded) throw Error('No building mesh for this site. Set buildingMesh on JE802Animation.');
       buildings=await buildingMesh(encoded);
+      buildings.bounds=buildingBounds(buildings.points);
       buildings.mesh=mesh(buildings.points);
       delete buildings.points;
-      button.title=buildings.count+' building features · © swisstopo';
-      button.disabled=false;
+      button.title+=' Includes '+buildings.count+' bundled building features.';
     } catch(error) {
-      button.title=error.message;
-      button.textContent='Buildings unavailable';
+      // A missing optional model must leave the online layer usable.
+      buildings=null;
+      button.title+=' Local models unavailable. '+error.message;
     }
   }
+  const swiss=await swissCatalogue('__SWISS_INDEX__').catch(()=>null);
+  const drawBuildings=onlineBuildings(cache,terrain,{gl,mesh,draw},redraw,buildings,swiss);
+  const layerIndex=await swissLayerIndex('__SWISS_LAYER_INDEX__');
+  const layers=swissMapLayers(layerIndex,cache,terrain,{gl,mesh,draw},redraw);
   if(Object.keys(ground).length) {
     const select=$('ground');
     select.hidden=false;
@@ -130,13 +140,24 @@ async function main() {
     }
   }
 
+  function drawOmni(track) {
+    const axes=enu(track.position), basis=axes.map(v=>mul(v,scene.omniRadius));
+    const center=add(track.display,axes[2],.25);
+    const color=track.orbit ? [.15,.94,1] : [1,.74,.14];
+    draw(omniBand,gl.TRIANGLE_STRIP,center,basis,color,.95);
+    draw(omniArcs,gl.LINES,center,basis,color,.48);
+  }
+
   function drawBeams() {
     const faces=[], edges=[];
     const overview=orbital && !state.follow && !state.focus;
     for(const track of tracks) {
       if(!beamVisible(track,state.beams,sceneTime())) continue;
       const beam=beamAt(track,state.t,state.lap ? stations : null);
-      if(!beam) continue;
+      if(!beam) {
+        if(marker && omni(track)) drawOmni(track);
+        continue;
+      }
       const segments=tracks.length>8 && (!overview || track.satellite) ? 16 : 48;
       const ring=coneRim(track.display,beam,segments,!track.satellite);
       if(!ring) continue;
@@ -178,7 +199,7 @@ async function main() {
   }
 
   let lastTarget=0;
-  function overview(solar=false) {
+  function overview() {
     flight=null;
     if(state.selected>=0) lastTarget=state.selected;
     state.focus=null;
@@ -194,12 +215,6 @@ async function main() {
     state.azimuth=Math.atan2(ecliptic[1],ecliptic[0]);
     state.elevation=Math.asin(clamp(ecliptic[2],-.96,.96));
     state.range=19200000;
-    if(solar) {
-      const sun=rotateX(rotateZ(sky.sun,sky.gmst),-sky.tilt);
-      state.azimuth=Math.atan2(sun[1],sun[0])+PI-.405;
-      state.elevation=0;
-      state.range=20400000;
-    }
     if(!fleet) {state.selected=-1;state.path='all';}
     sync();
   }
@@ -213,9 +228,13 @@ async function main() {
     const target=tracks[state.selected];
     state.range=target.satellite ? (fleet?1500000:1800000) : orbital?180000:300;
     state.elevation=.9;
-    state.azimuth=target.satellite && !state.north ? .42 : 0;
+    state.north=!inspect;
+    state.azimuth=0;
     if(inspect) {
-      state.range=target.satellite ? 190000 : displaySize(target)*2.3;
+      // Keep the surrounding terrain in view at a ground station, independent
+      // of its physical dish diameter.
+      state.range=target.satellite ? 190000 :
+        orbital && target.kind==='groundStation' ? 22000 : displaySize(target)*2.3;
       state.elevation=target.satellite ? .4 : .32;
       state.azimuth=target.satellite ? -.12 : -.65;
     }
@@ -230,7 +249,8 @@ async function main() {
 
   function displaySize(track) {
     if(track.satellite) return 20000;
-    if(orbital && track.kind==='groundStation') return state.follow ? 9600 : 4800;
+    // Only Overview needs oversized dishes to keep them visible from space.
+    if(orbital && track.kind==='groundStation' && !state.follow && !state.focus) return 4800;
     return Number(track.data.earthScale_m);
   }
 
@@ -319,6 +339,7 @@ async function main() {
     }
     if(state.selected>=0) label(state.selected);
     if(state.labels==='all') for(let i=0;i<tracks.length;i++) if(i!==state.selected) label(i);
+    layers.labels(ctx,project,occupied,state);
   }
 
   function updatePositions() {
@@ -344,12 +365,16 @@ async function main() {
       canvas.height=overlay.height=height;
     }
     const utc=sceneUtc(), sky=skyAt(utc);
+    const progress=flight ? (performance.now()-flight.started)/flight.duration : 1;
+    if(progress>=1) flight=null;
+    const target=tracks[state.selected];
+    const point=state.focus || (state.follow && !target.satellite ? positionAt(target,state.t) : null);
+    updateElevation(flight?null:point,state.range,state);
     updatePositions();
     camera=cameraAt(sky);
     if(flight) {
-      const progress=(performance.now()-flight.started)/flight.duration;
-      camera=flightCamera(flight.from,camera,progress,state.inspect);
-      if(state.terrain && progress<1) {
+      camera=flightCamera(flight.from,camera,progress,state.inspect,flight.northUp);
+      if(state.terrain) {
         const up=enu(camera.eye)[2], ground=terrain.lift(terrain.surfaceFrame(camera.eye).point);
         const clearance=dot(sub(camera.eye,ground),up);
         if(clearance<2) {
@@ -359,14 +384,14 @@ async function main() {
           camera.basis=[right,cross(right,forward),forward];
         }
       }
-      if(progress>=1) flight=null;
+      camera.flying=true;
     }
     const north=state.follow || state.focus ? enu(camera.center)[1] : Z;
     const angle=Math.atan2(dot(camera.basis[0],north),dot(camera.basis[1],north))/DEG;
     $('needle').setAttribute('transform','rotate('+angle+' 20 20)');
     $('northLabel').setAttribute('transform','rotate('+(-angle)+' 20 5.8)');
     begin(camera,sky,state);
-    if(state.axis) {
+    if(state.path!=='off') {
       draw(axis,gl.LINES,ZERO,IDENTITY,[.95,.95,.87],.9);
       draw(equator,gl.LINE_STRIP,ZERO,IDENTITY,[.58,.79,.97],.62);
     }
@@ -385,6 +410,8 @@ async function main() {
         DEG*(+data.earthHeading_deg||0))),size));
       draw(models.get(track.kind),gl.TRIANGLES,track.display,basis,null,1,1);
     }
+    layers.render(flight?null:point,state);
+    drawBuildings(flight?null:point,state);
     if(state.buildings && buildings && lengthOf(sub(camera.eye,buildings.origin))<30000)
       draw(buildings.mesh,gl.TRIANGLES,raised(buildings.origin),buildings.basis,undefined,.84,2);
     drawPaths(sky);
@@ -397,22 +424,28 @@ async function main() {
     dirty=false;
   }
 
-  function sync() {
-    const pressed=(id,value)=>$(id).setAttribute('aria-pressed',String(value));
-    const mode=state.focus ? 'Explore' : state.inspect ? 'Inspect' : state.follow ? 'Follow' : 'Overview';
-    const next=!state.follow ? 'Follow' : state.inspect || fleet ? 'Overview' : 'Inspect';
-    const button=$('cameraMode');
-    button.textContent='View: '+(state.focus ? 'Follow' : mode);
-    button.title='Switch to '+next;
-    button.setAttribute('aria-label',mode+' camera. Switch to '+next);
-    pressed('terrain',state.terrain);
-    $('dem').hidden=!state.terrain;
+  function updateLocation() {
     $('place').hidden=!state.focus;
     if(state.focus) {
       const [lon,lat]=terrain.coordinates(state.focus);
       $('place').textContent=lat.toFixed(3)+'°, '+lon.toFixed(3)+'°'+
         (state.terrain?' · '+Math.round(terrain.height(lon,lat)).toLocaleString()+' m':'');
     }
+  }
+
+  const switches=['atmosphere','daylight','terrain','buildings','imagery',
+    'placeNames','progressive','tileCache'];
+  function sync() {
+    const pressed=(id,value)=>$(id).setAttribute('aria-pressed',String(value));
+    const mode=state.focus ? 'Explore' : state.inspect ? 'Inspect' : state.follow ? 'Follow' : 'Overview';
+    const next=!state.follow ? 'Follow' : state.inspect || fleet ? 'Overview' : 'Inspect';
+    const button=$('cameraMode');
+    button.textContent='View: '+(state.focus ? 'Follow' : mode);
+    button.title='Switch to '+next+'. Drag to orbit, Shift + drag to pan, scroll to zoom.';
+    button.setAttribute('aria-label',mode+' camera. Switch to '+next);
+    $('dem').hidden=!state.terrain;
+    updateLocation();
+    $('terrainCredits').hidden=!state.terrain;
     if(!fleet) picker.options[0].hidden=picker.options[0].disabled=state.follow;
     picker.value=String(state.selected);
     for(const key of ['path','labels']) {
@@ -420,12 +453,14 @@ async function main() {
       pressed(key,mode!=='off');
       $(key).textContent=(key==='path'?'Orbits':'Labels')+(fleet?': '+mode[0].toUpperCase()+mode.slice(1):'');
     }
-    for(const key of ['axis','atmosphere','imagery','buildings','loop']) pressed(key,state[key]);
+    for(const key of [...switches,'loop']) pressed(key,state[key]);
     pressed('beams',state.beams!=='off');
     $('beams').textContent='Beams: '+state.beams[0].toUpperCase()+state.beams.slice(1);
-    if(!fleet) $('beams').title='Cycle Off → Always → Activities. Activities shows each device only in animation samples containing a transmission.';
-    $('swiss').hidden=!state.terrain && !state.buildings && !photo;
+    if(marker) $('beams').title='Rings illustrate omnidirectional antennas, not measured coverage. Activities shows only transmitting devices.';
+    else if(!fleet) $('beams').title='Cycle Off → Always → Activities. Activities shows each device only in animation samples containing a transmission.';
+    $('swiss').hidden=!state.terrain && !(buildings && state.buildings) && !photo;
     $('esri').hidden=!state.imagery;
+    $('buildingCredits').hidden=!state.buildings;
     $('play').textContent=state.playing?'Ⅱ':'▶';
     $('play').setAttribute('aria-label',state.playing?'Pause':'Play');
     $('speed').value=String(state.speed);
@@ -434,6 +469,7 @@ async function main() {
 
   function select(index) {
     const from=state.follow && index>=0 && index!==state.selected ? camera : null;
+    const northUp=state.north && !state.inspect && state.azimuth===0;
     const inspectPose=state.inspect ? {elevation:state.elevation} : null;
     if(inspectPose && tracks[state.selected]?.satellite && tracks[index]?.satellite) {
       inspectPose.azimuth=state.azimuth;
@@ -447,23 +483,17 @@ async function main() {
     if(from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       updatePositions();
       const to=cameraAt(skyAt(sceneUtc()));
-      flight={from,started:performance.now(),
+      flight={from,northUp,started:performance.now(),
         duration:1200+Math.min(1000,lengthOf(sub(from.eye,to.eye))/10000)};
     }
     sync();
   }
   picker.onchange=()=>select(Number(picker.value));
-  $('terrain').onclick=()=>{state.terrain=!state.terrain;sync();};
-  $('alps').onclick=()=>{
-    state.terrain=true;
-    explore(ecef(7.985,46.555),14500,2.68,.27);
-  };
   $('cameraMode').onclick=()=>{
     if(!state.follow) follow();
     else if(!state.inspect && !fleet) follow(true);
     else overview();
   };
-  $('sun').onclick=()=>overview(true);
   $('north').onclick=()=>{
     flight=null;
     state.north=true;
@@ -488,9 +518,8 @@ async function main() {
     state.beams=({off:'always',always:'activities',activities:'off'})[state.beams];
     sync();
   };
-  for(const key of ['axis','atmosphere','imagery','buildings'])
+  for(const key of switches)
     $(key).onclick=()=>{state[key]=!state[key];sync();};
-  $('axis').textContent='Earth axis · '+(skyAt(epoch).tilt/DEG).toFixed(2)+'°';
   $('legendToggle').onclick=()=>{
     const hidden=$('legendControls').hidden=!$('legendControls').hidden;
     $('legendToggle').textContent=hidden?'+':'−';
@@ -516,14 +545,42 @@ async function main() {
     else follow();
   };
 
+  function pan(dx,dy) {
+    if(!dx && !dy) return;
+    let point=state.focus, {range,azimuth,elevation}=state;
+    if(!point) {
+      // In Overview the centre is inside Earth. From orbit, the centre
+      // may be a satellite. Start on the visible ground along the sight line.
+      if(!camera.local || camera.flying) {
+        const {eye,basis}=camera,hit=earthHit(eye,basis[2]);
+        if(Number.isFinite(hit)) {
+          point=add(eye,basis[2],hit);
+          range=hit;
+        } else point=terrain.surfaceFrame(camera.eye).point;
+        const [east,north,up]=enu(point);
+        azimuth=Math.atan2(-dot(basis[0],north),dot(basis[0],east));
+        elevation=Math.asin(clamp(-dot(basis[2],up),.04,1));
+      } else point=terrain.surfaceFrame(camera.center).point;
+    }
+    const scale=2*range*camera.extent[0]/innerWidth;
+    const focus=panGround(point,dx,dy,scale,azimuth,elevation);
+    if(!state.focus) explore(focus,range,azimuth,elevation);
+    else {
+      state.focus=focus;
+      updateLocation();
+      redraw();
+    }
+  }
+
   function zoom(factor) {
     flight=null;
-    state.range=clamp(state.range*factor,state.focus?500:state.follow?3:A*1.02,80000000);
+    state.range=clamp(state.range*factor,state.focus || state.follow ? 3 : A*1.02,80000000);
     redraw();
   }
   $('zoomIn').onclick=()=>zoom(.65);
   $('zoomOut').onclick=()=>zoom(1/.65);
   canvas.ondblclick=e=>{
+    if(e.shiftKey) return;
     const {eye,extent,basis}=camera;
     const ray=apply(basis,[(2*e.clientX/innerWidth-1)*extent[0],(1-2*e.clientY/innerHeight)*extent[1],1]);
     const hit=earthHit(eye,ray);
@@ -536,7 +593,7 @@ async function main() {
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,[e.clientX,e.clientY]);
-    click=pointers.size===1?[e.clientX,e.clientY]:null;
+    click=pointers.size===1 && !e.shiftKey ? [e.clientX,e.clientY] : null;
   };
   canvas.onpointermove=e=>{
     const last=pointers.get(e.pointerId);
@@ -547,6 +604,9 @@ async function main() {
     if(pointers.size===2) {
       const other=Array.from(pointers.values()).find(p=>p!==pointers.get(e.pointerId));
       zoom(Math.hypot(last[0]-other[0],last[1]-other[1])/Math.max(1,Math.hypot(x-other[0],y-other[1])));
+    } else if(pointers.size===1 && e.shiftKey) {
+      click=null;
+      pan(x-last[0],y-last[1]);
     } else {
       if(click && Math.hypot(x-click[0],y-click[1])>4) click=null;
       state.azimuth-=(x-last[0])*.006;

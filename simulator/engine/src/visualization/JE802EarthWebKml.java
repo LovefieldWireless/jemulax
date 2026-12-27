@@ -81,6 +81,9 @@ final class JE802EarthWebKml {
             String id="tower-"+r+"-"+g+"-"+b;
             if(towerColors.add(id))style(document,id,String.format(Locale.ROOT,"ff%02x%02x%02x",b,g,r),"00000000","0");
         }
+        // The player uses the same illustrative radius for fixed and moving omnidirectional radios.
+        double omniRadius = Math.min(medium.getCoverageRange_m(), 1000);
+        metadata(child(document, "ExtendedData"), "omniRadius_m", String.valueOf(omniRadius));
         Element devices = folder(document, "Devices — native 3D polygons", true);
         Element antennas = folder(document, "Antenna beams and footprints — geometric illustration", true);
         for (JE802Station station : stations) {
@@ -104,7 +107,7 @@ final class JE802EarthWebKml {
             metadata(data,"directionZ",String.valueOf(sampled.getDirection().getZ()));
             if(configured.hasTrace()) metadata(data,"antennaTrace",configured.getTrace().toJson());
             device(scene, location, device);
-            antenna(folder(antennas, device.name(), true), station, location);
+            antenna(folder(antennas, device.name(), true), station, location, omniRadius);
         }
         if (!"false".equals(animation.getAttribute("showHeatmaps"))) heatmaps(document);
         appendSnapshot(document, new JE802LinksKml(doc, stations, number(animation, "maxThrp", 5)).createDOM());
@@ -262,12 +265,11 @@ final class JE802EarthWebKml {
         return distance > .01 ? origin.add(ray.scale(distance)) : null;
     }
 
-    private void antenna(Element parent, JE802Station station, Geo location) {
+    private void antenna(Element parent, JE802Station station, Geo location, double radius) {
         Vector3d origin = new Vector3d(station.getXLocation(time), station.getYLocation(time), station.getZLocation(time));
         JEAntenna antenna = station.getPhy().getAntenna().at(time.getTimeMs(),origin);
         if (!antenna.isDirectional()) {
             List<Geo> circle = new ArrayList<>();
-            double radius = Math.min(medium.getCoverageRange_m(), 1000);
             for (int i = 0; i < BEAM_SEGMENTS; i++) {
                 double angle = i * 2 * Math.PI / BEAM_SEGMENTS;
                 circle.add(location.offset(radius * Math.cos(angle), radius * Math.sin(angle), 0));

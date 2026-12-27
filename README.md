@@ -11,10 +11,10 @@ Your scenarios and custom MAC algorithms live in `my-simulations/`; simulation
 output goes into `results/`.
 
 Geographic exports target **Google Earth Web**: devices, satellite solar panels,
-and antenna beams are native KML polygons in one self-contained KML or KMZ file.
+and antenna beams are native KML polygons in one self-contained KMZ file.
 Try the [Bern satellite example](my-simulations/scenarios/examples/JemulaX_Bern_Downlink_3D.xml),
 or the [moving satellite pass](my-simulations/scenarios/examples/JemulaX_Bern_Satellite_Pass.xml)
-with mobility traces, time-stamped KML, and offline JemulaX Earth playback.
+with time-stamped mobility traces and offline JemulaX Earth playback.
 The [64-satellite constellation](my-simulations/scenarios/examples/JemulaX_Constellation_64.xml)
 adds 64 inclined, non-polar orbital planes; see the [constellation guide](docs/satellite-constellation.md).
 The [real Starlink example](docs/starlink-constellation.md) uses a pinned
@@ -22,9 +22,11 @@ The [real Starlink example](docs/starlink-constellation.md) uses a pinned
 
 ![JemulaX Earth satellite constellation](docs/assets/JemulaX-Earth.png)
 
-[JemulaX Earth](docs/earth-player.md) generates a self-contained WebGL 2 player.
-Explore the tilted globe, satellite models, beams and antenna dishes, or turn on
-local swisstopo buildings in the ETH Zurich example.
+[JemulaX Earth](docs/earth-player.md) is a self-contained WebGL 2 player.
+Follow a satellite with north at the top, inspect a ground station or
+use **Shift + drag** to explore the map. The bundled maps and tracks work
+offline. The player shares downloaded tiles across simulations opened
+at the same console address in the same browser profile.
 
 ## Get started
 
@@ -39,12 +41,20 @@ From the project folder, start the browser console:
 | Windows PowerShell | `.\jemula.cmd` | `.\jemula-docker.cmd` |
 | macOS / Linux | `./jemula.sh` | `./jemula-docker.sh` |
 
-Open <http://localhost:8080/>, choose an example scenario, and press **Run**.
-The console shows the run log, results, and packet timeline. It also compiles
-your custom algorithms before each run.
+Open <http://localhost:8080/> and select **Jemula802GettingStarted**.
+Scenarios with saved results appear first in bold. Selecting one opens its
+results immediately. **Setup edits are saved to the selected XML file.**
+To keep the original settings, copy the scenario and give it a separate
+results folder before editing.
+
+Under **Generate**, choose **Timeline**, **Google Earth**, **3D Spectrum**
+or **3D Animation** in any combination supported by the scenario. Enabling
+3D Spectrum selects power reception, which can change packet results.
+Press **Run** to compile your custom algorithms and start the simulation.
+Follow progress in the log below the controls.
 
 To reopen a run locally, open `results/<run>/index.html`. Use **View** to
-switch between Animation, Throughput, Delay, the packet timeline and any
+switch between Timeline, Throughput, Delay, 3D Spectrum, 3D Animation and any
 additional plots available for that run.
 
 See the **[JemulaX User Guide](USER_GUIDE.md)** for a first-run walkthrough,
@@ -105,11 +115,13 @@ Zimmerwald listener to illustrate NAV reservations.
 
 The timeline opens at 5 ms, shows transmitting and NAV-setting stations, and
 uses the station names from XML. It follows the system theme until a manual
-choice is saved. Station and top-control panels hide after three seconds
-and can be pinned by double-clicking their triangle buttons.
+choice is saved. Station names overlay the timeline. Use the arrow below
+the time axis to hide or restore them. The upper-left arrow folds the
+console setup. Reloading restores the scenario and view in the current tab.
+Double-click the top triangle to pin or unpin the toolbar.
 
 Generated JemulaX Earth players and their track files live in each result folder's
-`animation/` subfolder. Choose **View > Animation** in `index.html` to open
+`animation/` subfolder. Choose **View > 3D Animation** in `index.html` to open
 the embedded player. See the [user guide](USER_GUIDE.md) for the controls,
 timing assumptions and example parameters.
 
@@ -127,7 +139,7 @@ Thresholds are configurable synthetic defaults; the model is not hardware valida
 Click the packet timeline zoom value to type a duration in us, ms, s, min or h.
 Invalid values are ignored.
 
-The optional **View > Spectrum 3D** display shows received packet energy over
+The optional **View > 3D Spectrum** display shows received packet energy over
 frequency and time, with a blue-to-red power scale, a total-power step trace,
 and a packet inspection slider. Try
 [`JemulaX_Spectrum_ThreeChannels_RTS_CTS.xml`](my-simulations/scenarios/examples/JemulaX_Spectrum_ThreeChannels_RTS_CTS.xml).
@@ -136,9 +148,14 @@ Enable it with `recordSpectrum="true"` on `JEWirelessChannels` using
 
 ## Geographic exports
 
-Use **Options > Download kmz** for the self-contained Google Earth snapshot.
-**View > Animation** opens JemulaX Earth playback when `exportTrajectory="true"`.
-Try the [mobile ETH Zurich example](my-simulations/scenarios/examples/JemulaX_ETH_Zurich_Mobile.xml).
+**Google Earth** saves a self-contained KMZ snapshot in the results folder.
+**3D Animation** generates the interactive player independently. Open it
+from **View > 3D Animation** in Getting Started or the
+[mobile ETH Zurich example](my-simulations/scenarios/examples/JemulaX_ETH_Zurich_Mobile.xml).
+**3D terrain** combines bundled elevation with online detail. **Buildings**
+shows local and online models, including trees and infrastructure in
+Switzerland. Both switches start on. See the [map controls and cache guide](docs/earth-player.md#online-detail-and-lighting).
+
 With heatmaps enabled, the KMZ includes black and white ground planes and a
 semi-transparent received-power layer. White and power are enabled by default.
 

@@ -4,16 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const assert = require('node:assert/strict');
-const directory = path.resolve('results/JemulaX_Sat01_Bern_RTS_CTS');
+const directory = path.resolve(process.env.JEMULA_TEST_RESULTS || 'results','JemulaX_Sat01_Bern_RTS_CTS');
 // Isolate each browser profile and page so repeated runs cannot retain stale state.
 const testDirectory = fs.mkdtempSync(path.resolve('results/timeline-navigation-'));
 const run = path.join(testDirectory, 'Current');
 fs.mkdirSync(run);
 const target = path.join(run, 'index.html');
-fs.writeFileSync(path.join(testDirectory, 'jemulax-runs.js'), 'window.JEMULAX_SAVED_RUNS = '+JSON.stringify([
-  {name:'Current',timestamp:100,page:'index.html'},
-  {name:'Sibling #2',timestamp:200,page:'timeline.html'}
-]));
 fs.copyFileSync(path.join(directory, 'timeline.js'), path.join(run, 'timeline.js'));
 if (process.argv.includes('--txop')) {
   fs.appendFileSync(path.join(run, 'timeline.js'), `
@@ -69,25 +65,19 @@ window.addEventListener('load', async function() {
   const canvas = document.getElementById('canvas');
   const dialog = document.getElementById('stationDialog');
   try {
-    const saved = document.getElementById('savedSimulation');
-    check(saved.length===2 && !saved.disabled && saved.value==='../Current/index.html','Local picker keeps the current run selected');
-    check(saved.options[0].value==='../Sibling%20%232/timeline.html','Newer legacy sibling links use encoded folder names');
-    let siblings=['Current','Copied'];
-    window.showDirectoryPicker=async ({mode})=>{
-      check(mode==='read','Read-only folder access');
-      return {async *values(){
-        for (const name of siblings) yield {name,kind:'directory',async getFileHandle(key){
-          return {name:key,getFile:async()=>new File(['window.JEMULA_TIMELINE = {}'],key)};
-        }};
-      }};
-    };
-    await window.jemulaWatchResults();
-    check([...saved.options].some(option=>option.value==='../Copied/index.html'),'Manual folder copy discovered');
-    siblings.pop();
-    await window.jemulaRefreshSaved();
-    check(saved.length===1 && saved.disabled && saved.value==='../Current/index.html','Removed folder dropped');
-    await window.jemulaWatchResults();
-    check(saved.length===2 && saved.value==='../Current/index.html','Stop watching restores the local catalogue');
+    const heading = document.getElementById('scenarioTitle');
+    check(heading.offsetWidth && heading.textContent==='JemulaX_Sat01_Bern_RTS_CTS','Result header shows the selected scenario');
+    check(heading.closest('.scenarioHeading').textContent.startsWith('Current Scenario: '),'Scenario caption is shown');
+    check(!document.getElementById('savedSimulation'),'No second scenario picker');
+    const menu = document.getElementById('tabs').textContent;
+    check(menu.includes('3D Spectrum') && menu.includes('3D Animation'),'View menu labels');
+    check(!/Open Folder|Download kmz|Options|Grid/i.test(menu),'Top menu contains only views');
+    const theme=document.getElementById('themeSelect');
+    check(theme && theme.closest('#runHeader') && theme.value===document.documentElement.dataset.theme,'Theme is selected in the header');
+    function switchTheme() {
+      theme.value=theme.value==='dark'?'light':'dark';
+      theme.dispatchEvent(new Event('change'));
+    }
     check(count()==='Stations: 4/78','Transmitting and NAV stations initially visible');
     const navToggle=document.getElementById('navBtn');
     check(!navToggle.disabled && navToggle.getAttribute('aria-pressed')==='false' && !navToggle.classList.contains('on'),'NAV hidden by default, toggle available');
@@ -121,10 +111,26 @@ window.addEventListener('load', async function() {
       sessionStorage.clear();
     } else {
       sessionStorage.expected=document.documentElement.dataset.theme==='light'?'dark':'light';
-      document.getElementById('themeBtn').click();
+      switchTheme();
       location.reload();
       return;
     }
+    const foldNames=document.getElementById('stationToggle');
+    const names=document.getElementById('stationOverlay');
+    check(foldNames.getAttribute('aria-expanded')==='true' && foldNames.querySelector('svg'),'Station names start visible');
+    const span=document.getElementById('zoomText').textContent;
+    foldNames.click();
+    // Headless virtual time advances timers independently of CSS animation frames.
+    names.getAnimations().forEach(animation=>animation.finish());
+    check(foldNames.getAttribute('aria-expanded')==='false' && getComputedStyle(names).opacity==='0','Names slide out');
+    freshLabels();window.dispatchEvent(new Event('resize'));
+    check(!window.testLabels.some(l=>l.text==='Ground Station Bern'),'Hidden names stay hidden after resize');
+    foldNames.click();
+    check(document.getElementById('zoomText').textContent===span,'Toggling names preserves the time window');
+    await new Promise(resolve=>setTimeout(resolve,3500));
+    freshLabels();
+    window.dispatchEvent(new Event('resize'));
+    check(window.testLabels.some(l=>l.text==='Ground Station Bern' && l.x===9),'Station names stay visible after inactivity');
     check(window.testLabels.some(l=>l.text==='10/15'),'Backoff slots and CW label');
     check(window.testLabels.every(l=>!l.text.startsWith('NAV ')),'NAV triangles have no labels');
     const toggle=document.getElementById('labelsBtn');
@@ -139,7 +145,7 @@ window.addEventListener('load', async function() {
     const systemMode=window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
     check(mode!==systemMode,'Override survives system preference');
     check(getComputedStyle(document.body).backgroundColor===(mode==='light'?'rgb(236, 236, 244)':'rgb(24, 26, 34)'),'Rendered theme');
-    document.getElementById('themeBtn').click();
+    switchTheme();
     check(document.documentElement.dataset.theme!==mode,'Manual override');
     document.getElementById('stationsBtn').click();
     document.getElementById('stationsAll').click();
@@ -215,6 +221,9 @@ window.addEventListener('load', async function() {
     const frameText='data '+firstData[8];
     const beforePan=window.testLabels.find(label=>label.text===frameText);
     check(beforePan,'Frame label visible before pan');
+    const title=window.testLabels.find(l=>l.text===original.stationNames[station]);
+    check(title && title.x===9 && beforePan.x===2,
+      'Station names overlay the timeline and leave the full width for packets');
     freshLabels();document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
     const afterPan=window.testLabels.find(label=>label.text===frameText);
     check(afterPan && afterPan.x===beforePan.x,'Frame label sticks to visible left edge while frame scrolls');
@@ -245,25 +254,37 @@ window.addEventListener('load', async function() {
     window.jemulaApply(original);window.jemulaSelectTab(0);
     check(!document.querySelector('#tabs [role="menuitem"]').disabled,'Recorded timeline becomes selectable again');
     check(window.jemulaGridEnabled(),'Grid visible by default');
-    const options=document.querySelector('#tabs .menuHelp');options.click();
-    let gridItem=Array.from(document.querySelectorAll('#tabs [role="menuitemcheckbox"]')).find(item=>item.textContent.startsWith('Grid'));
-    check(gridItem && gridItem.getAttribute('aria-checked')==='true','Grid option reflects enabled state');
+    const gridItem=document.querySelector('#toolbar #gridBtn');
+    check(gridItem && gridItem.getAttribute('aria-pressed')==='true','Timeline grid button is enabled');
     window.testAxisLabels.length=0;gridItem.click();
-    check(!window.jemulaGridEnabled() && window.testAxisLabels.length===0,'Grid option also hides time labels');
-    options.click();gridItem.click();
-    check(window.jemulaGridEnabled() && window.testAxisLabels.length>0,'Grid option restores time labels');
+    check(!window.jemulaGridEnabled() && !window.testAxisLabels.length && gridItem.getAttribute('aria-pressed')==='false','Grid hides time labels');
+    gridItem.click();
+    check(window.jemulaGridEnabled() && window.testAxisLabels.length>0,'Grid restores time labels');
     window.jemulaSelectTab(delayTab);
-    check(document.querySelector('#tabs [role="menuitemcheckbox"]').hidden,'Grid option hidden outside Timeline');
+    check(!gridItem.offsetWidth,'Grid hidden outside Timeline');
     window.jemulaSelectTab(0);
-    check(!document.querySelector('#tabs [role="menuitemcheckbox"]').hidden,'Grid option restored in Timeline');
+    check(gridItem.offsetWidth,'Grid restored in Timeline');
     check(window.testErrors.length===0,'No viewer JavaScript errors: '+window.testErrors.join('; '));
-    const geometryOnly=JSON.parse(JSON.stringify(window.JEMULA_TIMELINE));
-    geometryOnly.scenario='default-animation-check.xml';geometryOnly.packets=false;
-    geometryOnly.animationFile='animation/check.html';
-    geometryOnly.plots=[{title:'Throughput',series:[{x:[0],y:[0]}]}];
-    window.jemulaSelectTab(0);
-    window.jemulaApply(geometryOnly);
-    check(!document.getElementById('animation').hidden,'No throughput defaults to Animation');
+    const empty={...original,scenario:'empty.xml',packets:false,plots:[],spectrumEnabled:false,animationFile:''};
+    window.jemulaApply(empty);
+    const plots=document.getElementById('plots');
+    check(!plots.hidden && plots.textContent==='(results not available)','No view is available');
+    check(!document.querySelector('#tabs .currentView'),'No disabled view appears selected');
+    const disabled=[...document.querySelectorAll('#tabs .viewMenuPanel button:disabled')].map(el=>el.textContent);
+    check(disabled.join('|')==='Timeline|Throughput|Delay|3D Spectrum|3D Animation','All standard views stay listed');
+    const center=el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;};
+    check(Math.abs(center(plots)-center(plots.firstElementChild))<2,'Empty message is centered');
+    const selected=()=>document.querySelector('#tabs .currentView')?.textContent;
+    window.jemulaApply({...empty,animationFile:'animation/check.html'});
+    check(selected()==='3D Animation' && !document.getElementById('animation').hidden,'Animation alone opens directly');
+    window.jemulaApply({...empty,spectrumEnabled:true,animationFile:'animation/check.html'});
+    check(selected()==='3D Spectrum' && !document.getElementById('spectrum').hidden,'First available 3D view opens');
+    window.jemulaApply({...empty,spectrumEnabled:true,plots:[{title:'Delay',series:[]}]});
+    check(selected()==='Delay' && !plots.hidden,'Delay opens before 3D views');
+    window.jemulaApply({...empty,animationFile:'animation/check.html',plots:[{title:'Throughput',series:[{x:[0],y:[0]}]}]});
+    check(selected()==='Throughput','First available plot opens even with zero values');
+    window.jemulaApply({...original,animationFile:'animation/check.html'});
+    check(selected()==='Timeline','Recorded timeline comes first');
     document.body.dataset.testResult='PASS';
   } catch(error) {document.body.dataset.testResult='FAIL: '+error.message;}
 });
@@ -272,7 +293,7 @@ fs.writeFileSync(target, html);
 try {
 const result = spawnSync(chrome, ['--headless', '--disable-gpu',
   '--user-data-dir='+path.join(testDirectory, 'chrome-profile'), '--window-size=1200,800',
-  '--virtual-time-budget=4000', '--dump-dom', 'file:///'+target.replaceAll('\\','/')],
+  '--virtual-time-budget=8500', '--dump-dom', 'file:///'+target.replaceAll('\\','/')],
   {encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
 if (result.error) throw result.error;
 const outcome = (result.stdout || '').match(/data-test-result="([^"]*)"/);

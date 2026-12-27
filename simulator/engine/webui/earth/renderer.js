@@ -143,7 +143,8 @@ void main(){
     if(tile.x>1.5) tile.x-=tiles.z/tiles.w;
     if(inside(tile)){
       vec4 texel=texture(detail,tile);
-      base=mix(base,texel.rgb,texel.a);
+      vec2 edge=min(tile,1.-tile);
+      base=mix(base,texel.rgb,texel.a*smoothstep(0.,.11,min(edge.x,edge.y)));
     }
   }
   if(nearby && campusUV.z>0.){
@@ -180,15 +181,18 @@ void main(){
 const sceneVertex=`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 rgb;
+layout(location=2) in vec4 placement;
+uniform bool instanced;
 uniform mat3 camera, basis;
 uniform vec3 offset;
 uniform vec2 extent;
 uniform float size;
 out vec3 tint, eye;
 void main(){
-  eye=basis*position+offset;
+  vec3 point=instanced ? position*placement.w+placement.xyz : position;
+  eye=basis*point+offset;
   vec3 p=eye*camera;
-  tint=rgb;
+  tint=instanced ? rgb*(.83+.33*fract(dot(placement.xy,vec2(.13,.17)))) : rgb;
   gl_Position=vec4(p.xy/extent,0.,p.z);
   gl_PointSize=size;
 }`;
@@ -202,7 +206,7 @@ uniform int mode;
 uniform vec3 sun, up;
 void main(){
   vec3 c=tint;
-  if(mode==1 || mode==2){
+  if(mode==1 || mode==2 || mode==4){
     vec3 n=normalize(cross(dFdx(eye),dFdy(eye)));
     float facing=dot(n,up);
     if(mode==2) c=mix(vec3(.77,.81,.84),vec3(.42,.55,.64),smoothstep(.1,.5,facing));
@@ -216,47 +220,42 @@ void main(){
 
 // Optional opt-in Esri detail, sampled in the globe shader over the NASA base.
 // Keep requests bounded when scrubbing time or following a fast-moving target.
-function imagery(gl,redraw) {
-  const width=6, pixels=width*256;
+function imagery(gl,redraw,cache) {
+  const pixels=6*256;
   const atlas=document.createElement('canvas');
   atlas.width=atlas.height=pixels;
   const ctx=atlas.getContext('2d');
-  let previous='', changed=-Infinity, version=0, tiles=[0,0,0,0], dirty=false, timer;
+  let tiles=[0,0,0,0], dirty=false;
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
-  return (point,range,enabled)=>{
-    if(!enabled || range>9000000) return [0,0,0,0];
-    const normal=enu(point)[2], lat=Math.asin(normal[2]);
-    const n=2**clamp(Math.floor(Math.log2(125000000*Math.cos(lat)/range)),1,19);
-    const x=Math.round((.5+Math.atan2(normal[1],normal[0])/TAU)*n)-width/2;
-    const y=Math.round((.5-Math.asinh(Math.tan(lat))/TAU)*n)-width/2;
-    const key=[x,y,n].join('/');
-    if(previous!==key && performance.now()-changed<950) {
-      clearTimeout(timer);
-      timer=setTimeout(redraw,960-(performance.now()-changed));
-    } else if(previous!==key) {
-      const request=++version;
-      previous=key;
-      changed=performance.now();
+  function clear() {
+    tiles=[0,0,0,0];
+    redraw();
+  }
+  async function load({area,progressive,report,request,signal}) {
+    const {x,y,n,width}=area;
+    let first=true;
+    function show() {
       tiles=[x,y,n,width];
-      ctx.clearRect(0,0,pixels,pixels);
       dirty=true;
-      for(let i=0;i<width;i++) for(let j=0;j<width;j++) {
-        if(y+j<0 || y+j>=n) continue;
-        const image=new Image();
-        image.crossOrigin='anonymous';
-        image.onload=()=>{
-          if(version!==request) return;
-          ctx.drawImage(image,256*i,256*j,256,256);
-          dirty=true;
-          redraw();
-        };
-        image.src='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'
-          +Math.log2(n)+'/'+(y+j)+'/'+((x+i+n)%n);
-      }
+      redraw();
     }
+    const {count,total}=await request(area,(image,i,j)=>{
+      if(first) ctx.clearRect(0,0,pixels,pixels);
+      first=false;
+      ctx.drawImage(image,256*i,256*j);
+      if(progressive) show();
+    });
+    if(signal.aborted) return;
+    if(!count) clear();
+    else show();
+    report(!count?'Offline imagery':count<total?'Partial imagery':'');
+  }
+  const update=tileLayer(cache,false,load,clear);
+  return (point,range,state)=>{
+    update(point,range,state);
     if(dirty) {
       gl.activeTexture(gl.TEXTURE1);
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
@@ -266,7 +265,7 @@ function imagery(gl,redraw) {
   };
 }
 
-async function renderer(canvas,redraw,photo,terrain) {
+async function renderer(canvas,redraw,photo,terrain,cache) {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
   if(!gl) throw Error('This viewer needs WebGL 2. Enable hardware acceleration in your browser.');
   const program=(vertex,fragment)=>{
@@ -290,13 +289,14 @@ async function renderer(canvas,redraw,photo,terrain) {
   const globe=program(globeVertex,globeFragment), scene=program(sceneVertex,sceneFragment);
   const relief=program(reliefVertex,globeFragment.replace('precision highp float;','#define RELIEF\nprecision highp float;'));
   const land=gl.createBuffer(), elements=gl.createBuffer();
-  let focus,triangles=0;
+  let focus,triangles=0,revision=-1;
   function drawRelief(camera,state) {
     const local=camera.local && state.range<350000;
     const target=local ? camera.center : null;
     gl.bindBuffer(gl.ARRAY_BUFFER,land);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
-    if(focus===undefined || (!!target!==!!focus) || (target && lengthOf(sub(target,focus))>650)) {
+    if(revision!==terrain.revision || (!!target!==!!focus) || (target && lengthOf(sub(target,focus))>650)) {
+      revision=terrain.revision;
       const grid=terrainGrid(terrain,target);
       gl.bufferData(gl.ARRAY_BUFFER,grid.vertices,gl.STATIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,grid.indices,gl.STATIC_DRAW);
@@ -340,7 +340,7 @@ async function renderer(canvas,redraw,photo,terrain) {
     texture(gl.TEXTURE4,'data:image/jpeg;base64,__SWISS_TEXTURE__'),
     texture(gl.TEXTURE5,'data:image/jpeg;base64,__ALPS_TEXTURE__'),
     photo && texture(gl.TEXTURE3,'data:image/jpeg;base64,'+photo)]);
-  const detail=imagery(gl,redraw);
+  const detail=imagery(gl,redraw,cache);
   let eye;
   function begin(camera,sky,state) {
     eye=camera.eye;
@@ -350,13 +350,16 @@ async function renderer(canvas,redraw,photo,terrain) {
     const origin=[eye[0]/A,eye[1]/A,eye[2]/B];
     const matrix=camera.basis.flat();
     const groundView=state.follow || !!state.focus;
-    const tiles=detail(camera.center,state.range,state.imagery && groundView);
+    const tiles=detail(groundView && !camera.flying ? camera.center : null,state.range,state);
+    // Move the light with the viewing target. The sky rotation, orbit epoch
+    // and recorded positions continue to use the simulation clock.
+    const sun=state.daylight ? apply(enu(groundView?camera.center:eye),[-.48,.36,.8]) : sky.sun;
     for(const program of [globe,relief,scene]) {
       if(program===relief && !state.terrain) continue;
       gl.useProgram(program.id);
       gl.uniformMatrix3fv(program.camera,false,matrix);
       gl.uniform2fv(program.extent,camera.extent);
-      gl.uniform3fv(program.sun,sky.sun);
+      gl.uniform3fv(program.sun,sun);
       if(program!==scene) {
         gl.uniform3fv(program.origin,origin);
         gl.uniform1f(program.surface,dot(origin,origin)-1);
@@ -387,8 +390,8 @@ async function renderer(canvas,redraw,photo,terrain) {
       }
     }
   }
-  function mesh(data,colors=false,dynamic=false) {
-    const buffer=gl.createBuffer(), stride=colors?6:3;
+  function mesh(data,colors=false,dynamic=false,stride=colors?6:3) {
+    const buffer=gl.createBuffer();
     const item={buffer,colors,update(values) {
       const points=values instanceof Float32Array ? values : new Float32Array(values);
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -417,6 +420,7 @@ async function renderer(canvas,redraw,photo,terrain) {
     gl.uniform1f(scene.alpha,alpha);
     gl.uniform1f(scene.size,size*devicePixelRatio);
     gl.uniform1i(scene.mode,mode);
+    gl.uniform1i(scene.instanced,mode===4);
     if(mode===2) {
       // Resolve the nearest facade first so transparent walls don't expose
       // interior triangles or depend on the order of the original tiles.
@@ -426,7 +430,15 @@ async function renderer(canvas,redraw,photo,terrain) {
       gl.colorMask(true,true,true,true);
     }
     gl.depthMask(alpha>=1);
-    gl.drawArrays(primitive,first,count);
+    if(mode===4) {
+      gl.bindBuffer(gl.ARRAY_BUFFER,item.instances.buffer);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2,4,gl.FLOAT,false,16,0);
+      gl.vertexAttribDivisor(2,1);
+      gl.drawArraysInstanced(primitive,first,count,item.instances.count);
+      gl.vertexAttribDivisor(2,0);
+      gl.disableVertexAttribArray(2);
+    } else gl.drawArrays(primitive,first,count);
   }
   return {gl,mesh,begin,draw};
 }

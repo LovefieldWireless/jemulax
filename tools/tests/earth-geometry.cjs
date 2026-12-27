@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const dir=path.resolve(__dirname,'../../simulator/engine/webui');
 const sandbox=vm.createContext({Blob, Response, DecompressionStream, TextDecoder, atob});
-for(const file of ['geometry','models','terrain'])
+for(const file of ['geometry','models','terrain','tiles','buildings','swiss-buildings','swiss-layers'])
   vm.runInContext(fs.readFileSync(path.join(dir,'earth',file+'.js'),'utf8'),sandbox);
 const {A,B,DEG,SPIN,ecef,skyAt,positionAt,beamAt,coneRim,earthHit,rotateZ,deviceMesh,buildingMesh} =
   vm.runInContext('({A,B,DEG,SPIN,ecef,skyAt,positionAt,beamAt,coneRim,earthHit,rotateZ,deviceMesh,buildingMesh})',sandbox);
@@ -77,6 +77,10 @@ for(const t of [12,16]){
 for(const kind of ['satellite','mobile','cellTower','accessPoint','groundStation']){
   const values=deviceMesh(kind,require(path.join(dir,'person-mesh.json')),require(path.join(dir,'cell-tower-mesh.json')));
   assert(values.length>0 && values.length%18===0 && values.every(Number.isFinite));
+  if(kind==='groundStation') {
+    const east=values.filter((_,i)=>i%6===0);
+    close(Math.max(...east)-Math.min(...east),1); // Scale parameter is diameter, not radius.
+  }
 }
 (async()=>{
   const terrain=await sandbox.elevationModel(fs.readFileSync(path.join(dir,'earth/terrain.gz')).toString('base64'));
@@ -95,11 +99,86 @@ for(const kind of ['satellite','mobile','cellTower','accessPoint','groundStation
   assert(grid.indices.length>0 && grid.indices.every(i=>i<grid.vertices.length/6));
   const middle=(grid.vertices.length-6)/2;
   close(Math.hypot(...grid.vertices.slice(middle,middle+3)),terrain.height(7.985,46.555),.01);
+  // Terrarium encodes a signed elevation in the red/green channels.
+  const {tileWindow,terrariumHeights,terrainPatch}=sandbox;
+  assert.deepEqual([...terrariumHeights([127,255,255,255,129,3,128,255])],[0,259.5]);
+  assert.equal(tileWindow(ecef(0,88),9000,true),null);
+  const honolulu=ecef(-157.8583,21.3069);
+  const area=tileWindow(honolulu,22080,true);
+  assert.deepEqual([area.zoom,area.x,area.y],[11,124,898]);
+  assert.equal(tileWindow(honolulu,22080,true,true).zoom,9);
+  assert.equal(tileWindow(honolulu,100,true).zoom,14);
+  const saved=terrain.height(-157.8583,21.3069);
+  const data=new Float32Array(1024*1024).fill(543.25);
+  terrain.setDetail([terrainPatch(area,data)]);
+  close(terrain.height(-157.8583,21.3069),543.25);
+  close(Math.hypot(...terrain.lift(honolulu).map((v,i)=>v-honolulu[i])),543.25);
+  const detail=sandbox.terrainGrid(terrain,honolulu);
+  close(detail.vertices[(detail.vertices.length-6)/2+5],543.25);
+  terrain.setDetail([]);
+  close(terrain.height(-157.8583,21.3069),saved);
+
+  // Adjacent antimeridian tiles interpolate across their shared boundary.
+  const seam=tileWindow(ecef(180,0),10000,true);
+  for(let row=0;row<1024;row++) {
+    data.fill(100,row*1024,row*1024+512);
+    data.fill(200,row*1024+512,row*1024+1024);
+  }
+  terrain.setDetail([terrainPatch(seam,data)]);
+  close(terrain.height(-180,0),150);
+  close(terrain.height(180,0),150);
+  data.fill(NaN);
+  close(terrain.height(180,0),0);
+  terrain.setDetail([]);
+  const layers=await sandbox.swissLayerIndex(fs.readFileSync(path.join(dir,'earth/swiss-layers.gz')).toString('base64'));
+  assert.equal(layers.models.length,3);
+  for(const [key,extension] of [['trees','i3dm'],['infrastructure','b3dm'],['names','glb']]) {
+    assert.equal(layers[key](-157.8583,21.3069,500).length,0);
+    for(const [lon,lat] of [[7.447,46.948],[8.5482,47.3764]]) {
+      const jobs=layers[key](lon,lat,500);
+      assert(jobs.length>0 && jobs.every(job=>job.url.startsWith('https://3d.geo.admin.ch/') && job.url.endsWith('.'+extension)));
+    }
+  }
+  const swiss=await sandbox.swissCatalogue(fs.readFileSync(path.join(dir,'earth/swiss-buildings.gz')).toString('base64'));
+  for(const [lon,lat,uri] of [[6.143,46.204,'sb2_0/9/20/126.b3dm'],[7.447,46.948,'sb3_0/11/635/1166.b3dm'],
+      [8.5482,47.3764,'sb3_0/11/1334/1609.b3dm']]) {
+    const jobs=swiss.nearby(ecef(lon,lat));
+    assert(jobs.length>0 && jobs.length<=34);
+    assert(jobs.some(job=>job.distance===0 && job.key.endsWith(uri)));
+    const tile={parts:[{longitude:lon,latitude:lat,end:3}],vertices:new Float32Array([1,2,3])};
+    swiss.index(tile);
+    const ids=new Set(jobs.map(job=>job.id));
+    assert.equal(sandbox.positionBuildings(tile,null,new Set()).length,3);
+    assert.equal(sandbox.positionBuildings(tile,null,ids).length,0);
+    tile.parts[0].bundled=true;
+    assert.equal(sandbox.positionBuildings(tile,null,new Set()).length,0);
+  }
+  assert(!swiss.nearby(ecef(8.5482,47.3764)).some(job=>job.key.endsWith('/1335/1608.b3dm')));
+  assert.equal(swiss.nearby(ecef(-157.8583,21.3069)).length,0);
   const site=ecef(8.5482,47.3764);
+  const pan=sandbox.panGround;
+  // North up, dragging right moves the target west. Turn east and the
+  // same gesture moves it north. A ground pan never accumulates altitude.
+  const [lon,lat]=terrain.coordinates(pan(site,100,0,1,0,Math.PI/2));
+  assert(lon<8.5482);
+  close(lat,47.3764);
+  const north=pan(site,100,0,1,Math.PI/2,.3);
+  assert(terrain.coordinates(north)[1]>47.3764);
+  close(Math.hypot(...north.map((v,i)=>v-site[i])),100,1e-4);
+  assert(terrain.coordinates(pan(ecef(179.9999,0),-100,0,1,0,0))[0]<-179);
+  const downhill=pan(site,0,10,1,0,0);
+  close(Math.hypot(...downhill.map((v,i)=>v-site[i])),50,1e-4);
+  close(Math.hypot(...terrain.surfaceFrame(downhill).point.map((v,i)=>v-downhill[i])),0);
   terrain.levelSite(site);
   close(terrain.height(8.5482,47.3764),449,2);
   close(terrain.height(8.55,47.3764),terrain.height(8.5482,47.3764));
   close(Math.hypot(...terrain.lift(site).map((v,i)=>v-site[i])),terrain.height(8.5482,47.3764));
+  const fineSite=tileWindow(site,400,true);
+  terrain.setDetail([terrainPatch(fineSite,new Float32Array(1024*1024).fill(512))]);
+  close(terrain.height(8.55,47.3764),512);
+  close(Math.hypot(...terrain.lift(site).map((v,i)=>v-site[i])),512);
+  terrain.setDetail([]);
+  close(terrain.height(8.5482,47.3764),449,2);
   const buildings=await buildingMesh(fs.readFileSync(path.join(dir,'eth-zurich.gz')).toString('base64'));
   assert.equal(buildings.count,296);
   assert.equal(buildings.points.length,307294*9);
@@ -109,6 +188,17 @@ for(const kind of ['satellite','mobile','cellTower','accessPoint','groundStation
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
 // Absolute simulation time controls activity independently of camera/track steps.
+const marker=sandbox.omnidirectionalMarker();
+assert.equal(marker.band.length,97*6);
+assert.equal(marker.arcs.length,48*12);
+for(let i=0;i<marker.band.length;i+=6) {
+  close(Math.hypot(...marker.band.slice(i,i+3)),1);
+  close(Math.hypot(...marker.band.slice(i+3,i+6)),.98);
+}
+for(let i=0;i<marker.arcs.length;i+=3) {
+  close(Math.hypot(...marker.arcs.slice(i,i+3)),1);
+  assert(marker.arcs[i+2]>=0);
+}
 const visible=(mode,t)=>sandbox.beamVisible({activity:[[1000,2000],[3000,5000]],step:true},mode,t);
 assert(!visible('off',10));
 assert(visible('always',0));

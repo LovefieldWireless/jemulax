@@ -18,11 +18,20 @@ async function elevationModel(encoded) {
     }
   }
   if(offset!==raw.length) throw Error('Unexpected terrain size');
-  let site;
+  let site, detail=[], revision=0;
+  function setDetail(patches) {
+    detail=patches;
+    revision++;
+    if(site) {
+      const {point}=site;
+      site=null;
+      levelSite(point);
+    }
+  }
   function height(lon,lat) {
     if(lon>180) lon-=360;
     if(lon< -180) lon+=360;
-    let result=0;
+    let result=0,localSpacing=Infinity;
     for(const grid of layers) {
       const {width:w,height:h,bounds:b,values:v}=grid;
       const x=(lon-b[0])*grid.dx,y=(lat-b[1])*grid.dy;
@@ -32,7 +41,14 @@ async function elevationModel(encoded) {
       const z=(1-c)*((1-a)*v[k]+a*v[k+1])+c*((1-a)*v[k+w]+a*v[k+w+1]);
       const weight=grid===layers[0]?1:Math.min(1,Math.min(x,y,w-1-x,h-1-y)/16);
       result+=(z-result)*weight;
+      if(detail.length && grid!==layers[0]) {
+        const metres=A*DEG/grid.dy;
+        localSpacing=weight===1 ? metres : 1/((1-weight)/localSpacing+weight/metres);
+      }
     }
+    // Prefer the embedded Swiss grids when their spacing is finer. Both
+    // sources fade at the edges, including transitions back to offline data.
+    for(const patch of detail) result=patch.sample(lon,lat,result,localSpacing);
     if(site && Math.abs(lon-site.lon)<.2 && Math.abs(lat-site.lat)<.03) {
       const distance=Math.hypot((lon-site.lon)*site.east,(lat-site.lat)*A*DEG);
       const t=clamp((distance-850)/1350,0,1);
@@ -93,7 +109,40 @@ async function elevationModel(encoded) {
     }
     return Number.isFinite(hit)?add(eye,ray,hit):null;
   }
-  return {height,lift,levelSite,coordinates,pick,surfaceFrame};
+  return {height,lift,levelSite,coordinates,pick,surfaceFrame,setDetail,
+    get revision(){return revision;},
+    get spacing(){return detail.at(-1)?.spacing ?? Infinity;}};
+}
+
+// Sample the complete mosaic across tile boundaries. Missing neighbours and
+// the outside rim fade into the preview or the embedded grid over 16 pixels.
+function terrainPatch({x,y,n,width,spacing},values) {
+  const size=width*256, world=n*256;
+  const latitude=row=>Math.atan(Math.sinh(PI*(1-2*row/n)))/DEG;
+  const south=latitude(y+width),north=latitude(y);
+  const valid=(i,j)=>i>=0 && i<width && j>=0 && j<width && Number.isFinite(values[(j*size+i)*256]);
+  const margins=[];
+  for(let j=0;j<width;j++) for(let i=0;i<width;i++)
+    margins.push([valid(i-1,j),valid(i+1,j),valid(i,j-1),valid(i,j+1)]);
+  function sample(lon,lat,below,localSpacing) {
+    if(lat<south || lat>north || spacing>=localSpacing) return below;
+    let u=((.5+lon/360)*n-x)*256-.5;
+    if(u< -world/2) u+=world;
+    if(u>world/2) u-=world;
+    if(u<0 || u>=size-1) return below;
+    const v=((.5-Math.asinh(Math.tan(lat*DEG))/TAU)*n-y)*256-.5;
+    if(v<0 || v>=size-1) return below;
+    const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=j*size+i;
+    const z=(1-b)*((1-a)*values[k]+a*values[k+1])+b*((1-a)*values[k+size]+a*values[k+size+1]);
+    if(!Number.isFinite(z)) return below;
+    const edges=margins[(j>>8)*width+(i>>8)];
+    const distance=Math.min(16,edges[0]?16:u%256,edges[1]?16:255-u%256,
+      edges[2]?16:v%256,edges[3]?16:255-v%256);
+    const t=clamp(distance/16,0,1);
+    const finer=clamp((localSpacing-spacing)/spacing,0,1);
+    return below+(z-below)*t*t*(3-2*t)*finer;
+  }
+  return {spacing,sample};
 }
 
 // A single indexed grid spans the visible region. Tight spacing near a ground
@@ -102,12 +151,13 @@ async function elevationModel(encoded) {
 function terrainGrid(model,focus) {
   const [lon,lat]=focus?model.coordinates(focus):[0,0];
   const anchor=focus || ZERO;
+  const step=clamp(model.spacing,10,42);
   function axis(center,span,metres,limit) {
     if(!focus) return Array.from({length:span*4+1},(_,i)=>i*.5-span);
     const positive=[];
     for(let d=0;d<Math.min(span*metres,2700000);) {
       const rate=d<22000 ? .018 : d<140000 ? .04 : .075;
-      d+=Math.max(42,d*rate);
+      d+=Math.max(step,d*rate);
       positive.push(d/metres);
     }
     const values=positive.map(d=>center-d).reverse().concat(center,positive.map(d=>center+d));

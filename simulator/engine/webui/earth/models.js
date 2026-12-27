@@ -25,9 +25,11 @@ function readKml(encoded,epoch) {
   if(xml.querySelector('parsererror')) throw Error('Invalid trajectory KML');
   const get=(e,key)=>e.getElementsByTagName(key)[0]?.textContent;
   const tracks=[], ground={};
+  let omniRadius=0;
   for(const metadata of xml.getElementsByTagName('ExtendedData')) {
     const data=Object.fromEntries(Array.from(metadata.getElementsByTagName('Data'),
       node=>[node.getAttribute('name'),get(node,'value')]));
+    if(data.omniRadius_m) omniRadius=Number(data.omniRadius_m);
     if(!data.earthModel) continue;
     const placemark=metadata.parentNode;
     const moving=!!data.trajectoryPlayback;
@@ -70,7 +72,7 @@ function readKml(encoded,epoch) {
     }
     if(vertices.length) ground[key]={vertices,origin,alpha};
   }
-  return {tracks,ground};
+  return {tracks,ground,omniRadius};
 }
 
 // Unit meshes in local east, north, up axes, shared by all devices of a kind.
@@ -131,6 +133,21 @@ function deviceMesh(kind,person,tower) {
     }
   }
   return out;
+}
+
+// An omnidirectional antenna has no pointing axis. Show its full azimuth
+// with a horizontal ring and two faint circular arcs above the ground.
+function omnidirectionalMarker(segments=96) {
+  const band=[], arcs=[];
+  for(let i=0;i<=segments;i++) {
+    const angle=TAU*i/segments, x=Math.cos(angle), y=Math.sin(angle);
+    band.push(x,y,0, .98*x,.98*y,0);
+    if(i<segments/2) {
+      const next=TAU*(i+1)/segments, u=Math.cos(next), v=Math.sin(next);
+      arcs.push(x,0,y, u,0,v, 0,x,y, 0,u,v);
+    }
+  }
+  return {band,arcs};
 }
 
 async function buildingMesh(encoded) {
