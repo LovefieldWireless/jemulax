@@ -122,7 +122,7 @@
   "antenna_steering_limit_deg": 60,
   "period_s": 5725.7117702602345,
   "duration_ms": 5725712,
-  "epoch": "2026-12-05T12:00:00Z",
+  "epoch": "2026-12-15T12:00:00Z",
   "model": "circular two-body, rotating spherical Earth",
   "limitations": "No J2, drag, maneuvers, terrain, or TLE/SGP4 fitting",
   "description": "Synthetic constellation for geometry visualization. No continuous-service, collision-avoidance or radio-link validation.",
@@ -136,7 +136,7 @@
       "plane_offset_deg": 0.664512451,
       "phase_deg": -10.0,
       "mac_address": 2,
-      "raan_epoch_relative_deg": 314.54271110672676,
+      "raan_epoch_relative_deg": 314.5427111067267,
       "samples": 1000
     },
     {
@@ -148,7 +148,7 @@
       "plane_offset_deg": 8.164512451,
       "phase_deg": 87.5,
       "mac_address": 3,
-      "raan_epoch_relative_deg": 322.04271110672676,
+      "raan_epoch_relative_deg": 322.0427111067267,
       "samples": 1000
     },
     {
@@ -220,7 +220,7 @@
       "plane_offset_deg": 53.164512451,
       "phase_deg": 672.5,
       "mac_address": 9,
-      "raan_epoch_relative_deg": 7.042711106726722,
+      "raan_epoch_relative_deg": 7.042711106726707,
       "samples": 1000
     },
     {
@@ -232,7 +232,7 @@
       "plane_offset_deg": 60.664512451,
       "phase_deg": 770.0,
       "mac_address": 10,
-      "raan_epoch_relative_deg": 14.54271110672672,
+      "raan_epoch_relative_deg": 14.542711106726712,
       "samples": 1000
     },
     {
@@ -244,7 +244,7 @@
       "plane_offset_deg": 68.164512451,
       "phase_deg": 867.5,
       "mac_address": 11,
-      "raan_epoch_relative_deg": 22.042711106726717,
+      "raan_epoch_relative_deg": 22.042711106726703,
       "samples": 1000
     },
     {
@@ -256,7 +256,7 @@
       "plane_offset_deg": 75.664512451,
       "phase_deg": 965.0,
       "mac_address": 12,
-      "raan_epoch_relative_deg": 29.54271110672672,
+      "raan_epoch_relative_deg": 29.542711106726706,
       "samples": 1000
     },
     {
@@ -268,7 +268,7 @@
       "plane_offset_deg": 83.164512451,
       "phase_deg": 1062.5,
       "mac_address": 13,
-      "raan_epoch_relative_deg": 37.04271110672671,
+      "raan_epoch_relative_deg": 37.0427111067267,
       "samples": 1000
     },
     {
@@ -280,7 +280,7 @@
       "plane_offset_deg": 90.664512451,
       "phase_deg": 1160.0,
       "mac_address": 14,
-      "raan_epoch_relative_deg": 44.54271110672671,
+      "raan_epoch_relative_deg": 44.5427111067267,
       "samples": 1000
     },
     {
@@ -292,7 +292,7 @@
       "plane_offset_deg": 98.164512451,
       "phase_deg": 1257.5,
       "mac_address": 15,
-      "raan_epoch_relative_deg": 52.042711106726735,
+      "raan_epoch_relative_deg": 52.04271110672671,
       "samples": 1000
     },
     {
@@ -304,7 +304,7 @@
       "plane_offset_deg": 105.664512451,
       "phase_deg": 1355.0,
       "mac_address": 16,
-      "raan_epoch_relative_deg": 59.54271110672671,
+      "raan_epoch_relative_deg": 59.542711106726685,
       "samples": 1000
     },
     {
@@ -316,7 +316,7 @@
       "plane_offset_deg": 113.164512451,
       "phase_deg": 1452.5,
       "mac_address": 17,
-      "raan_epoch_relative_deg": 67.04271110672671,
+      "raan_epoch_relative_deg": 67.0427111067267,
       "samples": 1000
     },
     {
@@ -328,7 +328,7 @@
       "plane_offset_deg": 120.664512451,
       "phase_deg": 1550.0,
       "mac_address": 18,
-      "raan_epoch_relative_deg": 74.54271110672671,
+      "raan_epoch_relative_deg": 74.5427111067267,
       "samples": 1000
     },
     {
@@ -340,7 +340,7 @@
       "plane_offset_deg": 128.164512451,
       "phase_deg": 1647.5,
       "mac_address": 19,
-      "raan_epoch_relative_deg": 82.04271110672673,
+      "raan_epoch_relative_deg": 82.04271110672671,
       "samples": 1000
     },
     {
@@ -352,7 +352,7 @@
       "plane_offset_deg": 135.664512451,
       "phase_deg": 1745.0,
       "mac_address": 20,
-      "raan_epoch_relative_deg": 89.54271110672674,
+      "raan_epoch_relative_deg": 89.54271110672673,
       "samples": 1000
     },
     {
@@ -364,7 +364,7 @@
       "plane_offset_deg": 143.164512451,
       "phase_deg": 1842.5,
       "mac_address": 21,
-      "raan_epoch_relative_deg": 97.04271110672674,
+      "raan_epoch_relative_deg": 97.04271110672671,
       "samples": 1000
     },
     {
@@ -376,7 +376,7 @@
       "plane_offset_deg": 150.664512451,
       "phase_deg": 1940.0,
       "mac_address": 22,
-      "raan_epoch_relative_deg": 104.54271110672673,
+      "raan_epoch_relative_deg": 104.54271110672671,
       "samples": 1000
     },
     {
@@ -388,7 +388,7 @@
       "plane_offset_deg": 158.164512451,
       "phase_deg": 2037.5,
       "mac_address": 23,
-      "raan_epoch_relative_deg": 112.04271110672674,
+      "raan_epoch_relative_deg": 112.04271110672673,
       "samples": 1000
     },
     {
@@ -400,7 +400,7 @@
       "plane_offset_deg": 165.664512451,
       "phase_deg": 2135.0,
       "mac_address": 24,
-      "raan_epoch_relative_deg": 119.54271110672674,
+      "raan_epoch_relative_deg": 119.54271110672671,
       "samples": 1000
     },
     {
@@ -412,7 +412,7 @@
       "plane_offset_deg": 173.164512451,
       "phase_deg": 2232.5,
       "mac_address": 25,
-      "raan_epoch_relative_deg": 127.04271110672674,
+      "raan_epoch_relative_deg": 127.04271110672671,
       "samples": 1000
     },
     {
@@ -460,7 +460,7 @@
       "plane_offset_deg": 203.164512451,
       "phase_deg": 2622.5,
       "mac_address": 29,
-      "raan_epoch_relative_deg": 157.04271110672676,
+      "raan_epoch_relative_deg": 157.04271110672673,
       "samples": 1000
     },
     {
@@ -472,7 +472,7 @@
       "plane_offset_deg": 210.664512451,
       "phase_deg": 2720.0,
       "mac_address": 30,
-      "raan_epoch_relative_deg": 164.54271110672676,
+      "raan_epoch_relative_deg": 164.54271110672673,
       "samples": 1000
     },
     {
@@ -484,7 +484,7 @@
       "plane_offset_deg": 218.164512451,
       "phase_deg": 2817.5,
       "mac_address": 31,
-      "raan_epoch_relative_deg": 172.04271110672673,
+      "raan_epoch_relative_deg": 172.0427111067267,
       "samples": 1000
     },
     {
@@ -508,7 +508,7 @@
       "plane_offset_deg": 233.164512451,
       "phase_deg": 3012.5,
       "mac_address": 33,
-      "raan_epoch_relative_deg": 187.0427111067267,
+      "raan_epoch_relative_deg": 187.04271110672667,
       "samples": 1000
     },
     {
@@ -520,7 +520,7 @@
       "plane_offset_deg": 240.664512451,
       "phase_deg": 3110.0,
       "mac_address": 34,
-      "raan_epoch_relative_deg": 194.54271110672673,
+      "raan_epoch_relative_deg": 194.5427111067267,
       "samples": 1000
     },
     {
@@ -532,7 +532,7 @@
       "plane_offset_deg": 248.164512451,
       "phase_deg": 3207.5,
       "mac_address": 35,
-      "raan_epoch_relative_deg": 202.04271110672673,
+      "raan_epoch_relative_deg": 202.0427111067267,
       "samples": 1000
     },
     {
@@ -568,7 +568,7 @@
       "plane_offset_deg": 270.664512451,
       "phase_deg": 3500.0,
       "mac_address": 38,
-      "raan_epoch_relative_deg": 224.5427111067267,
+      "raan_epoch_relative_deg": 224.54271110672667,
       "samples": 1000
     },
     {
@@ -592,7 +592,7 @@
       "plane_offset_deg": 285.664512451,
       "phase_deg": 3695.0,
       "mac_address": 40,
-      "raan_epoch_relative_deg": 239.54271110672676,
+      "raan_epoch_relative_deg": 239.5427111067267,
       "samples": 1000
     },
     {
@@ -604,7 +604,7 @@
       "plane_offset_deg": 293.164512451,
       "phase_deg": 3792.5,
       "mac_address": 41,
-      "raan_epoch_relative_deg": 247.04271110672673,
+      "raan_epoch_relative_deg": 247.0427111067267,
       "samples": 1000
     },
     {
@@ -616,7 +616,7 @@
       "plane_offset_deg": 300.664512451,
       "phase_deg": 3890.0,
       "mac_address": 42,
-      "raan_epoch_relative_deg": 254.54271110672673,
+      "raan_epoch_relative_deg": 254.5427111067267,
       "samples": 1000
     },
     {
@@ -676,7 +676,7 @@
       "plane_offset_deg": 338.164512451,
       "phase_deg": 4377.5,
       "mac_address": 47,
-      "raan_epoch_relative_deg": 292.04271110672676,
+      "raan_epoch_relative_deg": 292.0427111067267,
       "samples": 1000
     },
     {
@@ -736,7 +736,7 @@
       "plane_offset_deg": 49.414512451,
       "phase_deg": 226.25,
       "mac_address": 52,
-      "raan_epoch_relative_deg": 36.58530563390728,
+      "raan_epoch_relative_deg": 36.58530563390729,
       "samples": 1000
     },
     {

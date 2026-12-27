@@ -61,7 +61,7 @@ def write_orbit_paths(records, epoch, folder):
     jd, fraction = jday(epoch.year, epoch.month, epoch.day, epoch.hour, epoch.minute,
                         epoch.second + epoch.microsecond / 1e6)
     partial = []
-    with (folder / 'orbit-paths.json').open('w', encoding='utf-8') as out:
+    with (folder / 'orbit-paths.json').open('w', encoding='utf-8', newline='\n') as out:
         out.write('[')
         for i, row in enumerate(records):
             sat = Satrec()
@@ -130,7 +130,7 @@ def generate(root, catalogue, epoch, duration=600, step=10, limit=None):
     for index, record in enumerate(records, 1):
         samples = propagate(record, epoch, offsets)
         path = trace_dir / f"NORAD_{record['NORAD_CAT_ID']}.txt"
-        with path.open('w', encoding='utf-8') as out:
+        with path.open('w', encoding='utf-8', newline='\n') as out:
             out.write('# time_s latitude_deg longitude_deg altitude_m\n# CelesTrak GP / SGP4, WGS84 geodetic\n')
             for t, sample in zip(offsets, samples):
                 out.write(f'{t:.6f} {sample[0]:.9f} {sample[1]:.9f} {sample[2]:.3f}\n')
@@ -161,13 +161,13 @@ def generate(root, catalogue, epoch, duration=600, step=10, limit=None):
                      'Viewer interpolates Cartesian positions between samples.',
                      'Radio disabled: no MAC traffic, path loss, interference, or network coverage model.'])
     report.update(write_orbit_paths(records, epoch, trace_dir))
-    (trace_dir / 'manifest.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    (trace_dir / 'manifest.json').write_bytes((json.dumps(report, indent=2) + '\n').encode('utf-8'))
     output = root / 'my-simulations/scenarios/examples' / (name + '.xml')
     ET.indent(tree, space='  ')
-    output.write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
+    output.write_bytes(('<?xml version="1.0" encoding="UTF-8"?>\n'
         '<!DOCTYPE JE802 SYSTEM "../Jemula802XmlScenarioFileConstraints.dtd">\n'
         '<!-- Generated from the pinned real GP catalogue by tools/generate_starlink.py. -->\n'
-        + ET.tostring(scene, encoding='unicode') + '\n', encoding='utf-8')
+        + ET.tostring(scene, encoding='unicode') + '\n').encode('utf-8'))
     print(json.dumps(report, indent=2), flush=True)
     print(output, flush=True)
     return output, report
@@ -196,7 +196,7 @@ if __name__ == '__main__':
             parser.error('Existing scene catalogue/epoch does not match')
         rows = sorted(json.loads(catalogue.read_text(encoding='utf-8')), key=lambda row: int(row['NORAD_CAT_ID']))
         report.update(write_orbit_paths(rows, epoch, folder))
-        (folder / 'manifest.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+        (folder / 'manifest.json').write_bytes((json.dumps(report, indent=2) + '\n').encode('utf-8'))
         print('Orbit paths generated:', len(rows), 'partial forecasts:', report['partialOrbitPaths'])
     else:
         generate(args.root, catalogue, epoch.astimezone(timezone.utc), args.duration, args.step, args.limit)

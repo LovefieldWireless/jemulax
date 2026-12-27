@@ -57,5 +57,5 @@ if __name__ == "__main__":
     for enabled in (True, False):
         example, xml = scenario(enabled)
         path = EXAMPLES / (example + ".xml")
-        path.write_text(xml, encoding="utf-8")
+        path.write_bytes(xml.encode("utf-8"))  # LF on every platform
         print(path)
