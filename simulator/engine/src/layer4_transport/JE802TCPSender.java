@@ -459,6 +459,9 @@ public class JE802TCPSender extends JEEventHandler {
 			for (int i = 0; i < buffer.length; i++) {
 				if (buffer[i] != null) {
 					buffer[i].setSent(false);
+					// RFC 6298 section 5: one timer per connection. The packets sent
+					// again below start theirs; the others must not expire meanwhile.
+					buffer[i].stopTimer();
 				}
 			}
 			flightSize = 1;

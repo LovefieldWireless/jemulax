@@ -100,6 +100,10 @@ public class JE802TCPBufferRecord {
 		this.timer.stop();
 	}
 
+	public void stopTimer() {
+		this.timer.stop();
+	}
+
 	public List<JE802HopInfo> getHopAddresses() {
 		return hopAddresses;
 	}
