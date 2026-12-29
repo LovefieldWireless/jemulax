@@ -315,6 +315,33 @@ class JE802_11BackoffEntityStateTest {
   }
 
   @Test
+  @DisplayName("nobody acknowledges broadcast data, so it reserves no time and starts no timeout")
+  void broadcast_data_expects_no_ack() {
+    // IEEE 802.11 9.2.5: the duration of a group addressed frame is zero.
+    java.util.List<JETime> reserved = new java.util.ArrayList<>();
+    int[] timeouts = {0};
+    kernel.JEEventHandler channel = new kernel.JEEventHandler(scheduler, new Random(4)) {
+      @Override public void event_handler(kernel.JEEvent anEvent) {
+        if (anEvent.getName().equals("txattempt_req")) {
+          JE802_11Mpdu frame = (JE802_11Mpdu) anEvent.getParameterList().get(0);
+          reserved.add(frame.getNav());
+          scheduler.queue_event(new kernel.JEEvent("PHY_TxEnd_ind", entity.getHandlerId(), scheduler.now().plus(frame.getTxTime())));
+        } else if (anEvent.getName().equals("tx_timeout_ind")) {
+          timeouts[0]++;
+        }
+      }
+    };
+    when(vch.getHandlerId()).thenReturn(channel.getHandlerId());
+
+    entity.event_handler(msduDeliveryRequest(1L, 255));
+    scheduler.start();
+
+    assertEquals(1, reserved.size());
+    assertEquals(0, reserved.get(0).getTimeMs(), 1e-9, "reserved time in ms");
+    assertEquals(0, timeouts[0], "timeouts");
+  }
+
+  @Test
   @DisplayName("a timeout in the idle state does not count as a collision")
   void tx_timeout_while_idle_does_not_inflate_the_collision_count() {
     // event_tx_timeout_ind increments theCollisionCnt only in the txRts and
