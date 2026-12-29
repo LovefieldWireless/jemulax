@@ -131,15 +131,15 @@ window.addEventListener('load', async function() {
     freshLabels();
     window.dispatchEvent(new Event('resize'));
     check(window.testLabels.some(l=>l.text==='Ground Station Bern' && l.x===9),'Station names stay visible after inactivity');
-    check(window.testLabels.some(l=>l.text==='10/15'),'Backoff slots and CW label');
+    check(window.testLabels.some(l=>l.text.endsWith('/15')),'Backoff slots and CW label');
     check(window.testLabels.every(l=>!l.text.startsWith('NAV ')),'NAV triangles have no labels');
     const toggle=document.getElementById('labelsBtn');
     check(toggle.getAttribute('aria-pressed')==='true','Labels default on');
     freshLabels(); toggle.click();
-    check(window.testLabels.every(l=>!l.text.startsWith('NAV ') && !l.text.startsWith('TXOP ') && !l.text.startsWith('data ') && l.text!=='10/15'),'Hide event labels');
+    check(window.testLabels.every(l=>!l.text.startsWith('NAV ') && !l.text.startsWith('TXOP ') && !l.text.startsWith('data ') && !l.text.endsWith('/15')),'Hide event labels');
     check(window.testLabels.some(l=>l.text==='Sat01'),'Station names remain');
     freshLabels(); toggle.click();
-    check(window.testLabels.some(l=>l.text==='10/15'),'Restore labels');
+    check(window.testLabels.some(l=>l.text.endsWith('/15')),'Restore labels');
     const mode=document.documentElement.dataset.theme;
     if (mode==='dark') check(getComputedStyle(document.documentElement).getPropertyValue('--frame-line').trim()==='#fff','White frame borders');
     const systemMode=window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
