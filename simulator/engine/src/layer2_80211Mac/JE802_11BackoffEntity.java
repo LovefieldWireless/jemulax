@@ -388,9 +388,13 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 	 * of this comment in fact read backwards: it claimed a frame exactly at
 	 * the threshold is not protected. It is. {@code !(size < threshold)} is
 	 * {@code size >= threshold}, so the threshold is inclusive.
+	 *
+	 * <p>Group-addressed frames are never protected, whatever their size:
+	 * nobody can answer an RTS sent to the broadcast address.
 	 */
 	private boolean needsRtsProtection(final JE802_11Mpdu aMpdu) {
-		return !aMpdu.isBeacon() && needsRtsProtection(aMpdu.getFrameBodySize(), theMac.getDot11RTSThreshold());
+		return !aMpdu.isBeacon() && aMpdu.getDA() != theMac.getDot11BroadcastAddress()
+				&& needsRtsProtection(aMpdu.getFrameBodySize(), theMac.getDot11RTSThreshold());
 	}
 
 	/** @see #needsRtsProtection(JE802_11Mpdu) */
@@ -1100,7 +1104,8 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		if (aMpdu.getDA() != theMac.getDot11BroadcastAddress()) {
 			dataNav = dataNav.plus(theMac.getPhy().flightTimeTo(aMpdu.getDA()));
 		}
-		if (aMpdu.isBeacon()) dataNav = new JETime(0L);
+		// Nobody acknowledges a group addressed frame, so nothing follows it.
+		if (aMpdu.getDA() == theMac.getDot11BroadcastAddress()) dataNav = new JETime(0L);
 		aMpdu.setNAV(dataNav);
 		if ((theMpduData == null) && (!theInterFrameSpaceTimer.is_active())) {
 			theMpduData = aMpdu;
@@ -1266,7 +1271,7 @@ public final class JE802_11BackoffEntity extends JEEventHandler {
 		parameterlist.clear();
 		parameterlist.add(aTxPdu);
 		send(new JEEvent("txattempt_req", theVch, theUniqueEventScheduler.now(), parameterlist));
-		if (aTxPdu.isData() || aTxPdu.isRts()) {
+		if ((aTxPdu.isData() || aTxPdu.isRts()) && aTxPdu.getDA() != theMac.getDot11BroadcastAddress()) {
 			// only RTS and DATA know the timeout, because they expect something back: CTS or ACK, resp.
 			// The request and response each travel the link once.
 			theTxTimeoutTimer.start(aTimeout.plus(theMac.getPhy().flightTimeTo(aTxPdu.getDA()).times(2)));

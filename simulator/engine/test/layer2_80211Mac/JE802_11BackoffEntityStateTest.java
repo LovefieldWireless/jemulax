@@ -250,7 +250,11 @@ class JE802_11BackoffEntityStateTest {
 
   /** An MSDU delivery request carrying the parameter shape the handler expects. */
   private kernel.JEEvent msduDeliveryRequest(long seqNo) {
-    layer2_80211Mac.JE802HopInfo destination = new layer2_80211Mac.JE802HopInfo(2, 6);
+    return msduDeliveryRequest(seqNo, 2);
+  }
+
+  private kernel.JEEvent msduDeliveryRequest(long seqNo, int destinationAddress) {
+    layer2_80211Mac.JE802HopInfo destination = new layer2_80211Mac.JE802HopInfo(destinationAddress, 6);
     java.util.ArrayList<layer2_80211Mac.JE802HopInfo> hops = new java.util.ArrayList<>();
     hops.add(destination);
     layer3_network.JE802IPPacket packet = mock(layer3_network.JE802IPPacket.class);
@@ -283,6 +287,58 @@ class JE802_11BackoffEntityStateTest {
     // everything else at this timestamp.
     assertEquals(0, entity.getCurrentQueueSize(),
         "MSDUDeliv_req should queue an MPDUDeliv_req, not enqueue the frame directly");
+  }
+
+  @Test
+  @DisplayName("broadcast data is never preceded by an RTS, whatever its size")
+  void broadcast_data_above_the_rts_threshold_is_sent_without_rts() {
+    // IEEE 802.11: RTS/CTS protects individually addressed frames only. No
+    // station can answer an RTS sent to the broadcast address. The entity used
+    // to send one, drop the DATA when that RTS ended, report "broadcast_sent",
+    // and abort the run on the next broadcast because the RTS was still pending.
+    when(mac.getDot11RTSThreshold()).thenReturn(100);
+    java.util.List<Object> sent = new java.util.ArrayList<>();
+    kernel.JEEventHandler channel = new kernel.JEEventHandler(scheduler, new Random(4)) {
+      @Override public void event_handler(kernel.JEEvent anEvent) {
+        if (anEvent.getName().equals("txattempt_req")) {
+          sent.add(((JE802_11Mpdu) anEvent.getParameterList().get(0)).getType());
+        }
+      }
+    };
+    when(vch.getHandlerId()).thenReturn(channel.getHandlerId());
+
+    entity.event_handler(msduDeliveryRequest(1L, 255));
+    scheduler.setEmulationEnd(new JETime(0.3));
+    scheduler.start();
+
+    assertEquals(java.util.List.of(JE802_11Mpdu.JE80211MpduType.data), sent);
+  }
+
+  @Test
+  @DisplayName("nobody acknowledges broadcast data, so it reserves no time and starts no timeout")
+  void broadcast_data_expects_no_ack() {
+    // IEEE 802.11 9.2.5: the duration of a group addressed frame is zero.
+    java.util.List<JETime> reserved = new java.util.ArrayList<>();
+    int[] timeouts = {0};
+    kernel.JEEventHandler channel = new kernel.JEEventHandler(scheduler, new Random(4)) {
+      @Override public void event_handler(kernel.JEEvent anEvent) {
+        if (anEvent.getName().equals("txattempt_req")) {
+          JE802_11Mpdu frame = (JE802_11Mpdu) anEvent.getParameterList().get(0);
+          reserved.add(frame.getNav());
+          scheduler.queue_event(new kernel.JEEvent("PHY_TxEnd_ind", entity.getHandlerId(), scheduler.now().plus(frame.getTxTime())));
+        } else if (anEvent.getName().equals("tx_timeout_ind")) {
+          timeouts[0]++;
+        }
+      }
+    };
+    when(vch.getHandlerId()).thenReturn(channel.getHandlerId());
+
+    entity.event_handler(msduDeliveryRequest(1L, 255));
+    scheduler.start();
+
+    assertEquals(1, reserved.size());
+    assertEquals(0, reserved.get(0).getTimeMs(), 1e-9, "reserved time in ms");
+    assertEquals(0, timeouts[0], "timeouts");
   }
 
   @Test
