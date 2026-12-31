@@ -708,7 +708,7 @@ public class JE802_11Phy extends JE802Phy {
 
 	public boolean isCcaBusy() {
 		// measure noise plus interference, and multiply with noise floor. Check if this is bigger than the busy power level
-		// The medium applies the noise floor, and to the noise only: it does not amplify the frames on the air.
+		// The medium does this multiplication, and for the noise only: the noise floor does not amplify the frames on the air.
 		return this.theUniqueRadioChannel.getNoisePlusInterference_mW(this) > this.getBusyThreshold_mW();
 	}
 
