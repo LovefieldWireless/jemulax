@@ -100,6 +100,10 @@ public class JE802TCPBufferRecord {
 		this.timer.stop();
 	}
 
+	public void stopTimer() {
+		this.timer.stop();
+	}
+
 	public List<JE802HopInfo> getHopAddresses() {
 		return hopAddresses;
 	}
@@ -116,6 +120,11 @@ public class JE802TCPBufferRecord {
 	/** @see #transmissions */
 	public boolean wasRetransmitted() {
 		return this.transmissions > 1;
+	}
+
+	/** Whether this packet has been sent at all; it stays true until it is acknowledged. */
+	public boolean wasTransmitted() {
+		return this.transmissions > 0;
 	}
 
 	/** Records one more transmission of this packet. */
