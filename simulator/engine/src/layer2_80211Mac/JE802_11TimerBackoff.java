@@ -39,7 +39,6 @@ import java.util.Random;
 import kernel.JEEventScheduler;
 import kernel.JETime;
 import kernel.JETimer;
-import statistics.JERandomVar;
 import gui.JE802TimelineSink;
 
 /**
@@ -58,9 +57,6 @@ import gui.JE802TimelineSink;
  * station that has already waited nine slots keeps that credit, which gives
  * waiting stations priority over ones that have just arrived, and is why the
  * scheme is fair over time rather than only on average.
- *
- * <p>See {@link #start} for a long-standing misreading of the draw's range,
- * documented there so it does not get "fixed" a third time.
  */
 public final class JE802_11TimerBackoff extends JETimer {
 
@@ -73,8 +69,6 @@ public final class JE802_11TimerBackoff extends JETimer {
 	private int theStationId;
 
 	private JE802TimelineSink theUniqueGui;
-
-	private JERandomVar theRandomVar;
 
 	private JE802_11BackoffEntity be;
 
@@ -95,7 +89,6 @@ public final class JE802_11TimerBackoff extends JETimer {
 		this.theStationId = aStaId; // needed for Gui
 		theUniqueGui = aGui;
 		this.aSlotTime = aSlotTime;
-		this.theRandomVar = null;
 		this.theRemainingInterval = new JETime(0.0);
 		// only for gui
 		this.be = be;
@@ -104,33 +97,8 @@ public final class JE802_11TimerBackoff extends JETimer {
 	public void start(int aCW, boolean cca_busy) {
 		this.theCW = aCW;
 		this.theStartTime = theUniqueEventScheduler.now();
-		// calculate backoff
-		//
-		// The `theCW / 2.0` below looks alarming and has been mis-read at
-		// least twice, including by an earlier pass of this cleanup which
-		// recorded it as "a deliberate deviation drawing from Uniform(0,
-		// CW/2) instead of the textbook Uniform(0, CW)". That was wrong.
-		//
-		// JERandomVar's fourth constructor parameter is a MEAN, not a
-		// maximum: for "Uniform" it sets theMax = mean * 2 (see
-		// JERandomVar's constructor). Passing CW/2 as the mean therefore
-		// yields theMax = CW, and nextvalue() returns rand * CW with
-		// rand in [0,1) - i.e. the draw really is over [0, CW), which is
-		// the standard's backoff range. The same mean-not-max convention is
-		// used for uniform packet sizes in JE802TrafficGen.
-		//
-		// The only genuine deviation left is the open top endpoint: the
-		// standard specifies Uniform[0, CW] inclusive, this yields [0, CW).
-		// That is a one-slot difference at the very top of the range, not a
-		// halving of the contention window.
-		if (theAC == 0) {
-			// The optional management queue uses an inclusive integer window.
-			int slots = aCW == 0 ? 0 : theUniqueRandomGenerator.nextInt(aCW + 1);
-			this.theRemainingInterval = this.aSlotTime.times(slots);
-		} else {
-			this.theRandomVar = new JERandomVar(theUniqueRandomGenerator, "Uniform", 0.0, this.theCW / 2.0);
-			this.theRemainingInterval = this.aSlotTime.times((long)this.theRandomVar.nextvalue());
-		}
+		// IEEE 802.11: a whole number of slots, uniform over 0..CW with both ends included.
+		this.theRemainingInterval = this.aSlotTime.times(theUniqueRandomGenerator.nextInt(aCW + 1));
 		int aRemainingWindow = (int) this.theRemainingInterval.dividedby(this.aSlotTime);
 		this.theRemainingInterval = this.aSlotTime.times(aRemainingWindow);
 		JETime aCWInterval = this.aSlotTime.times(this.theCW);

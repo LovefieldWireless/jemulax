@@ -59,7 +59,24 @@ class JE802_11TimerBackoffTest {
     assertEquals(remaining, Math.rint(remaining), 1e-9,
         "a backoff is counted in slots, so it must be a whole multiple of the slot time");
     assertTrue(remaining >= 0.0 && remaining <= 15 * SLOT.getTimeMs(),
-        "the draw must fall inside [0, CW) slots, got " + remaining);
+        "the draw must fall inside [0, CW] slots, got " + remaining);
+  }
+
+  @Test
+  @DisplayName("every slot count from zero to CW is drawn, equally often")
+  void the_draw_covers_the_whole_window() {
+    Random random = new Random(7);
+    int[] drawn = new int[4];
+    for (int i = 0; i < 40000; i++) {
+      JE802_11TimerBackoff timer = new JE802_11TimerBackoff(scheduler, random, null, 1, 2,
+          "backoff_expired_ind", 0, SLOT, null);
+      timer.start(3, false);
+      drawn[(int) Math.round(timer.getRemainingInterval().getTimeMs())]++;
+      timer.stop();
+    }
+    for (int slots = 0; slots <= 3; slots++) {
+      assertEquals(10000, drawn[slots], 500, "draws of " + slots + " slots with CW = 3");
+    }
   }
 
   @Test
