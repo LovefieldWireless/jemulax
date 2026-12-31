@@ -78,6 +78,9 @@ public final class JE802_11TimerBackoff extends JETimer {
 
 	private JE802_11BackoffEntity be;
 
+	// Drawn on a busy medium: no slot has begun yet, so resuming must not take one off.
+	private boolean noSlotBegun;
+
 	/**
 	 * @param aScheduler
 	 * @param aGenerator
@@ -135,6 +138,7 @@ public final class JE802_11TimerBackoff extends JETimer {
 		this.theRemainingInterval = this.aSlotTime.times(aRemainingWindow);
 		JETime aCWInterval = this.aSlotTime.times(this.theCW);
 
+		this.noSlotBegun = cca_busy;
 		super.start(this.theRemainingInterval);		// start backoff and schedule end ...
 		if (cca_busy) {		                        // ... however, if medium is busy (indicated by cca_busy, cca = clear channel assessment), immediately pause the backoff: 
 			this.pause();
@@ -150,7 +154,10 @@ public final class JE802_11TimerBackoff extends JETimer {
 		if (!this.is_paused()) {
 			this.error("backoff timer must be paused to be resumed.");
 		}
-		this.theRemainingInterval = this.theRemainingInterval.minus(this.aSlotTime);
+		// A slot cut short by the busy medium was not counted down: whole slots only.
+		long slot = this.aSlotTime.getTime();
+		this.theRemainingInterval = new JETime((this.theRemainingInterval.getTime() + slot - 1) / slot * slot - (this.noSlotBegun ? 0 : slot));
+		this.noSlotBegun = this.noSlotBegun && cca_busy;
 		if (this.theRemainingInterval.isEarlierThan(new JETime(0.0))) {
 			this.theRemainingInterval.setTime(0.0);
 		}

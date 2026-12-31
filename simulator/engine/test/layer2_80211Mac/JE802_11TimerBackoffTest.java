@@ -113,6 +113,48 @@ class JE802_11TimerBackoffTest {
   }
 
   @Test
+  @DisplayName("a backoff drawn on a busy medium keeps all its slots")
+  void a_backoff_drawn_while_busy_loses_no_slot() {
+    // IEEE 802.11 10.23.2: k is uniform over 0..CW, and the station sends k idle
+    // slots after the AIFS. Nothing was counted down before the medium became idle.
+    Random random = new Random(7);
+    for (int i = 0; i < 4000; i++) {
+      JE802_11TimerBackoff timer = new JE802_11TimerBackoff(scheduler, random, null, 1, 2,
+          "backoff_expired_ind", 0, SLOT, null);
+      timer.start(4, true);
+      double drawn = timer.getRemainingInterval().getTimeMs();
+      timer.resume(false);
+      assertEquals(drawn, timer.getRemainingInterval().getTimeMs(), 1e-9, "slots drawn while busy");
+      timer.pause();
+      timer.resume(false); // from here on, an interruption costs the slot that had started
+      assertEquals(Math.max(drawn - 1, 0), timer.getRemainingInterval().getTimeMs(), 1e-9);
+      timer.stop();
+    }
+  }
+
+  @Test
+  @DisplayName("a slot interrupted by a busy medium does not count")
+  void an_interrupted_slot_is_not_counted_down() {
+    // IEEE 802.11: if the medium becomes busy at any time during a slot, the
+    // backoff does not decrement for that slot. After 2.5 slots, two are done.
+    backoff.start(1023, false);
+    double drawn = backoff.getRemainingInterval().getTimeMs();
+    assertTrue(drawn > 3, "the seeded draw must outlast the interruption");
+    scheduler.queue_event(new kernel.JEEvent("busy", new kernel.JEEventHandler(scheduler, new Random(1)) {
+      @Override public void event_handler(kernel.JEEvent event) {
+        backoff.pause();
+        backoff.resume(false);
+        backoff.pause();
+      }
+    }, new JETime(2.5)));
+
+    scheduler.start();
+
+    assertEquals(drawn - 2 - 1, backoff.getRemainingInterval().getTimeMs(), 1e-9,
+        "two whole slots passed, and the resume observes one more");
+  }
+
+  @Test
   @DisplayName("resuming onto a still-busy medium re-pauses without spending the slot twice")
   void resuming_while_busy_pauses_again() {
     backoff.start(15, false);
